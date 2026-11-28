@@ -11,6 +11,7 @@ import json
 import pytest
 
 from thrds.slack import SLACK_MESSAGE_LIMIT, SlackApiError, SlackClient, fallback_text, request_shape, section_blocks
+from tests.http_fakes import Resp
 
 
 class _FakeSlackClient(SlackClient):
@@ -303,11 +304,7 @@ def test_text_only_over_the_block_limit_raises():
 
 def _refusing(monkeypatch, error: str) -> None:
     """Slack answers every request ``{"ok": false, "error": error}``."""
-    class _R:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return json.dumps({'ok': False, 'error': error}).encode()
-    monkeypatch.setattr('thrds.slack.urllib.request.urlopen', lambda req, *a, **k: _R())
+    monkeypatch.setattr('thrds._http.urllib.request.urlopen', lambda req, *a, **k: Resp(json.dumps({'ok': False, 'error': error}).encode()))
 
 
 def test_slack_api_error_carries_the_request_shape(monkeypatch):

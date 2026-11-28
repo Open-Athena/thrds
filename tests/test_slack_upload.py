@@ -15,6 +15,7 @@ import pytest
 from thrds.core import Image, Msg, Thread
 from thrds.imageblock import from_block, image_line
 from thrds.slack import SlackClient
+from tests.http_fakes import Resp
 
 PNG = b"\x89PNG\r\n\x1a\nfake-bytes"
 SHA = hashlib.sha256(PNG).hexdigest()[:16]
@@ -58,13 +59,9 @@ def fake(monkeypatch):
     def _put(req, *a, **k):
         f.uploaded_bytes.append(req.data)
 
-        class _R:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b""
-        return _R()
+        return Resp(b"")
 
-    monkeypatch.setattr("thrds.slack.urllib.request.urlopen", _put)
+    monkeypatch.setattr("thrds._http.urllib.request.urlopen", _put)
     return f
 
 

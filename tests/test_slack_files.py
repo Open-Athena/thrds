@@ -22,6 +22,7 @@ from thrds.slack import (
     hash53_bytes,
     is_processed,
 )
+from tests.http_fakes import Resp
 
 
 class _Files(SlackClient):
@@ -91,13 +92,9 @@ def uploads(monkeypatch):
     def _urlopen(req, *a, **k):
         sent.append((req.full_url, req.data))
 
-        class _R:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"OK"
-        return _R()
+        return Resp(b"OK")
 
-    monkeypatch.setattr("thrds.slack.urllib.request.urlopen", _urlopen)
+    monkeypatch.setattr("thrds._http.urllib.request.urlopen", _urlopen)
     return sent
 
 
@@ -190,13 +187,9 @@ def test_upload_post_retries_5xx_429_and_timeouts_but_not_4xx(monkeypatch, clock
         if o is not None:
             raise o
 
-        class _R:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"OK"
-        return _R()
+        return Resp(b"OK")
 
-    monkeypatch.setattr("thrds.slack.urllib.request.urlopen", _urlopen)
+    monkeypatch.setattr("thrds._http.urllib.request.urlopen", _urlopen)
     assert _Files().upload("a.png", b"A", processed=False) == "F1"
     assert clock == [1.0, 3.0, 4.0]
     outcomes[:] = [HTTPError("u", 413, "Too Large", None, None)]

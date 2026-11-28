@@ -130,12 +130,12 @@ def test_slack_edit_payload_has_no_sender_fields():
 # --- Discord: sender overrides raise (the bot API can't set a per-message sender) ---
 
 class _FakeDiscordClient(DiscordClient):
-    """DiscordClient with `_curl` stubbed — no network."""
+    """DiscordClient with `_call` stubbed — no network."""
     def __init__(self):
         super().__init__(token='fake', channel_id='999')
         self.curl_calls: list[tuple[str, str, dict | None]] = []
 
-    def _curl(self, method, path, data=None):
+    def _call(self, method, path, data=None):
         self.curl_calls.append((method, path, data))
         return {'id': 'm-1'}
 

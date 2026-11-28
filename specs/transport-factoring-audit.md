@@ -2,6 +2,16 @@
 
 Written from the mgu session, prompted by Ryan: "I'd think python code would use a python library for basic network reqs, and that Slack and Discord would share code paths more than they apparently do (for the ≈same actions)." Read-only audit of `py` at the current head (baseline `pytest`: 1504 passed, 6 skipped). Line refs are `thrds/<path>:<line>` at that head. Nothing here is implemented; it's the map for the thrds session to work from, priority order in §5.
 
+## Progress
+
+- **Item 1 done (2026-11-28):** `thrds/_http.py` (`request`, `send` with retries, `multipart`, `fetch_bytes`) carries Slack's `_request`, its upload POST and emoji download, and Discord's `_call_raw` (was `_curl_raw`; `_curl` is now `_call`) and image fetch. No `curl` anywhere (`pyproject.toml`'s `discord` extra says stdlib). Checked live: Discord's Cloudflare answers urllib's default User-Agent `403 error code: 1010` and `DiscordBot (https://github.com/Open-Athena/thrds, <version>)` normally.
+  - Slack now retries a 5xx, a timeout, a dropped connection and a non-JSON 2xx, but only for calls that can't land twice: `chat.postMessage` and the other creates (`_NOT_IDEMPOTENT` in `slack.py`) raise at once with a non-`definite` `SlackApiError` (`http_5xx`, `timeout`, `transport_error`, or the new `invalid_response`). Before, a transport failure escaped as a raw `URLError`.
+  - Discord keeps its old policy, retrying a POST too (its webhook and bot posts were already retried on 5xx / transport errors under curl); a non-JSON 4xx now fails at once instead of being retried.
+  - A 429's `Retry-After` is honored in full on Slack (Discord still caps at 15 s).
+  - Tests: `tests/test_transport.py` drives `urlopen` (`tests/http_fakes.py`) instead of `subprocess.run`.
+- Mastodon's `_request` (`thrds/mastodon.py`) still has its own urllib loop; folding it in is small and wasn't in this audit.
+- Items 2–6 open.
+
 ## 1. HTTP transport per platform
 
 | | Slack | Discord | Bluesky |

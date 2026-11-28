@@ -3,7 +3,7 @@
 Two delivery models (see specs/done/discord-platform.md, specs/done/discord-push.md):
 paste (init + render + lint + open — post *as you*, since self-bots violate
 ToS) and bot push (push + thread — post *as a bot*: OP in the channel, replies
-in a thread). Push tests stub `DiscordClient._curl` so `sync` runs for real
+in a thread). Push tests stub `DiscordClient._call` so `sync` runs for real
 with no network.
 """
 from __future__ import annotations
@@ -209,7 +209,7 @@ def _own(msg: dict) -> dict:
 
 
 class _CurlRecorder:
-    """Stub for `DiscordClient._curl`: records every call and returns canned
+    """Stub for `DiscordClient._call`: records every call and returns canned
     responses.
 
     - message POSTs get sequential ids `m1`, `m2`, …
@@ -260,11 +260,11 @@ class _CurlRecorder:
         return None
 
 
-def _install_curl(monkeypatch, rec):
-    """Route `DiscordClient._curl` to ``rec`` and pin the bot identity, so
+def _install_call(monkeypatch, rec):
+    """Route `DiscordClient._call` to ``rec`` and pin the bot identity, so
     editability classification doesn't emit a `GET /users/@me` into the recorded
     call sequence (its real resolution is covered by a separate unit test)."""
-    monkeypatch.setattr(DiscordClient, '_curl', lambda self, m, p, data=None: rec(m, p, data))
+    monkeypatch.setattr(DiscordClient, '_call', lambda self, m, p, data=None: rec(m, p, data))
     monkeypatch.setattr(DiscordClient, 'bot_user_id', property(lambda self: BOT_ID))
 
 
@@ -283,7 +283,7 @@ def test_discord_push_fresh_creates_op_thread_and_replies(in_tmp, monkeypatch):
     session = _init_discord(in_tmp, monkeypatch, doc_text="OP body\n\n+++\n\nreply one\n")
     _set_discord_env(monkeypatch)
     rec = _CurlRecorder()
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push', '-N', 'My Thread'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -310,7 +310,7 @@ def test_discord_push_lone_op_opens_no_thread(in_tmp, monkeypatch):
     session = _init_discord(in_tmp, monkeypatch, doc_text="just the OP, no replies\n")
     _set_discord_env(monkeypatch)
     rec = _CurlRecorder()
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -325,7 +325,7 @@ def test_discord_push_dry_run_posts_nothing_and_needs_no_token(in_tmp, monkeypat
     session = _init_discord(in_tmp, monkeypatch, doc_text="OP body\n\n+++\n\nreply one\n")
     _set_discord_env(monkeypatch, token=None)  # no credentials — dry run makes no calls
     rec = _CurlRecorder()
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push', '-n', '-N', 'My Thread'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -357,7 +357,7 @@ def test_discord_push_repush_edits_changed_reply_in_thread(in_tmp, monkeypatch):
         thread_messages=[{'id': 'r1', 'content': 'reply OLD', 'type': 0}],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -391,7 +391,7 @@ def test_discord_push_repush_preserves_a_foreign_human_reply(in_tmp, monkeypatch
         ],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -414,7 +414,7 @@ def test_discord_push_repush_edits_op_via_parent_channel(in_tmp, monkeypatch):
         thread_messages=[{'id': 'r1', 'content': 'reply one', 'type': 0}],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -433,7 +433,7 @@ def test_discord_push_repush_posts_new_reply_into_thread(in_tmp, monkeypatch):
         thread_messages=[{'id': 'r1', 'content': 'reply one', 'type': 0}],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -456,7 +456,7 @@ def test_discord_push_repush_deletes_removed_reply_from_thread(in_tmp, monkeypat
         ],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -475,7 +475,7 @@ def test_discord_push_repush_noop_writes_nothing(in_tmp, monkeypatch):
         thread_messages=[{'id': 'r1', 'content': 'reply one', 'type': 0}],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -494,7 +494,7 @@ def test_discord_push_repush_dry_run_reads_but_writes_nothing(in_tmp, monkeypatc
         thread_messages=[{'id': 'r1', 'content': 'reply one', 'type': 0}],
         op_message={'id': 'op1', 'content': 'OP body', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push', '-n'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -534,7 +534,7 @@ def test_discord_push_repush_lone_op_edits_in_place(in_tmp, monkeypatch):
         {'id': 'other', 'content': 'unrelated', 'type': 0},
         {'id': 'op1', 'content': 'OP body', 'type': 0},
     ])
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -562,7 +562,7 @@ def test_discord_push_repush_lone_op_grow_refused(in_tmp, monkeypatch):
 
 
 class _WebhookRecorder:
-    """Stub for `DiscordWebhookClient._curl_raw`: records `(method, url, data)`;
+    """Stub for `DiscordWebhookClient._call_raw`: records `(method, url, data)`;
     POSTs return ids `w1`, `w2`, …. A multipart (``form``) call — an attachment
     upload — lands in ``form_calls`` as ``(method, url, form)``."""
     def __init__(self):
@@ -601,9 +601,9 @@ def test_discord_push_per_sender_routes_replies_through_webhook(in_tmp, monkeypa
     monkeypatch.setenv(DISCORD_WEBHOOK_ENV, _WEBHOOK)
     bot_rec = _CurlRecorder()
     hook_rec = _WebhookRecorder()
-    _install_curl(monkeypatch, bot_rec)
+    _install_call(monkeypatch, bot_rec)
     monkeypatch.setattr(
-        DiscordWebhookClient, '_curl_raw',
+        DiscordWebhookClient, '_call_raw',
         lambda self, method, url, data=None, *, headers=None, label=None: hook_rec(
             method, url, data, headers=headers, label=label,
         ),
@@ -635,9 +635,9 @@ def test_discord_push_without_webhook_env_auto_creates_app_owned(in_tmp, monkeyp
     monkeypatch.delenv(DISCORD_WEBHOOK_ENV, raising=False)
     bot_rec = _CurlRecorder()
     hook_rec = _WebhookRecorder()
-    _install_curl(monkeypatch, bot_rec)
+    _install_call(monkeypatch, bot_rec)
     monkeypatch.setattr(
-        DiscordWebhookClient, '_curl_raw',
+        DiscordWebhookClient, '_call_raw',
         lambda self, method, url, data=None, *, form=None, headers=None, label=None: hook_rec(
             method, url, data, form=form, headers=headers, label=label,
         ),
@@ -661,14 +661,14 @@ def test_discord_push_webhook_create_fails_raises(in_tmp, monkeypatch):
     _set_discord_env(monkeypatch)
     monkeypatch.delenv(DISCORD_WEBHOOK_ENV, raising=False)
 
-    def _curl(self, method, path, data=None):
+    def _call(self, method, path, data=None):
         if method == 'GET' and path.endswith('/webhooks'):
             return []
         if method == 'POST' and path.endswith('/webhooks'):
             raise RuntimeError('Discord API error: Missing Permissions (code 50013)')
         return {'id': BOT_ID} if path == '/users/@me' else None
 
-    monkeypatch.setattr('thrds.discord.DiscordClient._curl', _curl)
+    monkeypatch.setattr('thrds.discord.DiscordClient._call', _call)
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 2
     assert result.stderr.splitlines()[-1] == (
@@ -697,9 +697,9 @@ def test_discord_push_op_sender_routes_op_through_webhook(in_tmp, monkeypatch):
     monkeypatch.setenv(DISCORD_WEBHOOK_ENV, _WEBHOOK)
     bot_rec = _CurlRecorder()
     hook_rec = _WebhookRecorder()
-    _install_curl(monkeypatch, bot_rec)
+    _install_call(monkeypatch, bot_rec)
     monkeypatch.setattr(
-        DiscordWebhookClient, '_curl_raw',
+        DiscordWebhookClient, '_call_raw',
         lambda self, method, url, data=None, *, headers=None, label=None: hook_rec(
             method, url, data, headers=headers, label=label,
         ),
@@ -744,20 +744,17 @@ def test_discord_push_doc_image_op_routes_through_webhook(in_tmp, monkeypatch):
     monkeypatch.setenv(DISCORD_WEBHOOK_ENV, _WEBHOOK)
     bot_rec = _CurlRecorder()
     hook_rec = _WebhookRecorder()
-    _install_curl(monkeypatch, bot_rec)
+    _install_call(monkeypatch, bot_rec)
     monkeypatch.setattr(
-        DiscordWebhookClient, '_curl_raw',
+        DiscordWebhookClient, '_call_raw',
         lambda self, method, url, data=None, *, form=None, headers=None, label=None: hook_rec(
             method, url, data, form=form, headers=headers, label=label,
         ),
     )
 
-    class _Resp:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return b"PNGdata"
+    from tests.http_fakes import Resp
 
-    monkeypatch.setattr(dm, "urlopen", lambda url: _Resp())
+    monkeypatch.setattr("thrds._http.urllib.request.urlopen", lambda req, *a, **k: Resp(b"PNGdata"))
 
     result = CliRunner().invoke(cli, ['discord', 'push', '-N', 'Digest'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -771,7 +768,7 @@ def test_discord_push_doc_image_op_routes_through_webhook(in_tmp, monkeypatch):
         'username': 'GCS',
         'attachments': [{'id': 0, 'filename': 'plot.png'}],
     }
-    assert dict(form)['files[0]'].endswith('/plot.png')
+    assert dict(form)['files[0]'].name == 'plot.png'
     # The reply fans in via the webhook (JSON) into the bot-opened thread.
     assert hook_rec.calls == [
         ('POST', f'{_WEBHOOK}?wait=true&thread_id=thread-1', {'content': 'r', 'username': 'A'}),
@@ -789,7 +786,7 @@ def test_discord_push_rewrites_app_emoji_bot_only(in_tmp, monkeypatch):
     _init_discord(in_tmp, monkeypatch, doc_text="OP with :up: and :unknown: arrows\n")
     _set_discord_env(monkeypatch)
     rec = _CurlRecorder(emojis=[{'name': 'up', 'id': 111}])
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
     result = CliRunner().invoke(cli, ['discord', 'push'])
     assert result.exit_code == 0, (result.output, result.stderr)
     post = next(d for m, p, d in rec.calls if m == 'POST' and p.endswith('/messages'))
@@ -805,9 +802,9 @@ def test_discord_push_no_emoji_rewrite_through_env_webhook(in_tmp, monkeypatch):
     monkeypatch.setenv(DISCORD_WEBHOOK_ENV, _WEBHOOK)
     rec = _CurlRecorder(emojis=[{'name': 'up', 'id': 111}])
     hook_rec = _WebhookRecorder()
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
     monkeypatch.setattr(
-        DiscordWebhookClient, '_curl_raw',
+        DiscordWebhookClient, '_call_raw',
         lambda self, method, url, data=None, *, form=None, headers=None, label=None: hook_rec(
             method, url, data, form=form, headers=headers, label=label,
         ),
@@ -845,7 +842,7 @@ def test_discord_thread_dumps_messages(in_tmp, monkeypatch):
         ],
         op_message={'id': 'thread-1', 'content': 'the OP', 'type': 0},
     )
-    _install_curl(monkeypatch, rec)
+    _install_call(monkeypatch, rec)
 
     result = CliRunner().invoke(cli, ['discord', 'thread'])
     assert result.exit_code == 0, (result.output, result.stderr)
@@ -876,7 +873,7 @@ def test_list_messages_editability_uses_real_bot_identity(monkeypatch):
             return {'id': 'op1', 'content': 'OP', 'type': 0, 'author': {'id': BOT_ID}}
         return None
 
-    monkeypatch.setattr(DiscordClient, '_curl', curl)
+    monkeypatch.setattr(DiscordClient, '_call', curl)
     client = DiscordClient('bot-tok', 'CHAN', 'GUILD')
     msgs = client.list_messages('op1')
 
@@ -902,7 +899,7 @@ def test_bot_post_carries_allowed_mentions_when_set(monkeypatch):
             return {'id': 'm1'}
         return None
 
-    monkeypatch.setattr(DiscordClient, '_curl', curl)
+    monkeypatch.setattr(DiscordClient, '_call', curl)
     DiscordClient('bot-tok', 'CHAN', allowed_mentions=NO_MENTIONS).post('paths like @here')
     DiscordClient('bot-tok', 'CHAN').post('paths like @here')
 

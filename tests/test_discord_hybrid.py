@@ -2,8 +2,8 @@
 
 The composite routes each `core.sync` op: listing/threading via the bot, a
 per-sender reply via the webhook, an edit/delete back to whichever transport
-authored the target. Both transports' HTTP is stubbed (`DiscordClient._curl`
-and `DiscordWebhookClient._curl_raw`) onto shared recorders, so each test
+authored the target. Both transports' HTTP is stubbed (`DiscordClient._call`
+and `DiscordWebhookClient._call_raw`) onto shared recorders, so each test
 asserts the exact bot-vs-webhook call split. See specs/done/discord-push.md.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _own(msg: dict) -> dict:
 
 
 class _BotRecorder:
-    """Stub for `DiscordClient._curl`: records `(method, path, data)`.
+    """Stub for `DiscordClient._call`: records `(method, path, data)`.
 
     POSTs get ids `m1`, `m2`, …; a thread-create returns `thread-1`; a list GET
     returns ``thread_messages`` (raw dicts, newest-first — `_list_raw` reverses);
@@ -62,7 +62,7 @@ class _BotRecorder:
 
 
 class _WebhookRecorder:
-    """Stub for `DiscordWebhookClient._curl_raw`: records `(method, url, data)`;
+    """Stub for `DiscordWebhookClient._call_raw`: records `(method, url, data)`;
     POSTs return ids `w1`, `w2`, …. A multipart call (``form`` set — an
     attachment upload) lands in ``form_calls`` as ``(method, url, form)``, kept
     apart from JSON ``calls`` so plain-request assertions stay exact."""
@@ -83,12 +83,12 @@ class _WebhookRecorder:
 
 
 def _hybrid(monkeypatch, bot_rec, hook_rec):
-    monkeypatch.setattr(DiscordClient, "_curl", lambda self, m, p, data=None: bot_rec(m, p, data))
+    monkeypatch.setattr(DiscordClient, "_call", lambda self, m, p, data=None: bot_rec(m, p, data))
     # Pin the bot identity so classification doesn't emit a `GET /users/@me`
     # into the recorded call sequence (its resolution is covered separately).
     monkeypatch.setattr(DiscordClient, "bot_user_id", property(lambda self: BOT_ID))
     monkeypatch.setattr(
-        DiscordWebhookClient, "_curl_raw",
+        DiscordWebhookClient, "_call_raw",
         lambda self, method, url, data=None, *, form=None, headers=None, label=None: hook_rec(
             method, url, data, form=form, headers=headers, label=label,
         ),
@@ -196,7 +196,7 @@ def test_op_with_attachment_routes_to_webhook(monkeypatch, tmp_path):
                 "content": "OP body",
                 "attachments": [{"id": 0, "filename": "plot.png"}],
             })),
-            ("files[0]", f"@{png}"),
+            ("files[0]", png),
         ]),
     ]
     assert hook_rec.calls == []  # no plain-JSON webhook calls
@@ -409,6 +409,6 @@ def test_repush_refreshes_webhook_op_attachment_on_edit(monkeypatch, tmp_path):
                 "content": "OP CHANGED",
                 "attachments": [{"id": 0, "filename": "plot2.png"}],
             })),
-            ("files[0]", f"@{png}"),
+            ("files[0]", png),
         ]),
     ]

@@ -16,7 +16,7 @@ pip install thrds            # Core (zero deps); installs `thrds`, `slck`, `ghpr
 pip install thrds[bsky]      # + Bluesky (atproto)
 ```
 
-Slack, Discord, and Mastodon clients use only stdlib (`urllib`) and a `curl` subprocess respectively (no extra deps — `[bsky]` is the only extra with a dependency). Mastodon's `[mastodon]` extra exists for symmetry but pulls nothing in.
+Slack, Discord, and Mastodon clients use only the stdlib (`urllib`; no `curl`, no extra deps — `[bsky]` is the only extra with a dependency). Mastodon's `[mastodon]` extra exists for symmetry but pulls nothing in.
 
 ## CLI
 
@@ -426,7 +426,7 @@ CLI: `slck rewrite plan -c CHANNEL [-t TS | -i TS… | -a/-b bounds -w] (-s OLD=
 ### Features
 
 - **Foreign message preservation**: non-bot messages in threads are skipped during sync (no `cant_update_message` errors)
-- **Rate limit handling**: Slack 429 retry with `Retry-After`; configurable `pace` + `jitter`; Discord 30046 (edit limit on old messages) falls back to delete+repost
+- **Retries** (`thrds/_http.py`, shared by Slack and Discord): a 429 waits its `Retry-After`; a 5xx, a timeout or a dropped connection is retried with exponential backoff, on Slack only for calls that can't land twice (a `chat.postMessage` that may have landed raises a `SlackApiError` whose `definite` is False instead); a non-JSON 2xx (a Cloudflare page) is retried. Configurable `pace` + `jitter`; Discord 30046 (edit limit on old messages) falls back to delete+repost
 - **Orphan guard**: Slack `delete()` raises `OrphanedRepliesError` rather than orphaning thread replies
 - **Unfurl/embed suppression**: Slack link previews and Discord embeds suppressed via options
 - **Editable image blocks (Slack)**: trailing `![alt](url)` → Block Kit `image` block whose URL swaps on `chat.update`; `{bust}` for cache-busting (see [above](#slack--thrds-slack--slck))

@@ -6,15 +6,15 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import tempfile
 import time
 from collections.abc import Sequence
 from contextlib import contextmanager
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import urlopen
 
+from . import _http
 from .core import EditRateLimited, Image, Message, SyncOptions, SyncResult, Thread, sync
 from .linked import (
     LinkedSyncResult,
@@ -25,6 +25,14 @@ from .linked import (
 )
 
 DISCORD_API = "https://discord.com/api/v10"
+
+
+def _version() -> str:
+    try:
+        return version("thrds")
+    except PackageNotFoundError:
+        return "dev"
+
 MESSAGE_LIMIT = 2000
 MAX_FILES = 10
 MAX_FILE_BYTES = 8 * 1024 * 1024  # Discord's default (non-boosted) per-file upload cap
@@ -42,7 +50,7 @@ def _image_paths(images: Sequence[Image]):
     A ``path`` image is used in place; a ``url`` image is fetched (`GET`) into a
     temp dir, named after the URL's basename so Discord shows a meaningful
     filename. Yields the ordered list of paths and cleans up any fetched temps
-    afterward — so the caller's `_curl_raw` (which may retry) sees stable files
+    afterward — so the caller's `_call_raw` (which may retry) sees stable files
     for the whole request. `path` wins when an `Image` carries both (no fetch)."""
     tmpdir: str | None = None
     paths: list[Path] = []
@@ -55,8 +63,7 @@ def _image_paths(images: Sequence[Image]):
                 tmpdir = tempfile.mkdtemp(prefix="thrds-img-")
             name = os.path.basename(urlsplit(im.url).path) or "image"
             dest = Path(tmpdir) / name
-            with urlopen(im.url) as resp:
-                dest.write_bytes(resp.read())
+            dest.write_bytes(_http.fetch_bytes(im.url, label=f"GET image {name}"))
             paths.append(dest)
         yield paths
     finally:
@@ -64,14 +71,14 @@ def _image_paths(images: Sequence[Image]):
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _files_form(body: dict, files: Sequence[Path | str]) -> list[tuple[str, str]]:
+def _files_form(body: dict, files: Sequence[Path | str]) -> list[tuple[str, str | Path]]:
     """Multipart form parts for a message with attachments.
 
     Adds `attachments: [{"id", "filename"}]` to ``body`` (in order, so Discord
-    keeps the filenames and ordering), then returns the `-F` parts: one
-    `payload_json` carrying the JSON body, plus one `files[i]=@<path>` per file.
-    Enforces Discord's count/size limits with a clear `ValueError` (past the
-    server's own limit it would otherwise surface a terse `40005`)."""
+    keeps the filenames and ordering), then returns the parts: one
+    `payload_json` carrying the JSON body, plus one `files[i]` per file (its
+    `Path`). Enforces Discord's count/size limits with a clear `ValueError`
+    (past the server's own limit it would otherwise surface a terse `40005`)."""
     paths = [Path(f) for f in files]
     if len(paths) > MAX_FILES:
         raise ValueError(f"Discord allows at most {MAX_FILES} files per message; got {len(paths)}")
@@ -83,133 +90,90 @@ def _files_form(body: dict, files: Sequence[Path | str]) -> list[tuple[str, str]
                 f"(8 MiB) per-file upload limit"
             )
     body["attachments"] = [{"id": i, "filename": p.name} for i, p in enumerate(paths)]
-    return [("payload_json", json.dumps(body))] + [
-        (f"files[{i}]", f"@{p}") for i, p in enumerate(paths)
-    ]
+    return [("payload_json", json.dumps(body))] + [(f"files[{i}]", p) for i, p in enumerate(paths)]
+
+
+class _Unlabeled(RuntimeError):
+    """A refused request, before `_call_raw` prefixes its label."""
 
 
 class _DiscordHTTP:
-    """Shared curl-based HTTP core for the two Discord transports.
+    """Shared HTTP core for the two Discord transports, on `thrds._http`.
 
     `DiscordClient` (bot token) and `DiscordWebhookClient` (webhook execution)
     are two identity models over one transport — same retry/backoff, 429 +
     `EditRateLimited` handling, and status parsing. Subclasses build the URL and
-    auth headers; this holds the request loop.
+    auth headers; this holds the response handling.
+
+    Retried (up to `_http.ATTEMPTS`, exponential backoff + jitter): a failed
+    connection, a 5xx, a 429 (after its ``retry_after``), a non-JSON or empty
+    2xx (a Cloudflare interstitial). Discord's code 30046 raises
+    `EditRateLimited`; another error dict or 4xx raises ``RuntimeError``.
 
     Error strings carry a caller-supplied ``label`` rather than the raw URL, so
     a webhook client (whose URL embeds a secret token) never leaks it.
     """
 
-    _MAX_ATTEMPTS = 4
-    _BACKOFF_BASE = 1.0
-    _BACKOFF_CAP = 15.0
-    _BODY_SNIPPET = 500
+    # Discord asks bots to identify as `DiscordBot (url, version)`; Cloudflare refuses urllib's default (1010).
+    _USER_AGENT = f"DiscordBot (https://github.com/Open-Athena/thrds, {_version()})"
 
-    def _backoff(self, attempt: int) -> float:
-        return min(self._BACKOFF_BASE * (2 ** attempt) + random.uniform(0, 1.0), self._BACKOFF_CAP)
+    @staticmethod
+    def _parse(resp: _http.Response) -> dict | list | None:
+        if resp.status == 204:
+            return None
+        try:
+            body = resp.json()
+        except json.JSONDecodeError:
+            if resp.status == 429 or 200 <= resp.status < 300:
+                raise _http.Retryable(f"HTTP {resp.status}, non-JSON body: {resp.snippet()}", resp.retry_after())
+            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}")
+        # Structured Discord error dict — handled before the generic 4xx so
+        # `EditRateLimited` (code 30046, HTTP 429) is preserved and other 4xx
+        # errors surface Discord's message.
+        if isinstance(body, dict) and "code" in body and "message" in body:
+            if body["code"] == 30046:
+                raise EditRateLimited(body["message"])
+            if resp.status == 429:
+                retry_after = body.get("retry_after")
+                delay = min(float(retry_after), _http.BACKOFF_CAP) if isinstance(retry_after, (int, float)) else None
+                raise _http.Retryable(f"rate-limited: HTTP 429: {resp.snippet()}", delay)
+            raise RuntimeError(f"Discord API error: {body['message']} (code {body['code']})")
+        if resp.status == 429:
+            raise _http.Retryable(f"rate-limited: HTTP 429: {resp.snippet()}", resp.retry_after())
+        if 200 <= resp.status < 300 and body is None:
+            raise _http.Retryable(f"HTTP {resp.status}, empty body (expected entity)")
+        if 400 <= resp.status < 500:
+            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}")
+        return body
 
-    def _curl_raw(
+    def _call_raw(
         self,
         method: str,
         url: str,
         data: dict | None = None,
         *,
-        form: list[tuple[str, str]] | None = None,
+        form: Sequence[tuple[str, str | Path]] | None = None,
         headers: dict[str, str] | None = None,
         label: str | None = None,
     ) -> dict | list | None:
+        """One Discord request: ``data`` as JSON, or ``form`` as multipart (a `Path` value is a file part)."""
         if data is not None and form is not None:
-            raise ValueError("_curl_raw: pass `data` (JSON) or `form` (multipart), not both")
+            raise ValueError("_call_raw: pass `data` (JSON) or `form` (multipart), not both")
         label = label or f"{method} {url}"
-        last_err = ""
-        for attempt in range(self._MAX_ATTEMPTS):
-            cmd = ["curl", "-s", "-w", "\n%{http_code}", "-X", method]
-            for key, value in (headers or {}).items():
-                cmd += ["-H", f"{key}: {value}"]
-            if data is not None:
-                cmd += ["-d", json.dumps(data)]
-            elif form is not None:
-                # Each part `-F name=value`; curl sets the multipart boundary +
-                # Content-Type (so the caller omits its JSON content-type header).
-                for name, value in form:
-                    cmd += ["-F", f"{name}={value}"]
-            cmd.append(url)
-            result = subprocess.run(cmd, capture_output=True, text=True, check=False)
-
-            if result.returncode != 0:
-                last_err = f"curl exit {result.returncode}: {result.stderr.strip()[:self._BODY_SNIPPET]}"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: {last_err}")
-
-            body, _, status_str = result.stdout.rpartition("\n")
-            try:
-                status = int(status_str.strip())
-            except ValueError:
-                last_err = f"unparseable status line from curl: {result.stdout[:self._BODY_SNIPPET]!r}"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: {last_err}")
-
-            body = body.strip()
-
-            if status == 204:
-                return None
-
-            if 500 <= status < 600:
-                last_err = f"HTTP {status}: {body[:self._BODY_SNIPPET]}"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: {last_err}")
-
-            try:
-                resp = json.loads(body) if body else None
-            except json.JSONDecodeError:
-                last_err = f"HTTP {status}, non-JSON body: {body[:self._BODY_SNIPPET]}"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: {last_err}")
-
-            # Structured Discord error dict — handle before generic 4xx so
-            # `EditRateLimited` (code 30046, HTTP 429) is preserved and other
-            # 4xx errors surface Discord's message.
-            if isinstance(resp, dict) and "code" in resp and "message" in resp:
-                if resp["code"] == 30046:
-                    raise EditRateLimited(resp["message"])
-                if status == 429:
-                    retry_after = resp.get("retry_after")
-                    delay = float(retry_after) if isinstance(retry_after, (int, float)) else self._backoff(attempt)
-                    last_err = f"HTTP 429: {body[:self._BODY_SNIPPET]}"
-                    if attempt + 1 < self._MAX_ATTEMPTS:
-                        time.sleep(min(delay, self._BACKOFF_CAP))
-                        continue
-                    raise RuntimeError(f"Discord {label}: rate-limited after {attempt+1} attempts: {last_err}")
-                raise RuntimeError(f"Discord API error: {resp['message']} (code {resp['code']})")
-
-            if status == 429:
-                last_err = f"HTTP 429: {body[:self._BODY_SNIPPET]}"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: rate-limited after {attempt+1} attempts: {last_err}")
-
-            if 200 <= status < 300 and resp is None:
-                last_err = f"HTTP {status}, empty body (expected entity)"
-                if attempt + 1 < self._MAX_ATTEMPTS:
-                    time.sleep(self._backoff(attempt))
-                    continue
-                raise RuntimeError(f"Discord {label}: {last_err}")
-
-            if 400 <= status < 500:
-                raise RuntimeError(f"Discord {label}: HTTP {status}: {body[:self._BODY_SNIPPET]}")
-
-            return resp
-
-        raise RuntimeError(f"Discord {label}: retries exhausted: {last_err}")
+        hdrs = {"User-Agent": self._USER_AGENT, **(headers or {})}
+        body: bytes | None = None
+        if data is not None:
+            body = json.dumps(data).encode()
+        elif form is not None:
+            body, hdrs["Content-Type"] = _http.multipart(
+                [(n, v) for n, v in form if isinstance(v, str)],
+                [(n, v) for n, v in form if isinstance(v, Path)],
+            )
+        try:
+            # `sleep` looks up `time.sleep` per call, so a test's patch of it applies.
+            return _http.send(method, url, self._parse, body=body, headers=hdrs, sleep=lambda t: time.sleep(t))
+        except (_http.Exhausted, _Unlabeled) as e:
+            raise RuntimeError(f"Discord {label}: {e}") from e
 
 
 class DiscordClient(_DiscordHTTP):
@@ -239,7 +203,7 @@ class DiscordClient(_DiscordHTTP):
         `SlackClient.bot_ids`. Resolved once per client and memoized.
         """
         if self._bot_user_id is None:
-            me = self._curl("GET", "/users/@me")
+            me = self._call("GET", "/users/@me")
             self._bot_user_id = str(me["id"])
         return self._bot_user_id
 
@@ -251,7 +215,7 @@ class DiscordClient(_DiscordHTTP):
         application emoji and app-created webhooks), not the bot user.
         """
         if self._application_id is None:
-            app = self._curl("GET", "/applications/@me")
+            app = self._call("GET", "/applications/@me")
             self._application_id = str(app["id"])
         return self._application_id
 
@@ -269,13 +233,13 @@ class DiscordClient(_DiscordHTTP):
         author = raw.get("author") or {}
         return str(author.get("id")) == self.bot_user_id
 
-    def _curl(
+    def _call(
         self,
         method: str,
         path: str,
         data: dict | None = None,
     ) -> dict | list | None:
-        return self._curl_raw(
+        return self._call_raw(
             method,
             f"{DISCORD_API}{path}",
             data,
@@ -320,10 +284,10 @@ class DiscordClient(_DiscordHTTP):
         `DiscordHybridClient` uses to route an edit/delete to the transport that
         authored the message.
         """
-        resp = self._curl("GET", f"/channels/{thread_id}/messages?limit=100")
+        resp = self._call("GET", f"/channels/{thread_id}/messages?limit=100")
         messages = [m for m in reversed(resp or []) if m.get("type", 0) == 0]
         if thread_id != self.channel_id:
-            op = self._curl("GET", f"/channels/{self.channel_id}/messages/{thread_id}")
+            op = self._call("GET", f"/channels/{self.channel_id}/messages/{thread_id}")
             if isinstance(op, dict) and op.get("type", 0) == 0:
                 messages.insert(0, op)
         return messages
@@ -386,12 +350,12 @@ class DiscordClient(_DiscordHTTP):
             data["flags"] = 4
         if self.allowed_mentions is not None:
             data["allowed_mentions"] = self.allowed_mentions
-        resp = self._curl("POST", f"/channels/{channel}/messages", data)
+        resp = self._call("POST", f"/channels/{channel}/messages", data)
         return Message(id=resp["id"], content=content)
 
     def create_thread(self, message_id: str, name: str) -> str:
         """Create a thread from a message, return the thread channel ID."""
-        resp = self._curl("POST", f"/channels/{self.channel_id}/messages/{message_id}/threads", {
+        resp = self._call("POST", f"/channels/{self.channel_id}/messages/{message_id}/threads", {
             "name": name,
         })
         return resp["id"]
@@ -425,21 +389,21 @@ class DiscordClient(_DiscordHTTP):
         URL — guarantees the emoji actually render. ``avatar`` is a data URI
         (`data:image/png;base64,…`) if given.
         """
-        existing = self._curl("GET", f"/channels/{self.channel_id}/webhooks") or []
+        existing = self._call("GET", f"/channels/{self.channel_id}/webhooks") or []
         for wh in existing:
             if wh.get("name") == name and str(wh.get("application_id") or "") == self.application_id:
                 return f"https://discord.com/api/webhooks/{wh['id']}/{wh['token']}"
         body: dict = {"name": name}
         if avatar is not None:
             body["avatar"] = avatar
-        wh = self._curl("POST", f"/channels/{self.channel_id}/webhooks", body)
+        wh = self._call("POST", f"/channels/{self.channel_id}/webhooks", body)
         return f"https://discord.com/api/webhooks/{wh['id']}/{wh['token']}"
 
     def app_emojis(self) -> dict[str, str]:
         """This app's application emoji as ``{name: id}`` (`GET
         /applications/{app}/emojis`). Use the ids to build `<:name:id>` refs the
         bot or an app-owned webhook can post. Names are `[A-Za-z0-9_]{2,32}`."""
-        resp = self._curl("GET", f"/applications/{self.application_id}/emojis")
+        resp = self._call("GET", f"/applications/{self.application_id}/emojis")
         items = resp.get("items", resp) if isinstance(resp, dict) else resp
         return {e["name"]: str(e["id"]) for e in (items or [])}
 
@@ -453,7 +417,7 @@ class DiscordClient(_DiscordHTTP):
             )
         data = Path(png).read_bytes()
         image = "data:image/png;base64," + base64.b64encode(data).decode("ascii")
-        resp = self._curl("POST", f"/applications/{self.application_id}/emojis", {
+        resp = self._call("POST", f"/applications/{self.application_id}/emojis", {
             "name": name, "image": image,
         })
         return str(resp["id"])
@@ -469,11 +433,11 @@ class DiscordClient(_DiscordHTTP):
         data: dict = {"content": content}
         if self._suppress_embeds:
             data["flags"] = 4
-        self._curl("PATCH", f"/channels/{self._channel_for(message_id)}/messages/{message_id}", data)
+        self._call("PATCH", f"/channels/{self._channel_for(message_id)}/messages/{message_id}", data)
         return Message(id=message_id, content=content)
 
     def delete(self, message_id: str) -> None:
-        self._curl("DELETE", f"/channels/{self._channel_for(message_id)}/messages/{message_id}")
+        self._call("DELETE", f"/channels/{self._channel_for(message_id)}/messages/{message_id}")
 
     def sync(
         self,
@@ -708,9 +672,9 @@ class DiscordWebhookClient(_DiscordHTTP):
             data["allowed_mentions"] = self.allowed_mentions
         if images:
             with _image_paths(images) as paths:
-                resp = self._curl_raw("POST", url, form=_files_form(data, paths), label="POST webhook message")
+                resp = self._call_raw("POST", url, form=_files_form(data, paths), label="POST webhook message")
         else:
-            resp = self._curl_raw("POST", url, data, headers=self._HEADERS, label="POST webhook message")
+            resp = self._call_raw("POST", url, data, headers=self._HEADERS, label="POST webhook message")
         return Message(id=resp["id"], content=content)
 
     def edit(
@@ -736,21 +700,21 @@ class DiscordWebhookClient(_DiscordHTTP):
             data["allowed_mentions"] = self.allowed_mentions
         if images:
             with _image_paths(images) as paths:
-                self._curl_raw(
+                self._call_raw(
                     "PATCH", self._message_url(message_id), form=_files_form(data, paths),
                     label=f"PATCH webhook message {message_id}",
                 )
         else:
             if not keep_attachments:
                 data["attachments"] = []
-            self._curl_raw(
+            self._call_raw(
                 "PATCH", self._message_url(message_id), data,
                 headers=self._HEADERS, label=f"PATCH webhook message {message_id}",
             )
         return Message(id=message_id, content=content)
 
     def delete(self, message_id: str) -> None:
-        self._curl_raw(
+        self._call_raw(
             "DELETE", self._message_url(message_id),
             headers=self._HEADERS, label=f"DELETE webhook message {message_id}",
         )

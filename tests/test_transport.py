@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import re
-import subprocess
+from urllib.error import URLError
 
 import pytest
 
-import thrds.discord as discord_mod
+from tests.http_fakes import Resp, answer
 from thrds import LinkedThread, Section
-from thrds.core import EditRateLimited
-from thrds.discord import DiscordClient
-from thrds.slack import SlackClient
+from thrds._http import fetch_bytes
+from thrds.core import EditRateLimited, Image
+from thrds.discord import DiscordClient, DiscordWebhookClient
+from thrds.slack import SlackApiError, SlackClient
 
 
 class _FakeSlackClient(SlackClient):
@@ -138,122 +139,157 @@ def test_slack_post_and_edit_raise_on_a_line_over_the_section_limit():
             send("x" * (SLACK_MESSAGE_LIMIT + 1))
 
 
-def _mk_curl_result(body: str, status: int, returncode: int = 0, stderr: str = "") -> subprocess.CompletedProcess:
-    """Simulate curl's `-w '\\n%{http_code}'` output shape."""
-    stdout = f"{body}\n{status}" if returncode == 0 else ""
-    return subprocess.CompletedProcess([], returncode=returncode, stdout=stdout, stderr=stderr)
+@pytest.fixture
+def slept(monkeypatch) -> list[float]:
+    """Backoff sleeps, recorded instead of slept (both clients look `time.sleep` up per call)."""
+    out: list[float] = []
+    monkeypatch.setattr("time.sleep", lambda t: out.append(t))
+    return out
+
+
+class Net:
+    """`urlopen` answering with ``replies`` in order (see `tests.http_fakes.answer`), recording ``calls``."""
+    def __init__(self):
+        self.replies: list = []
+        self.calls: list = []
+
+    def __call__(self, req, *a, **k):
+        self.calls.append(req)
+        return answer(req, self.replies.pop(0))
 
 
 @pytest.fixture
-def _no_sleep(monkeypatch):
-    """Skip real backoff sleeps in retry tests."""
-    monkeypatch.setattr(discord_mod.time, "sleep", lambda _: None)
+def net(monkeypatch) -> Net:
+    n = Net()
+    monkeypatch.setattr("thrds._http.urllib.request.urlopen", n)
+    return n
 
 
-def _stub_curl_sequence(monkeypatch, results: list[subprocess.CompletedProcess]) -> list[list[str]]:
-    calls: list[list[str]] = []
-    it = iter(results)
-    def fake_run(cmd, **kwargs):
-        calls.append(cmd)
-        return next(it)
-    monkeypatch.setattr(discord_mod.subprocess, "run", fake_run)
-    return calls
+def _discord() -> DiscordClient:
+    return DiscordClient(token="x", channel_id="c", guild_id="g")
 
 
-def test_curl_retries_on_5xx(monkeypatch, _no_sleep):
-    """A transient 5xx (non-JSON body) is retried; the successful body is returned."""
-    calls = _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result("<html>Bad Gateway</html>", 502),
-        _mk_curl_result('{"id": "abc"}', 200),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    result = client._curl("POST", "/channels/c/messages", {"content": "hi"})
-    assert result == {"id": "abc"}
-    assert len(calls) == 2
+BAD_GATEWAY = (502, "<html>Bad Gateway</html>")
 
 
-def test_curl_retries_on_non_json_2xx(monkeypatch, _no_sleep):
-    """Cloudflare interstitial (200 with HTML body) is retried."""
-    calls = _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result("<html>error code: 1015</html>", 200),
-        _mk_curl_result('{"id": "abc"}', 200),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    result = client._curl("POST", "/channels/c/messages", {"content": "hi"})
-    assert result == {"id": "abc"}
-    assert len(calls) == 2
+def test_discord_retries_a_5xx_and_identifies_itself(net, slept):
+    net.replies = [BAD_GATEWAY, (200, '{"id": "abc"}')]
+    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
+    assert [(r.get_method(), r.full_url, r.data, r.get_header("User-agent"), r.get_header("Authorization")) for r in net.calls] == [
+        ("POST", "https://discord.com/api/v10/channels/c/messages", b'{"content": "hi"}', DiscordClient._USER_AGENT, "Bot x"),
+    ] * 2
+    assert DiscordClient._USER_AGENT.startswith("DiscordBot (https://github.com/Open-Athena/thrds, ")
+    assert len(slept) == 1
 
 
-def test_curl_retries_on_429_with_retry_after(monkeypatch):
-    """A 429 with structured `retry_after` sleeps for that duration, then retries."""
-    calls = _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result('{"message": "rate limited", "retry_after": 0.25, "code": 20028}', 429),
-        _mk_curl_result('{"id": "abc"}', 200),
-    ])
-    slept: list[float] = []
-    monkeypatch.setattr(discord_mod.time, "sleep", lambda t: slept.append(t))
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    result = client._curl("POST", "/channels/c/messages", {"content": "hi"})
-    assert result == {"id": "abc"}
-    assert slept == [pytest.approx(0.25)]
-    assert len(calls) == 2
+def test_discord_retries_a_non_json_2xx(net, slept):
+    """A Cloudflare interstitial (200 with HTML) is retried."""
+    net.replies = [(200, "<html>error code: 1015</html>"), (200, '{"id": "abc"}')]
+    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
+    assert len(net.calls) == 2
 
 
-def test_curl_preserves_edit_rate_limited(monkeypatch, _no_sleep):
-    """Discord code 30046 continues to raise `EditRateLimited` (not a retry)."""
-    _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result('{"code": 30046, "message": "You have reached the maximum edits."}', 429),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    with pytest.raises(EditRateLimited, match="maximum edits"):
-        client._curl("PATCH", "/channels/c/messages/1", {"content": "hi"})
+def test_discord_429_waits_its_retry_after(net, slept):
+    net.replies = [(429, '{"message": "rate limited", "retry_after": 0.25, "code": 20028}'), (200, '{"id": "abc"}')]
+    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
+    assert slept == [0.25]
 
 
-def test_curl_raises_with_context_on_persistent_5xx(monkeypatch, _no_sleep):
-    """Persistent 5xx exhausts retries and raises a RuntimeError with method/path/status/body."""
-    _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result("<html>Bad Gateway</html>", 502),
-        _mk_curl_result("<html>Bad Gateway</html>", 502),
-        _mk_curl_result("<html>Bad Gateway</html>", 502),
-        _mk_curl_result("<html>Bad Gateway</html>", 502),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    with pytest.raises(RuntimeError, match=r"POST /channels/c/messages.*HTTP 502.*Bad Gateway"):
-        client._curl("POST", "/channels/c/messages", {"content": "hi"})
+def test_discord_edit_rate_limit_raises_without_a_retry(net, slept):
+    net.replies = [(429, '{"code": 30046, "message": "You have reached the maximum edits."}')]
+    with pytest.raises(EditRateLimited) as e:
+        _discord()._call("PATCH", "/channels/c/messages/1", {"content": "hi"})
+    assert (str(e.value), len(net.calls), slept) == ("You have reached the maximum edits.", 1, [])
 
 
-def test_curl_raises_on_transport_failure(monkeypatch, _no_sleep):
-    """Curl transport failure (nonzero exit) surfaces stderr in the RuntimeError."""
-    _stub_curl_sequence(monkeypatch, [
-        subprocess.CompletedProcess([], returncode=6, stdout="", stderr="Couldn't resolve host"),
-        subprocess.CompletedProcess([], returncode=6, stdout="", stderr="Couldn't resolve host"),
-        subprocess.CompletedProcess([], returncode=6, stdout="", stderr="Couldn't resolve host"),
-        subprocess.CompletedProcess([], returncode=6, stdout="", stderr="Couldn't resolve host"),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    with pytest.raises(RuntimeError, match=r"POST /channels/c/messages.*curl exit 6.*Couldn't resolve host"):
-        client._curl("POST", "/channels/c/messages", {"content": "hi"})
+@pytest.mark.parametrize("replies, error", [
+    ([BAD_GATEWAY] * 4, "Discord POST /channels/c/messages: HTTP 502: <html>Bad Gateway</html> (after 4 attempts)"),
+    ([URLError("Couldn't resolve host")] * 4, "Discord POST /channels/c/messages: Couldn't resolve host (after 4 attempts)"),
+    ([(200, "")] * 4, "Discord POST /channels/c/messages: HTTP 200, empty body (expected entity) (after 4 attempts)"),
+    ([(403, '{"message": "Missing Access", "code": 50001}')], "Discord API error: Missing Access (code 50001)"),
+    ([(404, "not here")], "Discord POST /channels/c/messages: HTTP 404: not here"),
+])
+def test_discord_failures(net, slept, replies, error):
+    net.replies = list(replies)
+    with pytest.raises(RuntimeError) as e:
+        _discord()._call("POST", "/channels/c/messages", {"content": "hi"})
+    assert (str(e.value), len(net.calls)) == (error, len(replies))
 
 
-def test_curl_returns_none_on_204(monkeypatch, _no_sleep):
-    """204 No Content (e.g. DELETE) returns None without retry."""
-    calls = _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result("", 204),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    result = client._curl("DELETE", "/channels/c/messages/1")
-    assert result is None
-    assert len(calls) == 1
+def test_discord_204_is_none(net, slept):
+    net.replies = [(204, "")]
+    assert _discord()._call("DELETE", "/channels/c/messages/1") is None
+    assert len(net.calls) == 1
 
 
-def test_curl_raises_on_empty_2xx_body(monkeypatch, _no_sleep):
-    """A 200 with an empty body when an entity was expected is retried, then raises."""
-    _stub_curl_sequence(monkeypatch, [
-        _mk_curl_result("", 200),
-        _mk_curl_result("", 200),
-        _mk_curl_result("", 200),
-        _mk_curl_result("", 200),
-    ])
-    client = DiscordClient(token="x", channel_id="c", guild_id="g")
-    with pytest.raises(RuntimeError, match=r"POST /channels/c/messages.*empty body"):
-        client._curl("POST", "/channels/c/messages", {"content": "hi"})
+def test_discord_multipart(net, slept, tmp_path, monkeypatch):
+    monkeypatch.setattr("thrds._http.uuid.uuid4", lambda: type("U", (), {"hex": "B"})())
+    png = tmp_path / "chart.png"
+    png.write_bytes(b"\x89PNG")
+    net.replies = [(200, '{"id": "m1"}')]
+    hook = DiscordWebhookClient("https://discord.com/api/webhooks/1/secret")
+    assert hook.post("here", images=[Image(path=str(png))]).id == "m1"
+    (req,) = net.calls
+    assert (req.full_url, req.get_header("Content-type")) == (
+        "https://discord.com/api/webhooks/1/secret?wait=true", "multipart/form-data; boundary=thrds-B",
+    )
+    assert req.data.split(b"\r\n") == [
+        b"--thrds-B",
+        b'Content-Disposition: form-data; name="payload_json"',
+        b"",
+        b'{"content": "here", "attachments": [{"id": 0, "filename": "chart.png"}]}',
+        b"--thrds-B",
+        b'Content-Disposition: form-data; name="files[0]"; filename="chart.png"',
+        b"Content-Type: image/png",
+        b"",
+        b"\x89PNG",
+        b"--thrds-B--",
+        b"",
+    ]
+
+
+def _slack() -> SlackClient:
+    return SlackClient(token="xoxb-x", channel="C1")
+
+
+OK = (200, '{"ok": true, "ts": "1.0"}')
+
+
+def test_slack_retries_429_after_its_retry_after(net, slept):
+    net.replies = [Resp(b'{"ok": false, "error": "ratelimited"}', 429, {"Retry-After": "30"}), OK]
+    assert _slack()._request("chat.postMessage", {"channel": "C1", "text": "hi"})["ts"] == "1.0"
+    assert (slept, net.calls[0].get_header("User-agent")) == ([30.0], "thrds (https://github.com/Open-Athena/thrds)")
+
+
+def test_slack_retries_5xx_and_transport_errors_only_where_sending_twice_is_safe(net, slept):
+    net.replies = [BAD_GATEWAY, URLError(TimeoutError("timed out")), OK]
+    assert _slack()._request("chat.update", {"channel": "C1", "ts": "1.0", "text": "hi"})["ok"] is True
+    assert len(net.calls) == 3
+    # A post that may have landed isn't sent again: the error says so (`definite` is False).
+    for reply, code in [(BAD_GATEWAY, "http_502"), (URLError(TimeoutError("timed out")), "timeout"), (URLError("refused"), "transport_error"), ((200, "<html>proxy</html>"), "invalid_response")]:
+        net.replies, net.calls[:] = [reply], []
+        with pytest.raises(SlackApiError) as e:
+            _slack()._request("chat.postMessage", {"channel": "C1", "text": "hi"})
+        assert (e.value.code, e.value.definite, len(net.calls)) == (code, False, 1)
+    net.replies, net.calls[:] = [BAD_GATEWAY] * 4, []
+    with pytest.raises(SlackApiError) as e:
+        _slack()._request("conversations.history", {"channel": "C1"}, method="GET")
+    assert (e.value.code, str(e.value), len(net.calls)) == (
+        "http_502", "Slack API error: http_502: HTTP 502: <html>Bad Gateway</html> (after 4 attempts)", 4,
+    )
+
+
+def test_slack_4xx_is_definite(net, slept):
+    net.replies = [(403, "forbidden")]
+    with pytest.raises(SlackApiError) as e:
+        _slack()._request("chat.update", {"channel": "C1", "ts": "1.0", "text": "hi"})
+    assert (e.value.code, e.value.definite, str(e.value)) == ("http_403", True, "Slack API error: 403 forbidden (chat.update: text 2 chars)")
+
+
+def test_fetch_bytes(net, slept):
+    net.replies = [BAD_GATEWAY, (200, b"PNG")]
+    assert fetch_bytes("https://e.dev/a.png") == b"PNG"
+    net.replies, net.calls[:] = [(404, "gone")], []
+    with pytest.raises(RuntimeError) as e:
+        fetch_bytes("https://e.dev/b.png", label="GET emoji b.png")
+    assert str(e.value) == "GET emoji b.png: HTTP 404: gone"

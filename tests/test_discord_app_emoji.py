@@ -1,7 +1,7 @@
 """Discord application emoji + app-owned webhook bootstrap (`specs/discord-app-emoji.md`).
 
 `DiscordClient.create_webhook` / `app_emojis` / `upload_app_emoji` let a consumer
-bootstrap the hybrid pair and its emoji from a bot token alone. `_curl` is
+bootstrap the hybrid pair and its emoji from a bot token alone. `_call` is
 stubbed onto a recorder so each test asserts the exact request shape.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ APP = "app-9"
 
 
 class _Rec:
-    """Stub for `DiscordClient._curl`: records `(method, path, data)`, returns
+    """Stub for `DiscordClient._call`: records `(method, path, data)`, returns
     canned responses keyed by endpoint. `webhooks` seeds the channel's existing
     webhook list."""
     def __init__(self, webhooks=None, emojis=None):
@@ -40,7 +40,7 @@ class _Rec:
 
 
 def _client(monkeypatch, rec):
-    monkeypatch.setattr(DiscordClient, "_curl", lambda self, m, p, data=None: rec(m, p, data))
+    monkeypatch.setattr(DiscordClient, "_call", lambda self, m, p, data=None: rec(m, p, data))
     return DiscordClient("bot-tok", "CHAN", "GUILD")
 
 

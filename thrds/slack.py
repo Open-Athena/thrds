@@ -5,14 +5,13 @@ import json
 import random
 import re
 import time
-import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 
+from . import _http
 from .chrome import (
     Chrome,
     ChromeEdit,
@@ -202,10 +201,35 @@ def request_shape(data: dict | None) -> str | None:
     return ", ".join(parts)
 
 
+# Slack methods that a retry after an unknown outcome (a 5xx, a timeout) could do twice.
+_NOT_IDEMPOTENT = frozenset({
+    "chat.postMessage",
+    "chat.postEphemeral",
+    "chat.scheduleMessage",
+    "chat.meMessage",
+    "conversations.create",
+    "files.completeUploadExternal",
+    "files.getUploadURLExternal",
+})
+
+
+def _api_error(endpoint: str, e: _http.Exhausted, shape: str | None = None) -> SlackApiError:
+    """`SlackApiError` for a request `_http.send` gave up on: ``http_<status>``, ``timeout``,
+    ``transport_error``, or ``invalid_response`` (a 2xx that wasn't JSON)."""
+    if e.transport is not None:
+        code = "timeout" if e.transport.timed_out else "transport_error"
+    elif e.response is not None and e.response.status < 300:
+        code = "invalid_response"
+    else:
+        code = f"http_{e.response.status}" if e.response is not None else "transport_error"
+    return SlackApiError(endpoint, code, f"Slack API error: {code}: {e}", shape)
+
+
 class SlackApiError(RuntimeError):
     """A Slack Web API call that failed: ``code`` is Slack's error string
     (``file_not_found``, ``channel_not_found``, …), ``http_<status>``,
-    ``timeout`` or ``transport_error``. ``shape`` is the request's sizes
+    ``timeout``, ``transport_error`` or ``invalid_response`` (a 2xx that
+    wasn't JSON). ``shape`` is the request's sizes
     (`request_shape`) when it sent ``text`` or ``blocks``; the message ends
     with it, so a ``msg_too_long`` / ``invalid_blocks`` says what was sent."""
     def __init__(self, endpoint: str, code: str, message: str | None = None, shape: str | None = None):
@@ -218,12 +242,12 @@ class SlackApiError(RuntimeError):
     @property
     def definite(self) -> bool:
         """Whether the request certainly did nothing: Slack refused it, or a
-        4xx. False for a 5xx, a timeout or a dropped connection, after which a
-        write may have landed."""
+        4xx. False for a 5xx, a timeout, a dropped connection or a non-JSON
+        reply, after which a write may have landed."""
         if self.code.startswith("http_"):
             status = self.code[len("http_"):]
             return status.isdigit() and 400 <= int(status) < 500
-        return self.code not in ("timeout", "transport_error")
+        return self.code not in ("timeout", "transport_error", "invalid_response")
 
 
 class FileNotProcessedError(RuntimeError):
@@ -505,21 +529,30 @@ class SlackClient:
         else:
             headers["Content-Type"] = "application/json; charset=utf-8"
             body = json.dumps(data).encode() if data else None
-        req = urllib.request.Request(url, data=body, headers=headers, method=method)
-        max_retries = 3
-        for attempt in range(max_retries + 1):
+        shape = request_shape(data)
+        idempotent = method == "GET" or endpoint not in _NOT_IDEMPOTENT
+
+        def parse(resp: _http.Response) -> dict:
+            if resp.status == 429:
+                raise _http.Retryable(f"HTTP 429: {resp.snippet()}", resp.retry_after() or 1.0)
+            if resp.status >= 400:
+                raise SlackApiError(endpoint, f"http_{resp.status}", f"Slack API error: {resp.status} {resp.text}", shape)
             try:
-                with urllib.request.urlopen(req) as resp:
-                    result = json.loads(resp.read())
-                break
-            except HTTPError as e:
-                if e.code == 429 and attempt < max_retries:
-                    retry_after = int(e.headers.get("Retry-After", 1))
-                    time.sleep(retry_after)
-                    continue
-                raise SlackApiError(
-                    endpoint, f"http_{e.code}", f"Slack API error: {e.code} {e.read().decode()}", request_shape(data),
-                ) from e
+                result = resp.json()
+            except json.JSONDecodeError:
+                result = None
+            if not isinstance(result, dict):
+                # A proxy's HTML page on a 200: retried when it's safe to send twice.
+                if idempotent:
+                    raise _http.Retryable(f"HTTP {resp.status}, non-JSON body: {resp.snippet()}")
+                raise SlackApiError(endpoint, "invalid_response", f"Slack API error: HTTP {resp.status}, non-JSON body: {resp.snippet()}", shape)
+            return result
+
+        try:
+            # `sleep` looks up `time.sleep` per call, so a test's patch of it applies.
+            result = _http.send(method, url, parse, body=body, headers=headers, idempotent=idempotent, sleep=lambda t: time.sleep(t))
+        except _http.Exhausted as e:
+            raise _api_error(endpoint, e, shape) from e
         if not result.get("ok"):
             error = result.get("error")
             raise SlackApiError(
@@ -1121,30 +1154,21 @@ class SlackClient:
 
     def _send_upload(self, url: str, body: bytes, retries: int = 3) -> None:
         """POST an upload's bytes to its ``upload_url``, retrying a 429, a
-        5xx, a timeout or a dropped connection."""
-        for attempt in range(retries + 1):
-            req = urllib.request.Request(url, data=body, method="POST")
-            wait = 2.0 ** attempt
-            try:
-                with urllib.request.urlopen(req) as resp:
-                    resp.read()
-                return
-            except HTTPError as e:
-                failure = SlackApiError("upload_url", f"http_{e.code}")
-                if e.code == 429:
-                    after = e.headers.get("Retry-After") if e.headers else None
-                    if after is not None and after.isdigit():
-                        wait = float(after)
-                elif e.code < 500:
-                    raise failure from e
-                cause: Exception = e
-            except (URLError, TimeoutError, ConnectionError) as e:
-                timed_out = isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError)
-                failure = SlackApiError("upload_url", "timeout" if timed_out else "transport_error")
-                cause = e
-            if attempt >= retries:
-                raise failure from cause
-            time.sleep(wait)
+        5xx, a timeout or a dropped connection (the same bytes to the same
+        URL, so sending twice is safe), 1, 2, 4… s apart."""
+        def parse(resp: _http.Response) -> None:
+            if resp.status == 429:
+                raise _http.Retryable(f"HTTP 429: {resp.snippet()}", resp.retry_after())
+            if resp.status >= 400:
+                raise SlackApiError("upload_url", f"http_{resp.status}")
+
+        try:
+            _http.send(
+                "POST", url, parse, body=body, attempts=retries + 1,
+                sleep=lambda t: time.sleep(t), wait=lambda attempt: 2.0 ** attempt,
+            )
+        except _http.Exhausted as e:
+            raise _api_error("upload_url", e) from e
 
     def attached_files(self, ts: str) -> list[tuple[str, str | None]]:
         """Message ``ts``'s attached files as ``(id, content hash)`` pairs,
@@ -2836,9 +2860,7 @@ class SlackClient:
     def _download_url(self, url: str, dest: Path) -> None:
         """Fetch ``url`` and write bytes to ``dest``. No auth needed for
         emoji.slack-edge.com URLs."""
-        req = urllib.request.Request(url)
-        with urllib.request.urlopen(req) as resp:
-            dest.write_bytes(resp.read())
+        dest.write_bytes(_http.fetch_bytes(url, label=f"GET emoji {dest.name}"))
 
     def _resolve_custom_emoji(
         self,
