@@ -426,7 +426,7 @@ CLI: `slck rewrite plan -c CHANNEL [-t TS | -i TS… | -a/-b bounds -w] (-s OLD=
 ### Features
 
 - **Foreign message preservation**: non-bot messages in threads are skipped during sync (no `cant_update_message` errors)
-- **Retries** (`thrds/_http.py`, shared by Slack and Discord): a 429 waits its `Retry-After`; a 5xx, a timeout or a dropped connection is retried with exponential backoff, on Slack only for calls that can't land twice (a `chat.postMessage` that may have landed raises a `SlackApiError` whose `definite` is False instead); a non-JSON 2xx (a Cloudflare page) is retried. Configurable `pace` + `jitter`; Discord 30046 (edit limit on old messages) falls back to delete+repost
+- **Retries** (`thrds/_http.py`, shared by Slack and Discord): a 429 waits its `Retry-After`; a 5xx, a timeout or a dropped connection is retried with exponential backoff, but only for calls that can't land twice: a Discord bot's message create carries an enforced `nonce`, so it's retried, while a Slack `chat.postMessage`, a Discord webhook post or another create raises instead (`SlackApiError` / `DiscordApiError`, whose `definite` is False: it may have landed); a non-JSON 2xx (a Cloudflare page) is retried. Configurable `pace` + `jitter`; Discord 30046 (edit limit on old messages) falls back to delete+repost
 - **Orphan guard**: Slack `delete()` raises `OrphanedRepliesError` rather than orphaning thread replies
 - **Unfurl/embed suppression**: Slack link previews and Discord embeds suppressed via options
 - **Editable image blocks (Slack)**: trailing `![alt](url)` → Block Kit `image` block whose URL swaps on `chat.update`; `{bust}` for cache-busting (see [above](#slack--thrds-slack--slck))

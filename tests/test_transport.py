@@ -1,6 +1,7 @@
 """Regression tests for transport-layer robustness (specs/transport-robustness.md)."""
 from __future__ import annotations
 
+import json
 import re
 from urllib.error import URLError
 
@@ -10,7 +11,7 @@ from tests.http_fakes import Resp, answer
 from thrds import LinkedThread, Section
 from thrds._http import fetch_bytes
 from thrds.core import EditRateLimited, Image
-from thrds.discord import DiscordClient, DiscordWebhookClient
+from thrds.discord import DiscordApiError, DiscordClient, DiscordWebhookClient
 from thrds.slack import SlackApiError, SlackClient
 
 
@@ -169,51 +170,74 @@ def _discord() -> DiscordClient:
     return DiscordClient(token="x", channel_id="c", guild_id="g")
 
 
+@pytest.fixture
+def nonce(monkeypatch) -> str:
+    monkeypatch.setattr("thrds.discord.uuid.uuid4", lambda: type("U", (), {"hex": "n" * 32})())
+    return "n" * 25
+
+
 BAD_GATEWAY = (502, "<html>Bad Gateway</html>")
 
 
-def test_discord_retries_a_5xx_and_identifies_itself(net, slept):
-    net.replies = [BAD_GATEWAY, (200, '{"id": "abc"}')]
-    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
-    assert [(r.get_method(), r.full_url, r.data, r.get_header("User-agent"), r.get_header("Authorization")) for r in net.calls] == [
-        ("POST", "https://discord.com/api/v10/channels/c/messages", b'{"content": "hi"}', DiscordClient._USER_AGENT, "Bot x"),
-    ] * 2
+def test_discord_post_carries_a_nonce_so_a_5xx_is_retried(net, slept, nonce):
+    """A bot's message create is sent with an enforced nonce: a retry after a 5xx or a timeout gets
+    the first try's message back, never a second one."""
+    net.replies = [BAD_GATEWAY, URLError(TimeoutError("timed out")), (200, '{"id": "abc"}')]
+    assert _discord().post("hi").id == "abc"
+    body = {"content": "hi", "nonce": nonce, "enforce_nonce": True}
+    assert [(r.get_method(), r.full_url, json.loads(r.data), r.get_header("User-agent"), r.get_header("Authorization")) for r in net.calls] == [
+        ("POST", "https://discord.com/api/v10/channels/c/messages", body, DiscordClient._USER_AGENT, "Bot x"),
+    ] * 3
     assert DiscordClient._USER_AGENT.startswith("DiscordBot (https://github.com/Open-Athena/thrds, ")
-    assert len(slept) == 1
+    assert len(slept) == 2
 
 
-def test_discord_retries_a_non_json_2xx(net, slept):
+def test_discord_retries_a_non_json_2xx(net, slept, nonce):
     """A Cloudflare interstitial (200 with HTML) is retried."""
     net.replies = [(200, "<html>error code: 1015</html>"), (200, '{"id": "abc"}')]
-    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
+    assert _discord().post("hi").id == "abc"
     assert len(net.calls) == 2
 
 
-def test_discord_429_waits_its_retry_after(net, slept):
+def test_discord_429_waits_its_retry_after(net, slept, nonce):
     net.replies = [(429, '{"message": "rate limited", "retry_after": 0.25, "code": 20028}'), (200, '{"id": "abc"}')]
-    assert _discord()._call("POST", "/channels/c/messages", {"content": "hi"}) == {"id": "abc"}
+    assert _discord().post("hi").id == "abc"
     assert slept == [0.25]
 
 
 def test_discord_edit_rate_limit_raises_without_a_retry(net, slept):
     net.replies = [(429, '{"code": 30046, "message": "You have reached the maximum edits."}')]
     with pytest.raises(EditRateLimited) as e:
-        _discord()._call("PATCH", "/channels/c/messages/1", {"content": "hi"})
+        _discord().edit("1", "hi")
     assert (str(e.value), len(net.calls), slept) == ("You have reached the maximum edits.", 1, [])
 
 
-@pytest.mark.parametrize("replies, error", [
-    ([BAD_GATEWAY] * 4, "Discord POST /channels/c/messages: HTTP 502: <html>Bad Gateway</html> (after 4 attempts)"),
-    ([URLError("Couldn't resolve host")] * 4, "Discord POST /channels/c/messages: Couldn't resolve host (after 4 attempts)"),
-    ([(200, "")] * 4, "Discord POST /channels/c/messages: HTTP 200, empty body (expected entity) (after 4 attempts)"),
-    ([(403, '{"message": "Missing Access", "code": 50001}')], "Discord API error: Missing Access (code 50001)"),
-    ([(404, "not here")], "Discord POST /channels/c/messages: HTTP 404: not here"),
+@pytest.mark.parametrize("replies, error, code, definite", [
+    ([BAD_GATEWAY] * 4, "Discord PATCH /channels/c/messages/1: HTTP 502: <html>Bad Gateway</html> (after 4 attempts)", None, False),
+    ([URLError("Couldn't resolve host")] * 4, "Discord PATCH /channels/c/messages/1: Couldn't resolve host (after 4 attempts)", "transport_error", False),
+    ([(200, "")] * 4, "Discord PATCH /channels/c/messages/1: HTTP 200, empty body (expected entity) (after 4 attempts)", "invalid_response", False),
+    ([(403, '{"message": "Missing Access", "code": 50001}')], "Discord API error: Missing Access (code 50001)", 50001, True),
+    ([(404, "not here")], "Discord PATCH /channels/c/messages/1: HTTP 404: not here", None, True),
 ])
-def test_discord_failures(net, slept, replies, error):
+def test_discord_failures(net, slept, replies, error, code, definite):
     net.replies = list(replies)
-    with pytest.raises(RuntimeError) as e:
-        _discord()._call("POST", "/channels/c/messages", {"content": "hi"})
-    assert (str(e.value), len(net.calls)) == (error, len(replies))
+    with pytest.raises(DiscordApiError) as e:
+        _discord().edit("1", "hi")
+    assert (str(e.value), e.value.code, e.value.definite, len(net.calls)) == (error, code, definite, len(replies))
+
+
+@pytest.mark.parametrize("reply, code", [(BAD_GATEWAY, None), (URLError(TimeoutError("timed out")), "timeout")])
+def test_posts_without_a_nonce_are_not_sent_twice(net, slept, reply, code):
+    """A webhook post or a thread create has no nonce: after a 5xx or a timeout it may have landed, so
+    it raises (not `definite`) rather than risk a duplicate, as Slack's `chat.postMessage` does."""
+    for send in (
+        lambda: DiscordWebhookClient("https://discord.com/api/webhooks/1/secret").post("hi"),
+        lambda: _discord().create_thread("1", "digest"),
+    ):
+        net.replies, net.calls[:] = [reply], []
+        with pytest.raises(DiscordApiError) as e:
+            send()
+        assert (e.value.code, e.value.definite, len(net.calls), slept) == (code, False, 1, [])
 
 
 def test_discord_204_is_none(net, slept):

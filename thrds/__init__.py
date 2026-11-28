@@ -1,5 +1,5 @@
 from .core import Action, ActionType, EditRateLimited, Image, Message, Msg, OrphanedRepliesError, SenderChangeForbidden, SenderChangePolicy, SyncOptions, SyncResult, Thread, sync
-from .discord import NO_MENTIONS, DiscordClient, DiscordHybridClient, DiscordWebhookClient
+from .discord import NO_MENTIONS, DiscordApiError, DiscordClient, DiscordHybridClient, DiscordWebhookClient
 from .doc import Doc, DocMessage, DocSyncResult, DocThread, Frontmatter
 from .linked import LinkedSyncResult, LinkedThread, Section
 from .lint import BskyLinter, DiscordLinter, LintIssue, LintReport, MastodonLinter
@@ -28,6 +28,7 @@ __all__ = [
     "Action",
     "ActionType",
     "BskyLinter",
+    "DiscordApiError",
     "DiscordClient",
     "DiscordHybridClient",
     "DiscordWebhookClient",

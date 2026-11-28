@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 import time
+import uuid
 from collections.abc import Sequence
 from contextlib import contextmanager
 from importlib.metadata import PackageNotFoundError, version
@@ -93,8 +94,40 @@ def _files_form(body: dict, files: Sequence[Path | str]) -> list[tuple[str, str 
     return [("payload_json", json.dumps(body))] + [(f"files[{i}]", p) for i, p in enumerate(paths)]
 
 
-class _Unlabeled(RuntimeError):
+class DiscordApiError(RuntimeError):
+    """A Discord request that failed, as `SlackApiError` for Slack: ``status`` (HTTP, if any), ``code``
+    (Discord's error code, or ``timeout`` / ``transport_error`` / ``invalid_response``), and ``definite``:
+    whether the request certainly did nothing (Discord refused it, or a 4xx). False after a 5xx, a timeout,
+    a dropped connection or a non-JSON reply, when a write may have landed."""
+    def __init__(self, message: str, *, status: int | None = None, code: int | str | None = None, definite: bool = True):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.definite = definite
+
+
+class _Unlabeled(Exception):
     """A refused request, before `_call_raw` prefixes its label."""
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+
+
+def _exhausted_error(label: str, e: _http.Exhausted) -> DiscordApiError:
+    if e.transport is not None:
+        return DiscordApiError(
+            f"Discord {label}: {e}", code="timeout" if e.transport.timed_out else "transport_error", definite=False,
+        )
+    status = e.response.status if e.response is not None else None
+    if status == 429:
+        return DiscordApiError(f"Discord {label}: {e}", status=429)
+    code = "invalid_response" if status is not None and status < 300 else None
+    return DiscordApiError(f"Discord {label}: {e}", status=status, code=code, definite=False)
+
+
+# A bot's message create (`POST /channels/{id}/messages`): sent with a `nonce` Discord enforces, so a retry
+# after a 5xx or a timeout returns the message the first try made instead of posting it twice.
+_MESSAGE_CREATE = re.compile(r"/channels/[^/]+/messages")
 
 
 class _DiscordHTTP:
@@ -105,10 +138,12 @@ class _DiscordHTTP:
     `EditRateLimited` handling, and status parsing. Subclasses build the URL and
     auth headers; this holds the response handling.
 
-    Retried (up to `_http.ATTEMPTS`, exponential backoff + jitter): a failed
-    connection, a 5xx, a 429 (after its ``retry_after``), a non-JSON or empty
-    2xx (a Cloudflare interstitial). Discord's code 30046 raises
-    `EditRateLimited`; another error dict or 4xx raises ``RuntimeError``.
+    Retried (up to `_http.ATTEMPTS`, exponential backoff + jitter): a 429
+    (after its ``retry_after``), and a non-JSON or empty 2xx (a Cloudflare
+    interstitial); a failed connection and a 5xx too, unless the request could
+    land twice (a POST, except a bot's message create, which carries a nonce;
+    the same rule as Slack's). Discord's code 30046 raises `EditRateLimited`;
+    any other failure raises `DiscordApiError` (``definite``: as Slack's).
 
     Error strings carry a caller-supplied ``label`` rather than the raw URL, so
     a webhook client (whose URL embeds a secret token) never leaks it.
@@ -126,7 +161,7 @@ class _DiscordHTTP:
         except json.JSONDecodeError:
             if resp.status == 429 or 200 <= resp.status < 300:
                 raise _http.Retryable(f"HTTP {resp.status}, non-JSON body: {resp.snippet()}", resp.retry_after())
-            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}")
+            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}", resp.status)
         # Structured Discord error dict — handled before the generic 4xx so
         # `EditRateLimited` (code 30046, HTTP 429) is preserved and other 4xx
         # errors surface Discord's message.
@@ -137,13 +172,13 @@ class _DiscordHTTP:
                 retry_after = body.get("retry_after")
                 delay = min(float(retry_after), _http.BACKOFF_CAP) if isinstance(retry_after, (int, float)) else None
                 raise _http.Retryable(f"rate-limited: HTTP 429: {resp.snippet()}", delay)
-            raise RuntimeError(f"Discord API error: {body['message']} (code {body['code']})")
+            raise DiscordApiError(f"Discord API error: {body['message']} (code {body['code']})", status=resp.status, code=body["code"])
         if resp.status == 429:
             raise _http.Retryable(f"rate-limited: HTTP 429: {resp.snippet()}", resp.retry_after())
         if 200 <= resp.status < 300 and body is None:
             raise _http.Retryable(f"HTTP {resp.status}, empty body (expected entity)")
         if 400 <= resp.status < 500:
-            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}")
+            raise _Unlabeled(f"HTTP {resp.status}: {resp.snippet()}", resp.status)
         return body
 
     def _call_raw(
@@ -155,8 +190,10 @@ class _DiscordHTTP:
         form: Sequence[tuple[str, str | Path]] | None = None,
         headers: dict[str, str] | None = None,
         label: str | None = None,
+        idempotent: bool | None = None,
     ) -> dict | list | None:
-        """One Discord request: ``data`` as JSON, or ``form`` as multipart (a `Path` value is a file part)."""
+        """One Discord request: ``data`` as JSON, or ``form`` as multipart (a `Path` value is a file part).
+        ``idempotent`` (default: not a POST): whether a 5xx or a transport failure may be retried."""
         if data is not None and form is not None:
             raise ValueError("_call_raw: pass `data` (JSON) or `form` (multipart), not both")
         label = label or f"{method} {url}"
@@ -171,9 +208,14 @@ class _DiscordHTTP:
             )
         try:
             # `sleep` looks up `time.sleep` per call, so a test's patch of it applies.
-            return _http.send(method, url, self._parse, body=body, headers=hdrs, sleep=lambda t: time.sleep(t))
-        except (_http.Exhausted, _Unlabeled) as e:
-            raise RuntimeError(f"Discord {label}: {e}") from e
+            return _http.send(
+                method, url, self._parse, body=body, headers=hdrs,
+                idempotent=method != "POST" if idempotent is None else idempotent, sleep=lambda t: time.sleep(t),
+            )
+        except _http.Exhausted as e:
+            raise _exhausted_error(label, e) from e
+        except _Unlabeled as e:
+            raise DiscordApiError(f"Discord {label}: {e}", status=e.status) from e
 
 
 class DiscordClient(_DiscordHTTP):
@@ -239,12 +281,16 @@ class DiscordClient(_DiscordHTTP):
         path: str,
         data: dict | None = None,
     ) -> dict | list | None:
+        create = method == "POST" and data is not None and _MESSAGE_CREATE.fullmatch(path) is not None
+        if create:
+            data = {**data, "nonce": uuid.uuid4().hex[:25], "enforce_nonce": True}
         return self._call_raw(
             method,
             f"{DISCORD_API}{path}",
             data,
             headers={"Authorization": self.token, "Content-Type": "application/json"},
             label=f"{method} {path}",
+            idempotent=True if create else None,
         )
 
     @property
