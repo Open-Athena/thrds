@@ -307,7 +307,7 @@ def test_slack_4xx_is_definite(net, slept):
     net.replies = [(403, "forbidden")]
     with pytest.raises(SlackApiError) as e:
         _slack()._request("chat.update", {"channel": "C1", "ts": "1.0", "text": "hi"})
-    assert (e.value.code, e.value.definite, str(e.value)) == ("http_403", True, "Slack API error: 403 forbidden (chat.update: text 2 chars)")
+    assert (e.value.code, e.value.definite, str(e.value)) == ("http_403", True, "Slack API error: 403 forbidden (chat.update: text 2 chars / 2 stored bytes)")
 
 
 def test_fetch_bytes(net, slept):
