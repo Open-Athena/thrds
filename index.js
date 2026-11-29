@@ -34,9 +34,10 @@ import {
   splitBody,
   swapFiles,
   toBytes,
+  utf8Bytes,
   webClientTransport,
   withFiles
-} from "./chunk-OVMSNX65.js";
+} from "./chunk-XBI72TOU.js";
 import {
   EditRateLimited,
   OrphanedRepliesError,
@@ -1280,6 +1281,7 @@ export {
   upsertFile,
   upsertFiles,
   usersSelect,
+  utf8Bytes,
   verifyPlan,
   versionedUrl,
   webClientTransport,

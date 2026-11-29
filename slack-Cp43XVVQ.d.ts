@@ -147,6 +147,8 @@ declare const SLACK_SECTION_LIMIT = 3000;
 declare const SLACK_BLOCKS_LIMIT = 50;
 /** Length in code points, as Python counts it (`len`), so both sides cut and cap at the same places. */
 declare const codePoints: (s: string) => number;
+/** Length in UTF-8 bytes, as Python's `len(s.encode())`. */
+declare const utf8Bytes: (s: string) => number;
 type SectionBlock = {
     type: "section";
     text: {
@@ -164,9 +166,11 @@ declare function sectionBlocks(text: string, options?: {
     lines?: boolean;
 }): SectionBlock[];
 /**
- * `wire` as a block message's top-level `text`, within `SLACK_MESSAGE_LIMIT`. Slack rejects `text` over 4,000 chars
- * (`msg_too_long`) even beside blocks, where it's only the notification fallback: a longer one is cut at the last line
- * break that leaves room for a trailing `…` (a single line over the cap is cut within it). Python's
+ * `wire` as a block message's top-level `text`, within `SLACK_MESSAGE_LIMIT` UTF-8 bytes. Slack rejects `text` over
+ * 4,000 (`msg_too_long`) even beside blocks, and its count isn't code points: a 3,998-code-point fallback carrying ~55
+ * bytes of `·`, `−` and `≈` was refused (disky cw's digest OP, 2026-11-29). UTF-8 bytes are at least the length in any
+ * unit it could count. Beside blocks it's only the notification fallback, so a longer one is cut at the last line break
+ * that leaves room for a trailing `…` (a single line over the cap is cut within it, at a code point). Python's
  * `thrds.slack.fallback_text`.
  */
 declare function fallbackText(wire: string): string;
@@ -661,4 +665,4 @@ declare class SlackClient implements ThreadClient {
     }): Promise<LinkedSyncResult>;
 }
 
-export { paginate as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type SlackUser as E, FILE_HASHES as F, type TransportOptions as G, USER_TTL_MS as H, type UploadData as I, type UploadOptions as J, assertFilesAttachable as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, attachedFiles as O, buildDetailMessages as P, buildSummaryMessages as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, codePoints as V, collect as W, defaultBullet as X, definitelyNotAttached as Y, fallbackText as Z, isProcessed as _, type Auth as a, sectionBlocks as a0, senderOverrides as a1, slackApi as a2, slackCall as a3, splitBody as a4, swapFiles as a5, toBytes as a6, webClientTransport as a7, withFiles as a8, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };
+export { paginate as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type SlackUser as E, FILE_HASHES as F, type TransportOptions as G, USER_TTL_MS as H, type UploadData as I, type UploadOptions as J, assertFilesAttachable as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, attachedFiles as O, buildDetailMessages as P, buildSummaryMessages as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, codePoints as V, collect as W, defaultBullet as X, definitelyNotAttached as Y, fallbackText as Z, isProcessed as _, type Auth as a, sectionBlocks as a0, senderOverrides as a1, slackApi as a2, slackCall as a3, splitBody as a4, swapFiles as a5, toBytes as a6, utf8Bytes as a7, webClientTransport as a8, withFiles as a9, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };

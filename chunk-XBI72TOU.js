@@ -251,6 +251,12 @@ var codePoints = (s) => {
   for (const _ of s) n++;
   return n;
 };
+var utf8Length = (cp) => cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+var utf8Bytes = (s) => {
+  let n = 0;
+  for (const c of s) n += utf8Length(c.codePointAt(0));
+  return n;
+};
 function sectionBlocks(text, options = {}) {
   const chunks = [];
   const pack = (piece, sep, out) => {
@@ -278,11 +284,18 @@ function sectionBlocks(text, options = {}) {
   return chunks.map((c) => ({ type: "section", text: { type: "mrkdwn", text: c } }));
 }
 function fallbackText(wire) {
-  const cps = Array.from(wire);
-  if (cps.length <= SLACK_MESSAGE_LIMIT) return wire;
-  const cut = cps.lastIndexOf("\n", SLACK_MESSAGE_LIMIT - 2);
-  if (cut > 0) return cps.slice(0, cut).join("") + "\n\u2026";
-  return cps.slice(0, SLACK_MESSAGE_LIMIT - 1).join("") + "\u2026";
+  if (utf8Bytes(wire) <= SLACK_MESSAGE_LIMIT) return wire;
+  const room = SLACK_MESSAGE_LIMIT - utf8Bytes("\u2026");
+  let head = "";
+  let n = 0;
+  for (const c of wire) {
+    n += utf8Length(c.codePointAt(0));
+    if (n > room) break;
+    head += c;
+  }
+  const cut = head.lastIndexOf("\n");
+  if (cut > 0) return head.slice(0, cut) + "\n\u2026";
+  return head + "\u2026";
 }
 var USERNAME_MAX = 80;
 var slackBullet = (section, url) => `- <${url}|*${section.title}*> \u2014 ${section.summary}`;
@@ -1258,6 +1271,7 @@ export {
   SLACK_SECTION_LIMIT,
   SLACK_BLOCKS_LIMIT,
   codePoints,
+  utf8Bytes,
   sectionBlocks,
   fallbackText,
   USERNAME_MAX,
@@ -1281,4 +1295,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-OVMSNX65.js.map
+//# sourceMappingURL=chunk-XBI72TOU.js.map

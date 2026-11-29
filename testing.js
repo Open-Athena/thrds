@@ -1,6 +1,6 @@
 import {
   SlackClient
-} from "./chunk-OVMSNX65.js";
+} from "./chunk-XBI72TOU.js";
 import "./chunk-OY4HFIJO.js";
 import "./chunk-3ZH5IQC7.js";
 
