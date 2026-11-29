@@ -118,18 +118,31 @@ def section_blocks(text: str, *, lines: bool = False) -> list[dict]:
     return [{"type": "section", "text": {"type": "mrkdwn", "text": c}} for c in chunks]
 
 
-def fallback_text(wire: str) -> str:
-    """``wire`` as a block message's top-level ``text``, within `SLACK_MESSAGE_LIMIT` UTF-8 bytes.
+def stored_bytes(text: str) -> int:
+    """``text``'s size as Slack counts a message's ``text`` against `SLACK_MESSAGE_LIMIT`: the UTF-8 bytes of the text as
+    Slack stores it, each ``&`` as ``&amp;`` (5 bytes; it escapes them even inside a link's URL)."""
+    return len(text.encode()) + 4 * text.count('&')
 
-    Slack rejects ``text`` over 4,000 (``msg_too_long``) even when blocks carry the content, and its count isn't code
-    points: a 3,998-code-point fallback carrying ~55 bytes of ``·``, ``−`` and ``≈`` was refused (disky cw's digest OP,
-    2026-11-29). UTF-8 bytes are at least the length in any unit it could count. Beside blocks it's only the
-    notification / accessibility fallback, so a longer one is cut at the last line break that leaves room for a
-    trailing ``…`` (a single line over the cap is cut within it, at a character boundary). The blocks keep the whole
-    body, and read-back (`_message_markdown`) uses them, not ``text``."""
-    if len(wire.encode()) <= SLACK_MESSAGE_LIMIT:
+
+def fallback_text(wire: str) -> str:
+    """``wire`` as a block message's top-level ``text``, within `SLACK_MESSAGE_LIMIT` `stored_bytes`.
+
+    Slack rejects ``text`` over 4,000 (``msg_too_long``) even when blocks carry the content, and the count is neither code
+    points nor plain UTF-8 bytes: disky cw's digest OP was accepted at 3,885 code points / 3,938 bytes with 14 ``&``
+    (3,994 stored bytes) and refused at 3,904 / 3,955 with 15 (4,015), 2026-11-28/29. Beside blocks it's only the
+    notification / accessibility fallback, so a longer one is cut at the last line break that leaves room for a trailing
+    ``…`` (a single line over the cap is cut within it, at a character boundary). The blocks keep the whole body, and
+    read-back (`_message_markdown`) uses them, not ``text``."""
+    if stored_bytes(wire) <= SLACK_MESSAGE_LIMIT:
         return wire
-    head = wire.encode()[:SLACK_MESSAGE_LIMIT - len('…'.encode())].decode(errors='ignore')
+    room = SLACK_MESSAGE_LIMIT - stored_bytes('…')
+    end = 0
+    for c in wire:
+        room -= stored_bytes(c)
+        if room < 0:
+            break
+        end += 1
+    head = wire[:end]
     cut = head.rfind('\n')
     if cut > 0:
         return head[:cut] + '\n…'
@@ -184,14 +197,15 @@ def _slack_icon_url(msg: dict) -> str | None:
 
 
 def request_shape(data: dict | None) -> str | None:
-    """A message request's sizes, for an error about it: the ``text`` length, the block count and the longest
-    ``section``'s text length. ``None`` for a request with neither ``text`` nor ``blocks``."""
+    """A message request's sizes, for an error about it: the ``text`` length (and its `stored_bytes`, what Slack's
+    4,000 counts), the block count and the longest ``section``'s text length. ``None`` for a request with neither
+    ``text`` nor ``blocks``."""
     if not data or ("text" not in data and "blocks" not in data):
         return None
     parts = []
     text = data.get("text")
     if isinstance(text, str):
-        parts.append(f"text {len(text)} chars")
+        parts.append(f"text {len(text)} chars / {stored_bytes(text)} stored bytes")
     blocks = data.get("blocks")
     if isinstance(blocks, list):
         parts.append(f"{len(blocks)} blocks")

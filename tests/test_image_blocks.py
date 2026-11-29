@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from thrds.slack import SLACK_MESSAGE_LIMIT, SlackApiError, SlackClient, fallback_text, request_shape, section_blocks
+from thrds.slack import SLACK_MESSAGE_LIMIT, SlackApiError, SlackClient, fallback_text, request_shape, section_blocks, stored_bytes
 from tests.http_fakes import Resp
 
 
@@ -247,6 +247,24 @@ def test_fallback_text_counts_bytes_not_code_points():
     assert len(capped.encode()) == 3972
 
 
+def test_fallback_text_counts_each_ampersand_as_slack_stores_it():
+    # Slack stores `&` as `&amp;`: 55 lines of 69 ASCII characters with one `&` each are 3,849 bytes as sent, under
+    # 4,000, but 4,069 stored.
+    rows = [f'{i:02d} ' + 'q' * 61 + '&g=0a' for i in range(55)]
+    wire = '\n'.join(rows)
+    assert (len(wire.encode()), stored_bytes(wire)) == (3849, 4069)
+    # 54 whole lines are 3,995 stored bytes, leaving room for '\n…'.
+    capped = fallback_text(wire)
+    assert capped == '\n'.join(rows[:54]) + '\n…'
+    assert stored_bytes(capped) == 3999
+    # A line of `&`s over the cap: 799 of them are 3,995 stored bytes; an 800th wouldn't leave room for '…'.
+    assert fallback_text('&' * 2000) == '&' * 799 + '…'
+
+
+def test_stored_bytes():
+    assert [stored_bytes(s) for s in ('', 'abc', '·', '…', '&', 'a&b&c', '<https://x.example/?a=1&b=2|x>')] == [0, 3, 2, 3, 5, 13, 34]
+
+
 def test_post_with_image_caps_the_fallback_text():
     client = _FakeSlackClient()
     client.post(f'{LONG}\n\n![card]({CARD})')
@@ -329,14 +347,14 @@ def test_slack_api_error_carries_the_request_shape(monkeypatch):
     assert (e.value.endpoint, e.value.code, e.value.shape, str(e.value)) == (
         'chat.update',
         'msg_too_long',
-        'text 3978 chars, 3 blocks, longest section 2129 chars',
-        'Slack API error: msg_too_long (chat.update: text 3978 chars, 3 blocks, longest section 2129 chars)',
+        'text 3978 chars / 3980 stored bytes, 3 blocks, longest section 2129 chars',
+        'Slack API error: msg_too_long (chat.update: text 3978 chars / 3980 stored bytes, 3 blocks, longest section 2129 chars)',
     )
     with pytest.raises(SlackApiError) as e:
         client.post('short', raw=True)
     assert (e.value.shape, str(e.value)) == (
-        'text 5 chars',
-        'Slack API error: msg_too_long (chat.postMessage: text 5 chars)',
+        'text 5 chars / 5 stored bytes',
+        'Slack API error: msg_too_long (chat.postMessage: text 5 chars / 5 stored bytes)',
     )
 
 
@@ -350,7 +368,7 @@ def test_slack_api_error_without_a_message_has_no_shape(monkeypatch):
 def test_request_shape():
     assert request_shape(None) is None
     assert request_shape({'channel': 'C1'}) is None
-    assert request_shape({'text': 'abc', 'blocks': []}) == 'text 3 chars, 0 blocks'
+    assert request_shape({'text': 'abc', 'blocks': []}) == 'text 3 chars / 3 stored bytes, 0 blocks'
     assert request_shape({'blocks': [{'type': 'image'}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': 'xy'}}]}) == '2 blocks, longest section 2 chars'
 
 
