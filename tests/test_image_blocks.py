@@ -229,8 +229,22 @@ def test_fallback_text_cuts_at_a_line():
     capped = fallback_text(LONG)
     assert capped == '\n'.join(ROWS[:30]) + '\n\n' + '\n'.join(ROWS[30:56]) + '\n…'
     assert len(capped) == 3978
-    # A line over the cap is cut within it.
-    assert fallback_text('y' * 5000) == 'y' * (SLACK_MESSAGE_LIMIT - 1) + '…'
+    assert len(capped.encode()) == 3980
+    # A line over the cap is cut within it: 3,997 bytes, then the 3-byte '…'.
+    assert fallback_text('y' * 5000) == 'y' * (SLACK_MESSAGE_LIMIT - 3) + '…'
+    # ...at a character boundary: 1,999 two-byte characters fill 3,998 bytes, so only 1,998 leave room for '…'.
+    assert fallback_text('·' * 2500) == '·' * 1998 + '…'
+
+
+def test_fallback_text_counts_bytes_not_code_points():
+    # 50 lines of 70 code points / 80 bytes (ten 2-byte '·' each): 3,549 code points, but 4,049 bytes, over Slack's 4,000.
+    rows = [f'{i:02d} ' + '·' * 10 + 'q' * 57 for i in range(50)]
+    wire = '\n'.join(rows)
+    assert (len(wire), len(wire.encode())) == (3549, 4049)
+    # 49 whole lines are 3,968 bytes, leaving room for '\n…'.
+    capped = fallback_text(wire)
+    assert capped == '\n'.join(rows[:49]) + '\n…'
+    assert len(capped.encode()) == 3972
 
 
 def test_post_with_image_caps_the_fallback_text():

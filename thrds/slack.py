@@ -119,18 +119,21 @@ def section_blocks(text: str, *, lines: bool = False) -> list[dict]:
 
 
 def fallback_text(wire: str) -> str:
-    """``wire`` as a block message's top-level ``text``, within `SLACK_MESSAGE_LIMIT`.
+    """``wire`` as a block message's top-level ``text``, within `SLACK_MESSAGE_LIMIT` UTF-8 bytes.
 
-    Slack rejects ``text`` over 4,000 chars (``msg_too_long``) even when blocks carry the content. Beside blocks
-    it's only the notification / accessibility fallback, so a longer one is cut at the last line break that leaves
-    room for a trailing ``…`` (a single line over the cap is cut within it). The blocks keep the whole body, and
-    read-back (`_message_markdown`) uses them, not ``text``."""
-    if len(wire) <= SLACK_MESSAGE_LIMIT:
+    Slack rejects ``text`` over 4,000 (``msg_too_long``) even when blocks carry the content, and its count isn't code
+    points: a 3,998-code-point fallback carrying ~55 bytes of ``·``, ``−`` and ``≈`` was refused (disky cw's digest OP,
+    2026-11-29). UTF-8 bytes are at least the length in any unit it could count. Beside blocks it's only the
+    notification / accessibility fallback, so a longer one is cut at the last line break that leaves room for a
+    trailing ``…`` (a single line over the cap is cut within it, at a character boundary). The blocks keep the whole
+    body, and read-back (`_message_markdown`) uses them, not ``text``."""
+    if len(wire.encode()) <= SLACK_MESSAGE_LIMIT:
         return wire
-    cut = wire.rfind('\n', 0, SLACK_MESSAGE_LIMIT - 1)
+    head = wire.encode()[:SLACK_MESSAGE_LIMIT - len('…'.encode())].decode(errors='ignore')
+    cut = head.rfind('\n')
     if cut > 0:
-        return wire[:cut] + '\n…'
-    return wire[:SLACK_MESSAGE_LIMIT - 1] + '…'
+        return head[:cut] + '\n…'
+    return head + '…'
 
 
 def _line_chunks(para: str) -> list[str]:
