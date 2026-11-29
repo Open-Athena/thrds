@@ -283,13 +283,19 @@ function sectionBlocks(text, options = {}) {
   }
   return chunks.map((c) => ({ type: "section", text: { type: "mrkdwn", text: c } }));
 }
+var storedLength = (cp) => cp === 38 ? 5 : utf8Length(cp);
+var storedBytes = (s) => {
+  let n = 0;
+  for (const c of s) n += storedLength(c.codePointAt(0));
+  return n;
+};
 function fallbackText(wire) {
-  if (utf8Bytes(wire) <= SLACK_MESSAGE_LIMIT) return wire;
-  const room = SLACK_MESSAGE_LIMIT - utf8Bytes("\u2026");
+  if (storedBytes(wire) <= SLACK_MESSAGE_LIMIT) return wire;
+  const room = SLACK_MESSAGE_LIMIT - storedBytes("\u2026");
   let head = "";
   let n = 0;
   for (const c of wire) {
-    n += utf8Length(c.codePointAt(0));
+    n += storedLength(c.codePointAt(0));
     if (n > room) break;
     head += c;
   }
@@ -1273,6 +1279,7 @@ export {
   codePoints,
   utf8Bytes,
   sectionBlocks,
+  storedBytes,
   fallbackText,
   USERNAME_MAX,
   USER_TTL_MS,
@@ -1295,4 +1302,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-XBI72TOU.js.map
+//# sourceMappingURL=chunk-5FXIYKTE.js.map

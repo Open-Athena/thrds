@@ -32,12 +32,13 @@ import {
   slackApi,
   slackCall,
   splitBody,
+  storedBytes,
   swapFiles,
   toBytes,
   utf8Bytes,
   webClientTransport,
   withFiles
-} from "./chunk-XBI72TOU.js";
+} from "./chunk-5FXIYKTE.js";
 import {
   EditRateLimited,
   OrphanedRepliesError,
@@ -1269,6 +1270,7 @@ export {
   splitBody,
   stableStringify,
   staticSelect,
+  storedBytes,
   substitute,
   swapFiles,
   sync,

@@ -1,8 +1,8 @@
 import { AvatarStore } from './avatar.js';
 import { q as RewriteReceipts } from './rewrite-CdcxTFzS.js';
-import { j as SlotStore } from './slots-DmOUueTB.js';
+import { j as SlotStore } from './slots-Co6waKW5.js';
 import './core-BNb_OG-w.js';
-import './slack-Cp43XVVQ.js';
+import './slack-BAoB1j3N.js';
 
 /**
  * `@open-athena/thrds/d1`: Cloudflare D1 storage for slot state (with compare-and-swap leases) and hosted avatars.
