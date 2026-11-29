@@ -66,6 +66,7 @@ export {
   fallbackText,
   isProcessed,
   sectionBlocks,
+  utf8Bytes,
   FILE_HASHES,
   attachedFiles,
   swapFiles,

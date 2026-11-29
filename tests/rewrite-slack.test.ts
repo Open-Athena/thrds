@@ -13,6 +13,7 @@ import {
   plan,
   postRewrite,
   postedOf,
+  codePoints,
   fallbackText,
   rewriteHandler,
   sameContent,
@@ -28,6 +29,7 @@ import {
   type RewritePost,
   type RewriteSender,
   type Skip,
+  utf8Bytes,
 } from "../src/index";
 import { fakeChannel, type FakeMessage } from "./helpers";
 
@@ -124,10 +126,23 @@ describe("text over Slack's 4,000, as Python's `post` / `edit` send it", () => {
   it("caps the fallback text at a line", () => {
     expect(fallbackText("short")).toBe("short");
     expect(fallbackText("x".repeat(4000))).toBe("x".repeat(4000));
-    expect([fallbackText(LONG), fallbackText(LONG).length]).toEqual([LONG_FALLBACK, 3978]);
-    expect(fallbackText("y".repeat(5000))).toBe(`${"y".repeat(3999)}…`);
-    // Counted in code points, as Python counts: 4,000 emoji fit.
-    expect(fallbackText("🚀".repeat(4000))).toBe("🚀".repeat(4000));
+    expect([fallbackText(LONG), codePoints(fallbackText(LONG)), utf8Bytes(fallbackText(LONG))]).toEqual([LONG_FALLBACK, 3978, 3980]);
+    // A line over the cap is cut within it: 3,997 bytes, then the 3-byte '…'.
+    expect(fallbackText("y".repeat(5000))).toBe(`${"y".repeat(3997)}…`);
+    // ...at a code point: 1,999 two-byte characters fill 3,998 bytes, so only 1,998 leave room for '…'.
+    expect(fallbackText("·".repeat(2500))).toBe(`${"·".repeat(1998)}…`);
+    // A 4-byte emoji is two UTF-16 units, never split: 999 fill 3,996 bytes.
+    expect(fallbackText("🚀".repeat(4000))).toBe(`${"🚀".repeat(999)}…`);
+  });
+
+  it("counts the fallback in UTF-8 bytes, not code points", () => {
+    // 50 lines of 70 code points / 80 bytes (ten 2-byte '·' each): 3,549 code points, but 4,049 bytes, over Slack's 4,000.
+    const rows = Array.from({ length: 50 }, (_, i) => `${String(i).padStart(2, "0")} ${"·".repeat(10)}${"q".repeat(57)}`);
+    const wire = rows.join("\n");
+    expect([codePoints(wire), utf8Bytes(wire)]).toEqual([3549, 4049]);
+    // 49 whole lines are 3,968 bytes, leaving room for '\n…'.
+    const capped = fallbackText(wire);
+    expect([capped, utf8Bytes(capped)]).toEqual([`${rows.slice(0, 49).join("\n")}\n…`, 3972]);
   });
 
   it("splits sections at paragraphs, or with `lines` at line breaks", () => {
