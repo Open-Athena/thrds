@@ -97,21 +97,34 @@ export function sectionBlocks(text: string, options: { lines?: boolean } = {}): 
   return chunks.map((c) => ({ type: "section", text: { type: "mrkdwn", text: c } }));
 }
 
+/** A code point's share of `storedBytes`: its UTF-8 length, `&` as `&amp;`'s 5. */
+const storedLength = (cp: number): number => (cp === 0x26 ? 5 : utf8Length(cp));
+
 /**
- * `wire` as a block message's top-level `text`, within `SLACK_MESSAGE_LIMIT` UTF-8 bytes. Slack rejects `text` over
- * 4,000 (`msg_too_long`) even beside blocks, and its count isn't code points: a 3,998-code-point fallback carrying ~55
- * bytes of `·`, `−` and `≈` was refused (disky cw's digest OP, 2026-11-29). UTF-8 bytes are at least the length in any
- * unit it could count. Beside blocks it's only the notification fallback, so a longer one is cut at the last line break
- * that leaves room for a trailing `…` (a single line over the cap is cut within it, at a code point). Python's
- * `thrds.slack.fallback_text`.
+ * `text`'s size as Slack counts a message's `text` against `SLACK_MESSAGE_LIMIT`: the UTF-8 bytes of the text as Slack
+ * stores it, each `&` as `&amp;` (it escapes them even inside a link's URL). Python's `thrds.slack.stored_bytes`.
+ */
+export const storedBytes = (s: string): number => {
+  let n = 0;
+  for (const c of s) n += storedLength(c.codePointAt(0)!);
+  return n;
+};
+
+/**
+ * `wire` as a block message's top-level `text`, within `SLACK_MESSAGE_LIMIT` `storedBytes`. Slack rejects `text` over
+ * 4,000 (`msg_too_long`) even beside blocks, and the count is neither code points nor plain UTF-8 bytes: disky cw's
+ * digest OP was accepted at 3,885 code points / 3,938 bytes with 14 `&` (3,994 stored bytes) and refused at 3,904 /
+ * 3,955 with 15 (4,015), 2026-11-28/29. Beside blocks it's only the notification fallback, so a longer one is cut at the
+ * last line break that leaves room for a trailing `…` (a single line over the cap is cut within it, at a code point).
+ * Python's `thrds.slack.fallback_text`.
  */
 export function fallbackText(wire: string): string {
-  if (utf8Bytes(wire) <= SLACK_MESSAGE_LIMIT) return wire;
-  const room = SLACK_MESSAGE_LIMIT - utf8Bytes("…");
+  if (storedBytes(wire) <= SLACK_MESSAGE_LIMIT) return wire;
+  const room = SLACK_MESSAGE_LIMIT - storedBytes("…");
   let head = "";
   let n = 0;
   for (const c of wire) {
-    n += utf8Length(c.codePointAt(0)!);
+    n += storedLength(c.codePointAt(0)!);
     if (n > room) break;
     head += c;
   }

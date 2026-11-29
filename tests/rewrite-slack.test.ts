@@ -29,6 +29,7 @@ import {
   type RewritePost,
   type RewriteSender,
   type Skip,
+  storedBytes,
   utf8Bytes,
 } from "../src/index";
 import { fakeChannel, type FakeMessage } from "./helpers";
@@ -143,6 +144,19 @@ describe("text over Slack's 4,000, as Python's `post` / `edit` send it", () => {
     // 49 whole lines are 3,968 bytes, leaving room for '\n…'.
     const capped = fallbackText(wire);
     expect([capped, utf8Bytes(capped)]).toEqual([`${rows.slice(0, 49).join("\n")}\n…`, 3972]);
+  });
+
+  it("counts each `&` as Slack stores it, `&amp;`", () => {
+    // 55 lines of 69 ASCII characters with one `&` each: 3,849 bytes as sent, under 4,000, but 4,069 stored.
+    const rows = Array.from({ length: 55 }, (_, i) => `${String(i).padStart(2, "0")} ${"q".repeat(61)}&g=0a`);
+    const wire = rows.join("\n");
+    expect([utf8Bytes(wire), storedBytes(wire)]).toEqual([3849, 4069]);
+    // 54 whole lines are 3,995 stored bytes, leaving room for '\n…'.
+    const capped = fallbackText(wire);
+    expect([capped, storedBytes(capped)]).toEqual([`${rows.slice(0, 54).join("\n")}\n…`, 3999]);
+    // A line of `&`s over the cap: 799 are 3,995 stored bytes; an 800th wouldn't leave room for '…'.
+    expect(fallbackText("&".repeat(2000))).toBe(`${"&".repeat(799)}…`);
+    expect(["", "abc", "·", "…", "&", "a&b&c", "<https://x.example/?a=1&b=2|x>"].map(storedBytes)).toEqual([0, 3, 2, 3, 5, 13, 34]);
   });
 
   it("splits sections at paragraphs, or with `lines` at line breaks", () => {
