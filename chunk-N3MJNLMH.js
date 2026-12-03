@@ -95,7 +95,8 @@ function pyJsonDumps(value) {
   return JSON.stringify(value);
 }
 async function contentHash(c) {
-  const body = pyJsonDumps({ text: c.text, blocks: c.blocks, sender: c.sender, files: c.files });
+  const blocks = c.blocks === null ? null : c.blocks.map(({ block_id: _blockId, ...b }) => b);
+  const body = pyJsonDumps({ text: c.text, blocks, sender: c.sender, files: c.files });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
 }
@@ -257,4 +258,4 @@ export {
   DEFAULT_BATCH,
   postRewrite
 };
-//# sourceMappingURL=chunk-STZYHR2L.js.map
+//# sourceMappingURL=chunk-N3MJNLMH.js.map

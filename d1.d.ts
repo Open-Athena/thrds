@@ -1,5 +1,5 @@
 import { AvatarStore } from './avatar.js';
-import { q as RewriteReceipts } from './rewrite-CdcxTFzS.js';
+import { q as RewriteReceipts } from './rewrite-Uq2a8d8D.js';
 import { j as SlotStore } from './slots-Co6waKW5.js';
 import './core-BNb_OG-w.js';
 import './slack-BAoB1j3N.js';

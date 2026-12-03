@@ -264,7 +264,9 @@ declare function lineDiff(a: string, b: string): DiffLine[];
 /** `json.dumps(value, sort_keys=True, ensure_ascii=False)`: Python's separators, keys sorted at every level. Numbers
  *  print as JS does, which matches Python for ints (Slack's blocks carry no floats). */
 declare function pyJsonDumps(value: unknown): string;
-/** A message's content hash: the first 16 hex digits of the SHA-256 of its `pyJsonDumps`, as Python's `Content.hash`. */
+/** A message's content hash: the first 16 hex digits of the SHA-256 of its `pyJsonDumps`, as Python's `Content.hash`.
+ *  A top-level block's `block_id` is left out: Slack makes a fresh one up on every read of the `rich_text` block it
+ *  derives from a text-only message, so it says nothing about a change. */
 declare function contentHash(c: RewriteContent): Promise<string>;
 /** A raw Slack message, as `conversations.history` / `replies` return it. */
 type RawSlackMessage = Record<string, unknown> & {
