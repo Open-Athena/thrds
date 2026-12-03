@@ -172,7 +172,7 @@
       "channel": "C1",
       "ts": "4.0",
       "thread_ts": null,
-      "hash": "e61a3c88c180763c",
+      "hash": "f376ba97fda0859d",
       "old": {
         "text": "fallback :old:",
         "blocks": [
@@ -246,7 +246,7 @@
       "channel": "C1",
       "ts": "2.0",
       "thread_ts": null,
-      "hash": "8a41a583c9c79a19",
+      "hash": "c5f47dffd63600d7",
       "old": {
         "text": ":old: two",
         "blocks": [

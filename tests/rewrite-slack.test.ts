@@ -386,6 +386,18 @@ describe("apply", () => {
     expect(chatCalls(calls)).toEqual([]);
   });
 
+  it("isn't stale over a block id Slack makes up on each read; a change inside a block still is", async () => {
+    const hash = (blocks: Record<string, unknown>[]) => contentHash({ text: "t", blocks, sender: { username: null, icon_url: null, icon_emoji: null }, files: [] });
+    expect(await Promise.all([hash([{ ...RICH, block_id: "Xy9" }]), hash([{ block_id: "s0", ...SECTION }])])).toEqual(
+      await Promise.all([hash([RICH]), hash([SECTION])]));
+    expect(await hash([{ ...RICH, elements: [] }])).not.toEqual(await hash([RICH]));
+    const { client, calls, messages } = channel();
+    const p = await plan(await findHistory(client), sub);
+    messages.find((m) => m.ts === "2.0")!.blocks = [{ ...RICH, block_id: "Xy9" }];
+    expect(await apply(p, client, { dryRun: false, paceMs: 0, only: ["2.0"] })).toEqual([{ ts: "2.0", kind: "edit", status: "done" }]);
+    expect(calls.filter((c) => c.method.startsWith("chat.")).map((c) => [c.method, c.body.ts])).toEqual([["chat.update", "2.0"]]);
+  });
+
   it("reposts: posts, re-attaches files, then deletes, keeping metadata", async () => {
     const { client, calls, messages, files } = fakeChannel({
       messages: [

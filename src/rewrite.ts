@@ -213,9 +213,12 @@ export function pyJsonDumps(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** A message's content hash: the first 16 hex digits of the SHA-256 of its `pyJsonDumps`, as Python's `Content.hash`. */
+/** A message's content hash: the first 16 hex digits of the SHA-256 of its `pyJsonDumps`, as Python's `Content.hash`.
+ *  A top-level block's `block_id` is left out: Slack makes a fresh one up on every read of the `rich_text` block it
+ *  derives from a text-only message, so it says nothing about a change. */
 export async function contentHash(c: RewriteContent): Promise<string> {
-  const body = pyJsonDumps({ text: c.text, blocks: c.blocks, sender: c.sender, files: c.files });
+  const blocks = c.blocks === null ? null : c.blocks.map(({ block_id: _blockId, ...b }) => b);
+  const body = pyJsonDumps({ text: c.text, blocks, sender: c.sender, files: c.files });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
 }
