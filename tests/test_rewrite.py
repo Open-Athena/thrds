@@ -473,6 +473,19 @@ def test_apply_refuses_stale_and_gone(ch):
     assert [w[1]["ts"] for w in ch.writes] == ["2.0"]
 
 
+def test_a_block_id_made_up_on_read_is_not_a_change(ch):
+    """Slack derives a text-only message's ``rich_text`` block on every read, with a fresh ``block_id``: the hash leaves
+    top-level block ids out, so apply doesn't call the message stale; a change inside a block still moves it."""
+    assert (Content("t", [{**RICH, "block_id": "Xy9"}]).hash, Content("t", [{"block_id": "s0", **SECTION}]).hash) == (
+        Content("t", [RICH]).hash, Content("t", [SECTION]).hash)
+    assert Content("t", [RICH]).hash != Content("t", [{**RICH, "elements": []}]).hash
+    p = plan(find_history(ch), substitute({":old:": ":new:"}))
+    ch.msgs["2.0"]["blocks"] = [{**RICH, "block_id": "Xy9"}]
+    report = apply(p, ch, dry_run=False, pace=0, only=["2.0"])
+    assert ([o.to_json() for o in report.outcomes], [w[1]["ts"] for w in ch.writes]) == (
+        [{"ts": "2.0", "kind": "edit", "status": "done"}], ["2.0"])
+
+
 def test_repost_posts_then_deletes_keeping_metadata_and_files():
     ch = FakeChannel()
     ch.add("1.0", "status", metadata={"event_type": "fleet", "event_payload": {"id": 1}})

@@ -12,7 +12,8 @@ Three steps, the middle one pure (`specs/done/bulk-rewrite.md`):
    ``chat.update`` can't do), ``delete``, ``noop``, ``skip`` (the app's
    reason) or ``blocked`` (what Slack can't do). New messages (`Post`) are
    ``post`` actions, keyed by a plan-assigned key until they have a ts. Each
-   action records a content hash at planning time (a post's: its new content).
+   action records a content hash at planning time (a post's: its new content;
+   block ids left out, since Slack re-makes a derived block's on every read).
    `Plan.to_json` / `Plan.from_json` round-trip it for review.
 3. **Apply** (`apply(plan, client)`): dry run unless ``dry_run=False``. Each
    action re-reads its message first and refuses it when the hash moved
@@ -104,8 +105,11 @@ class Content:
 
     @property
     def hash(self) -> str:
+        """The content's identity across reads. A top-level block's ``block_id`` is left out: Slack makes a fresh one up on
+        every read of the ``rich_text`` block it derives from a text-only message, so it says nothing about a change."""
+        blocks = None if self.blocks is None else [{k: v for k, v in b.items() if k != "block_id"} for b in self.blocks]
         body = json.dumps(
-            {"text": self.text, "blocks": self.blocks, "sender": asdict(self.sender), "files": list(self.files)},
+            {"text": self.text, "blocks": blocks, "sender": asdict(self.sender), "files": list(self.files)},
             sort_keys=True,
             ensure_ascii=False,
         )
