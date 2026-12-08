@@ -15,9 +15,10 @@ jobs:
       matrix:
         node-version: ["22", "24"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install pnpm
+        run: npm install -g pnpm@9
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: "pnpm"
@@ -34,9 +35,10 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install pnpm
+        run: npm install -g pnpm@9
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           # npm CLI ≥ 11.5.1 + Node ≥ 22.14 are required for automatic OIDC
           # token exchange with the trusted publisher (npm docs). Node 22
@@ -55,19 +57,10 @@ jobs:
       # `--provenance` is technically optional now (npm CLI enables it by
       # default under trusted publishing) but keeping it explicit for clarity.
       - run: npm publish --provenance --access public
-      - name: Get tag message
-        id: tag
-        run: |
-          git fetch origin tag ${{ github.ref_name }} --force
-          TAG_MSG=$(git tag -l --format='%(contents:body)' ${{ github.ref_name }})
-          {
-            echo "message<<EOF"
-            echo "$TAG_MSG"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          body: |
-            ${{ steps.tag.outputs.message }}
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin tag "$GITHUB_REF_NAME" --force
+          TAG_MSG=$(git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME")
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "$TAG_MSG" --generate-notes
