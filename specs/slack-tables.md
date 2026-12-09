@@ -57,7 +57,7 @@ The user and bot tokens behaved the same (P17 repeats P01 with the bot token).
    - `column_settings`, `{}` entries included.
 
    Sections gain `verbatim: false`, as they already do. `text` is echoed, with `&` stored as `&amp;` as usual (P09h). A second read returned the same block ids (P01, P06, P11, P15).
-5. **Slack bolds the first row itself.** Header cells sent as bold `rich_text` (P05) look the same as plain ones (P01).
+5. **Desktop and web bold the first row; phones don't.** On desktop, header cells sent as bold `rich_text` (P05) look the same as plain ones (P01). On iOS the header row is plain (probe 10).
 6. **`rich_text` cells render** bold, italic, strike, code, links, user mentions and emoji (P06).
 7. **`raw_number` is unusable.** Every form is rejected with `invalid_blocks`: a `number`, a `text`, and a numeric or string `value` (P07a–d). Use `raw_text`.
 8. **Ragged rows are rejected** with `invalid_blocks` / `uneven_table_rows_not_allowed` (P08). Every row must be the header's width.
@@ -69,7 +69,13 @@ The user and bot tokens behaved the same (P17 repeats P01 with the bot token).
      - It counts code points. 10,000 `é` (20,000 UTF-8 bytes) is accepted (P09f), as is 10,000 code points that include 9,500 emoji (19,500 UTF-16 units; P09g). `&` counts once (P09h).
    - `null` in `column_settings`, which the docs say skips a column: `must provide an object` (P12). `{}` skips one (P12b).
    - An empty `raw_text` (`""`) or an empty `text` element: `must be more than 0 characters` (P14). A `rich_text` cell with an empty `rich_text_section` (`"elements": []`) is accepted and renders blank (P14b).
-10. **Phones**: not checked yet.
+10. **Phones** (iOS, 2026-12-09):
+    - The header row is not bold (P12b, P14b, P16, P09c).
+    - A wrapped column (P12b) wraps, but at a fixed width that fills most of the screen, so the columns after it still scroll sideways.
+    - An unwrapped column (P12c, `is_wrapped: false`) scrolls sideways, as on desktop.
+    - P09c (one column, no `column_settings`, 100-character cells) wraps.
+    - A long table ends in an "Open full table" link.
+    - P14b's empty `rich_text` cell looks collapsed: row 2's `x` shows under column A, not B. Row 3 (a `" "` `raw_text`) was off screen.
 11. **A `markdown` block is stored translated**, as `[rich_text, table, rich_text]` and never as `markdown` (P11).
     - Its table has `rich_text` cells, each with its own `block_id`, and `column_settings` spelled out from the separator (`:---` becomes `{"align": "left"}`).
     - The paragraph before the table ends in a `"\n\n"` text element.
@@ -93,13 +99,14 @@ A GFM pipe table that is its own paragraph (a blank line, or the message start /
 | Validate **10k** envs | Amy | [#1](https://example.com/1) |
 ```
 
-- Header row, separator row, then zero or more body rows. Slack bolds the header row (probe 5).
+- Header row, separator row, then zero or more body rows. Header cells are sent as bold `rich_text`, because phones don't bold the header row themselves (probes 5, 10). Read-back drops that bold, so `**Work**` and `Work` are the same header cell.
 - Separator colons set `column_settings[i].align`: `:---` → `{"align": "left"}`, `:---:` → center, `---:` → right. A plain `---` sends `{}` (`null` is rejected, probe 9). `column_settings` is left out when every entry is `{}`, and cut after its last non-empty entry.
 - Cells:
   - `\|` is a literal pipe, inside inline code too (GFM's rule).
   - A cell with no inline Markdown is sent as `raw_text`, which Slack shows literally (probe 13).
   - Any other cell is sent as `rich_text` built from its inline Markdown: bold, italic, strike, inline code, links, `<@U…>` mentions and `:emoji:`.
-  - An empty cell is sent as `rich_text` with an empty section, since an empty `raw_text` is rejected (probe 9).
+  - An empty cell is sent as a `raw_text` space (`" "`): an empty `raw_text` is rejected (probe 9), and an empty `rich_text` section looks collapsed on phones (probe 10). Read-back turns a whitespace-only cell, or an empty `rich_text`, into an empty cell.
+  - `<br>` is a line break within a cell (`raw_text` renders `\n` as one, probe 13), and read-back writes a cell's line breaks as `<br>`.
 - Ragged rows are padded with empty cells, or cut, to the header's width, as GFM renders them. Slack rejects uneven rows (probe 8).
 - New module `thrds/tableblock.py`, alongside `imageblock.py`: `TableRef`, `split_tables(body) -> list[str | TableRef]`, `to_block`, `from_block`, `table_markdown`. It reuses the table regexes now private to `lint.py` (`_TABLE_SEP_RE`, `_TABLE_BODY_RE`), moved somewhere both can import.
 - Cells need an inline-Markdown → `rich_text` elements converter. Python has only the other direction (`richtext.render`). TS has element builders (`rich.*` in `src/mrkdwn.ts`) to mirror.
@@ -111,7 +118,7 @@ Slack lets a table vary three things:
 - each column's wrapping (`is_wrapped`);
 - each cell's formatting.
 
-The header row is always bold. There are no widths, colors or borders.
+The header row is always bold (thrds bolds it, see Doc syntax). There are no widths, colors or borders.
 
 - **Alignment**: the separator row, as above.
 - **Cell formatting**: inline Markdown, as above.
@@ -120,8 +127,11 @@ The header row is always bold. There are no widths, colors or borders.
   - `<!-- table: wrap=1,3 -->` wraps columns 1 and 3 (1-based).
   - `<!-- table: nowrap -->` overrides a doc default of `wrap`.
 
-  Rendered Markdown (gists, GitHub) hides the comment. thrds strips it before sending, on every platform. Read-back writes it from `column_settings`, so it round-trips.
-- **Defaults**: a doc-wide default in frontmatter (`table.wrap: true`) or `thrds.yml`. A table's own comment overrides it. Programmatic callers that send Markdown pass `table_wrap=` to `post` / `edit` for the default. Callers that build blocks themselves use `table_block(…, wrap=…)`.
+  Rendered Markdown (gists, GitHub) hides the comment. Slack's `post` / `edit` strip it before sending, and read-back writes it from `column_settings`, so it round-trips.
+- **Defaults**: thrds wraps every column unless told otherwise (decided 2026-12-09): agent-written tables often have one long prose column, which would otherwise scroll. `<!-- table: nowrap -->` gives Slack's own default. A table's own comment overrides the default.
+  - `SlackClient(table_wrap=False)` changes the default for a client, and `post` / `edit` take `table_wrap=` for one message. Read-back writes a style comment only where a table differs from the client's default.
+  - Callers that build blocks themselves use `table_block(…, wrap=…)`.
+  - Later: a doc-wide default in frontmatter (`table.wrap: false`) or `thrds.yml`. No frontmatter field reaches `SlackClient` today, so this needs its own plumbing.
 
 This is per table, which also covers per message: a message's tables are styled one by one.
 
@@ -153,9 +163,11 @@ So tables get a canonical form:
 - outer pipes, and one space around each cell;
 - separators `---`, `:---`, `:---:` or `---:`;
 - rows padded to the header's width;
-- the style comment only when the wrapping differs from the doc default, spelled `wrap`, `nowrap` or `wrap=<columns>` (ascending, comma-separated).
+- the style comment only when the wrapping differs from the default, spelled `wrap`, `nowrap` or `wrap=<columns>` (ascending, comma-separated).
 
-An optional `ThreadClient.canonical(content) -> str` hook applies it. `core.sync` applies it to `desired_contents`, and it defaults to identity, so other platforms are unchanged. Slack's `canonical` rewrites tables only, and only those `split_tables` would lift. It knows the doc's wrapping default. After the first `pull`, the doc holds canonical tables.
+The canonical form is defined as the round trip through the block: `table_markdown(from_block(to_block(t)))`. Whatever read-back can't tell apart then collapses the same way on both sides: header bold, `_x_` and `*x*`, `:tada:` and 🎉, `<url>` and `url`.
+
+A `ThreadClient.canonical(content) -> str` hook applies it, and Slack's rewrites only the tables `split_tables` would lift. `core.sync` compares `existing.content == client.canonical(desired)` and defaults to identity, so other platforms are unchanged. It still sends the doc's own content, since `post` / `edit` key staging chrome and metadata by content (`_chrome_by_content`, `_metadata_by_content`). After the first `pull`, the doc holds canonical tables.
 
 Rejected:
 - Lifting only tables already in canonical form: any other table would silently stay pipe text.
@@ -190,14 +202,15 @@ TS's `SlackClient` sends caller-built blocks and doesn't lift Markdown, so:
 
 ## Other platforms
 
-Discord, Bluesky and Mastodon lints keep their table warnings, and table style comments are stripped there too. GitHub clones (`thrds github`) pass Markdown through. No other change.
+Discord, Bluesky and Mastodon lints keep their table warnings. GitHub clones (`thrds github`) pass Markdown through. Later: strip table style comments on Discord, Bluesky and Mastodon too (with a matching `canonical`, or every sync would re-edit), which send them as text for now.
 
 ## Open questions
 
-- **Wrapping default**: Slack's (unwrapped, horizontal scroll), or thrds' own default of `wrap`? Agent-written tables often have one long prose column, which scrolls.
-- **Style comment syntax**: `<!-- table: wrap=1,3 -->` above the table, or something else?
-- **Canonical form**: minimal (proposed) or column-aligned? Aligned depends on display width (CJK, emoji), so it isn't deterministic.
-- **Phones**: probe 10 is still open. Look at the P12b (wrapping) and P09c (long table) probes on iOS and Android.
+Decided 2026-12-09: wrap by default, `<!-- table: wrap=1,3 -->` above the table, and the minimal canonical form (column-aligned would depend on display width, which isn't deterministic for CJK and emoji).
+
+Still open, on a phone:
+- **P05**: does a header sent as bold `rich_text` show bold? If not, header cells go back to plain cells.
+- **P14b**: does row 3's `" "` cell render blank in its own column? If not, an empty cell needs another spelling.
 
 [table block]: https://docs.slack.dev/reference/block-kit/blocks/table-block
 [markdown block]: https://docs.slack.dev/reference/block-kit/blocks/markdown-block
