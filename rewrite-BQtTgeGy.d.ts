@@ -165,6 +165,35 @@ declare const rich: {
     channel: (id: string) => Block;
     date: (tsS: number, format: string, fallback?: string) => Block;
 };
+/** Slack's per-`table`-block limits (probe 9 in Python's `specs/done/slack-tables.md`): the characters are cell text, in
+ *  code points, per table (not per message, as the docs say). */
+declare const TABLE_ROWS_LIMIT = 100;
+declare const TABLE_COLUMNS_LIMIT = 20;
+declare const TABLE_CHARS_LIMIT = 10000;
+/** An empty cell. Slack rejects an empty `raw_text`, and an empty `rich_text` cell collapses on phones (its row's next
+ *  cell shows under it), so a blank cell is a space. */
+declare const EMPTY_CELL: Block;
+/** A table cell: a string (sent as `raw_text`, which Slack shows literally: `*x*` stays `*x*`, `\n` breaks the line),
+ *  or a `rich_text` block from `rich.*` for styled text, links, mentions and emoji. */
+type TableCell = string | Block;
+interface TableOptions {
+    /** Per column; `undefined` (or past the end) leaves Slack's default, left. */
+    align?: Array<"left" | "center" | "right" | undefined>;
+    /** `true` (the default) wraps every column, `false` none (long cells scroll sideways); an array is per column. On a
+     *  phone a wrapped column is a fixed width, so columns after it may still scroll. */
+    wrap?: boolean | boolean[];
+    /** Bold the first row (default `true`). Desktop and web bold it anyway; phones don't. */
+    header?: boolean;
+    /** What errors call the table (default `"Table"`). */
+    name?: string;
+}
+/** Why Slack would reject a `table` block's size, as `"has … over Slack's …"`, or `null`. */
+declare function tableLimitError(block: Block): string | null;
+/**
+ * A `table` block, the first row its header. Throws `RangeError` on uneven rows (Slack rejects them) and past Slack's
+ * per-table limits (`tableLimitError`). Python's `thrds.tableblock.table_block`, which takes cells as inline Markdown.
+ */
+declare function table(rows: TableCell[][], options?: TableOptions): Block;
 
 /**
  * Bulk rewrite: find an app's Slack messages, re-render them, review the plan, apply it. The TS twin of Python
@@ -363,4 +392,4 @@ declare function postRewrite(endpoint: string, ids: readonly string[], options?:
     onOutcomes?: (os: RewriteOutcome[]) => void;
 }): Promise<RewriteOutcome[]>;
 
-export { plainTextInput as $, context as A, type Block as B, date as C, DEFAULT_BATCH as D, datePicker as E, decodePrivateMetadata as F, describeSender as G, divider as H, encodePrivateMetadata as I, escape as J, fitsPrivateMetadata as K, header as L, image as M, imageElement as N, input as O, PLAN_VERSION as P, lineDiff as Q, REWRITE_KINDS as R, type Skip as S, link as T, memoryReceipts as U, mention as V, modal as W, mrkdwnText as X, option as Y, parsePlan as Z, plainText as _, type ButtonOptions as a, planCounts as a0, postRewrite as a1, postedOf as a2, pyJsonDumps as a3, rich as a4, sameContent as a5, section as a6, senderChanged as a7, senderOf as a8, staticSelect as a9, substitute as aa, usersSelect as ab, verifyPlan as ac, versionedUrl as ad, withoutImages as ae, writes as af, writesSummary as ag, DEFAULT_PACE_MS as b, type Delete as c, type Desired as d, type DiffLine as e, PRIVATE_METADATA_MAX as f, type PlannedAction as g, REWRITE_STATUSES as h, type RawSlackMessage as i, type Render as j, type RewriteContent as k, type RewriteFound as l, type RewriteKind as m, type RewriteOutcome as n, type RewritePlan as o, type RewritePost as p, type RewriteReceipts as q, type RewriteSender as r, type RewriteStatus as s, type RichStyle as t, actions as u, applyOrder as v, bound as w, button as x, contentHash as y, contentOf as z };
+export { mention as $, bound as A, type Block as B, button as C, DEFAULT_BATCH as D, EMPTY_CELL as E, contentHash as F, contentOf as G, context as H, date as I, datePicker as J, decodePrivateMetadata as K, describeSender as L, divider as M, encodePrivateMetadata as N, escape as O, PLAN_VERSION as P, fitsPrivateMetadata as Q, REWRITE_KINDS as R, type Skip as S, TABLE_CHARS_LIMIT as T, header as U, image as V, imageElement as W, input as X, lineDiff as Y, link as Z, memoryReceipts as _, type ButtonOptions as a, modal as a0, mrkdwnText as a1, option as a2, parsePlan as a3, plainText as a4, plainTextInput as a5, planCounts as a6, postRewrite as a7, postedOf as a8, pyJsonDumps as a9, rich as aa, sameContent as ab, section as ac, senderChanged as ad, senderOf as ae, staticSelect as af, substitute as ag, table as ah, tableLimitError as ai, usersSelect as aj, verifyPlan as ak, versionedUrl as al, withoutImages as am, writes as an, writesSummary as ao, DEFAULT_PACE_MS as b, type Delete as c, type Desired as d, type DiffLine as e, PRIVATE_METADATA_MAX as f, type PlannedAction as g, REWRITE_STATUSES as h, type RawSlackMessage as i, type Render as j, type RewriteContent as k, type RewriteFound as l, type RewriteKind as m, type RewriteOutcome as n, type RewritePlan as o, type RewritePost as p, type RewriteReceipts as q, type RewriteSender as r, type RewriteStatus as s, type RichStyle as t, TABLE_COLUMNS_LIMIT as u, TABLE_ROWS_LIMIT as v, type TableCell as w, type TableOptions as x, actions as y, applyOrder as z };

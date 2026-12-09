@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { B as Block, k as RewriteContent, o as RewritePlan, n as RewriteOutcome, g as PlannedAction, m as RewriteKind } from './rewrite-Uq2a8d8D.js';
+import { B as Block, k as RewriteContent, o as RewritePlan, n as RewriteOutcome, g as PlannedAction, m as RewriteKind } from './rewrite-BQtTgeGy.js';
 
 /**
  * A Slack message rendered as React elements for review: wire mrkdwn (bold, italic, strike, code, links, mentions,

@@ -271,6 +271,64 @@ var rich = {
     return el;
   }
 };
+var TABLE_ROWS_LIMIT = 100;
+var TABLE_COLUMNS_LIMIT = 20;
+var TABLE_CHARS_LIMIT = 1e4;
+var EMPTY_CELL = { type: "raw_text", text: " " };
+var RICH_LEAVES = /* @__PURE__ */ new Set(["text", "link"]);
+function bolded(el) {
+  if (Array.isArray(el["elements"])) return { ...el, elements: el["elements"].map(bolded) };
+  if (!RICH_LEAVES.has(el["type"])) return el;
+  return { ...el, style: { ...el["style"] ?? {}, bold: true } };
+}
+function tableCell(cell, header2) {
+  if (typeof cell !== "string") return header2 ? bolded(cell) : cell;
+  if (!cell.trim()) return EMPTY_CELL;
+  if (header2) return rich.block(rich.section(rich.text(cell, { bold: true })));
+  return { type: "raw_text", text: cell };
+}
+var LEAF_KEYS = ["text", "url", "name", "user_id", "channel_id", "usergroup_id", "range"];
+function cellChars(cell) {
+  if (cell["type"] !== "rich_text") return [...cell["text"] ?? ""].length;
+  const count = (el) => {
+    if (Array.isArray(el["elements"])) return el["elements"].reduce((n, c) => n + count(c), 0);
+    const key = LEAF_KEYS.find((k) => typeof el[k] === "string" && el[k] !== "");
+    return key === void 0 ? 0 : [...el[key]].length;
+  };
+  return count(cell);
+}
+function tableLimitError(block) {
+  const rows = block["rows"] ?? [];
+  if (rows.length > TABLE_ROWS_LIMIT) return `has ${rows.length} rows, over Slack's ${TABLE_ROWS_LIMIT} per table`;
+  const width = Math.max(0, ...rows.map((r) => r.length));
+  if (width > TABLE_COLUMNS_LIMIT) return `has ${width} columns, over Slack's ${TABLE_COLUMNS_LIMIT} per table`;
+  const chars = rows.reduce((n, r) => n + r.reduce((m, c) => m + cellChars(c), 0), 0);
+  if (chars > TABLE_CHARS_LIMIT) {
+    const fmt = (n) => n.toLocaleString("en-US");
+    return `has ${fmt(chars)} characters of cell text, over Slack's ${fmt(TABLE_CHARS_LIMIT)} per table`;
+  }
+  return null;
+}
+function table(rows, options = {}) {
+  const { align = [], wrap = true, header: header2 = true, name = "Table" } = options;
+  const width = rows[0]?.length ?? 0;
+  const widths = [...new Set(rows.map((r) => r.length))].sort((a, b) => a - b);
+  if (widths.length > 1) throw new RangeError(`${name} rows have [${widths.join(", ")}] cells; Slack needs every row the same width`);
+  const wraps = typeof wrap === "boolean" ? Array(width).fill(wrap) : wrap;
+  const settings = [];
+  for (let i = 0; i < width; i++) {
+    const s = {};
+    if (align[i] !== void 0) s["align"] = align[i];
+    if (wraps[i]) s["is_wrapped"] = true;
+    settings.push(s);
+  }
+  while (settings.length && Object.keys(settings[settings.length - 1]).length === 0) settings.pop();
+  const block = { type: "table", rows: rows.map((r, i) => r.map((c) => tableCell(c, header2 && i === 0))) };
+  if (settings.length) block["column_settings"] = settings;
+  const error = tableLimitError(block);
+  if (error !== null) throw new RangeError(`${name} ${error}`);
+  return block;
+}
 
 // src/permalink.ts
 var tsOf = (p) => `${p.slice(0, -6)}.${p.slice(-6)}`;
@@ -786,6 +844,10 @@ function threadStore(client, threadTs) {
 
 // src/rewrite-slack.ts
 function sendable(text, blocks) {
+  (blocks ?? []).filter((b) => b["type"] === "table").forEach((b, i) => {
+    const error = tableLimitError(b);
+    if (error !== null) throw new Error(`Table ${i + 1} ${error}`);
+  });
   const n = codePoints(text);
   if (n <= SLACK_MESSAGE_LIMIT) return { text, blocks };
   if (blocks !== null && blocks.length > 0) return { text: fallbackText(text), blocks };
@@ -1169,6 +1231,7 @@ export {
   CustomSenderFilesError,
   DEFAULT_BATCH,
   DEFAULT_PACE_MS,
+  EMPTY_CELL,
   EditRateLimited,
   FILE_HASHES,
   FileNotProcessedError,
@@ -1192,6 +1255,9 @@ export {
   SLOT_NAME,
   SlackApiError,
   SlackClient,
+  TABLE_CHARS_LIMIT,
+  TABLE_COLUMNS_LIMIT,
+  TABLE_ROWS_LIMIT,
   THRDS_HASH,
   USERNAME_MAX,
   USER_TTL_MS,
@@ -1275,6 +1341,8 @@ export {
   swapFiles,
   sync,
   syncSlots,
+  table,
+  tableLimitError,
   tagSlot,
   threadStore,
   toBytes,
