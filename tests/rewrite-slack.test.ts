@@ -14,6 +14,8 @@ import {
   postRewrite,
   postedOf,
   codePoints,
+  rich,
+  table,
   fallbackText,
   rewriteHandler,
   sameContent,
@@ -80,6 +82,21 @@ describe("parity with Python thrds.rewrite", () => {
   it("hashes content as Python's `Content.hash` does", async () => {
     const cases = fixture("rewrite-hashes.json") as Array<{ content: RewriteContent; hash: string }>;
     expect(await Promise.all(cases.map((c) => contentHash(c.content)))).toEqual(cases.map((c) => c.hash));
+  });
+
+  it("builds the `table` block Python's `table_block` does", () => {
+    const cases = fixture("rewrite-hashes.json") as Array<{ content: RewriteContent; hash: string }>;
+    const py = cases.find((c) => c.content.text === "table")!.content.blocks![0];
+    expect(
+      table(
+        [
+          ["Work", "Owner"],
+          [rich.block(rich.section("Validate ", rich.text("10k", { italic: true }), " ✓")), ""],
+          [rich.block(rich.section(rich.text("a|b", { code: true }), " ", rich.emoji("tada"))), "Amy"],
+        ],
+        { align: [undefined, "center"] },
+      ),
+    ).toEqual(py);
   });
 
   it("verifies a Python plan's hashes, and plans the same channel identically", async () => {
@@ -176,6 +193,13 @@ describe("text over Slack's 4,000, as Python's `post` / `edit` send it", () => {
     expect(() => sectionBlocks(`ok\n${"x".repeat(3001)}`, { lines: true })).toThrow(
       /^Message body has a line over Slack's 3000-char section limit \(3001 chars\)$/,
     );
+  });
+
+  it("`sendable` checks each table's limits", () => {
+    const ok = table([["h"], ["x"]]);
+    expect(sendable("t", [ok])).toEqual({ text: "t", blocks: [ok] });
+    const wide = { type: "table", rows: [Array(21).fill({ type: "raw_text", text: "h" })] };
+    expect(() => sendable("t", [ok, wide])).toThrow(new Error("Table 2 has 21 columns, over Slack's 20 per table"));
   });
 
   it("`sendable`: capped beside blocks, sections when text-only", () => {

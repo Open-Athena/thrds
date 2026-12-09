@@ -76,9 +76,13 @@ export {
   webClientTransport,
 } from "./slack";
 
-export type { Block, ButtonOptions, RichStyle } from "./mrkdwn";
+export type { Block, ButtonOptions, RichStyle, TableCell, TableOptions } from "./mrkdwn";
 export {
+  EMPTY_CELL,
   PRIVATE_METADATA_MAX,
+  TABLE_CHARS_LIMIT,
+  TABLE_COLUMNS_LIMIT,
+  TABLE_ROWS_LIMIT,
   actions,
   bound,
   button,
@@ -105,6 +109,8 @@ export {
   rich,
   section,
   staticSelect,
+  table,
+  tableLimitError,
   usersSelect,
   withoutImages,
 } from "./mrkdwn";

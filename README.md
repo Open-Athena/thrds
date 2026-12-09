@@ -276,6 +276,20 @@ export default {
   - Modals: `modal`, `input`, `plainTextInput`, `staticSelect`, `usersSelect`, `datePicker`.
   - `withoutImages(msg)`.
 - **rich_text:** `rich.block` / `section` / `list` / `quote` / `link` / `emoji` / `user` / `date`. These keep emoji inside link anchors and give real bullet lists.
+- **Tables:** `table(rows, { align, wrap, header, name })` builds a native Slack `table` block. It's one block among a message's `blocks`, so put any prose in `section`s around it.
+  - A cell is a string, sent as `raw_text`, which Slack shows literally (`*x*` stays `*x*`; `\n` breaks the line). For styles, links, mentions or emoji, pass a `rich.block(...)` instead.
+  - Blank cells are sent as a single space, because Slack rejects empty text and an empty `rich_text` cell collapses on phones.
+  - The first row is sent bold (`header: false` turns this off). Desktop bolds it anyway; phones don't.
+  - Every column wraps by default (`wrap: false` for none, or an array per column). On a phone a wrapped column has a fixed width, so the columns after it may still scroll sideways. `align` sets alignment per column.
+  - `table` throws `RangeError` on uneven rows, and past Slack's limits of 100 rows, 20 columns, or 10,000 characters of cell text per table (counted in code points). `tableLimitError(block)` returns the reason without throwing.
+
+  ```ts
+  table([
+    ["Work", "Owner", "Issue"],
+    ["Validate 10k envs", "Amy", rich.block(rich.section(rich.link("https://github.com/o/r/issues/1", "#1")))],
+    ["Port the probe", "", "#2"],
+  ], { align: [undefined, "center"] })
+  ```
 - **`private_metadata`:** `encodePrivateMetadata` / `fitsPrivateMetadata` (`PRIVATE_METADATA_MAX`).
 - **Permalinks:**
   - `parsePermalink` tolerates prose punctuation, `&amp;` and slack-gov.com.

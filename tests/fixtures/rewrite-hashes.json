@@ -122,5 +122,367 @@
       "files": []
     },
     "hash": "0fa9cbf63071edcc"
+  },
+  {
+    "content": {
+      "text": "table",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "type": "rich_text",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Work",
+                        "style": {
+                          "bold": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Owner",
+                        "style": {
+                          "bold": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "rich_text",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Validate "
+                      },
+                      {
+                        "type": "text",
+                        "text": "10k",
+                        "style": {
+                          "italic": true
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " ✓"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "raw_text",
+                "text": " "
+              }
+            ],
+            [
+              {
+                "type": "rich_text",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "a|b",
+                        "style": {
+                          "code": true
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " "
+                      },
+                      {
+                        "type": "emoji",
+                        "name": "tada"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "raw_text",
+                "text": "Amy"
+              }
+            ]
+          ],
+          "column_settings": [
+            {
+              "is_wrapped": true
+            },
+            {
+              "align": "center",
+              "is_wrapped": true
+            }
+          ]
+        }
+      ],
+      "sender": {
+        "username": null,
+        "icon_url": null,
+        "icon_emoji": null
+      },
+      "files": []
+    },
+    "hash": "fb6c5dd4d0ae6c7e"
+  },
+  {
+    "content": {
+      "text": "P11 markdown block",
+      "blocks": [
+        {
+          "type": "rich_text",
+          "block_id": "maKdxM",
+          "elements": [
+            {
+              "type": "rich_text_section",
+              "elements": [
+                {
+                  "type": "text",
+                  "text": "P11",
+                  "style": {
+                    "bold": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " a "
+                },
+                {
+                  "type": "text",
+                  "text": "markdown",
+                  "style": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " block holding a table."
+                },
+                {
+                  "type": "text",
+                  "text": "\n\n"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "block_id": "CVqS+/",
+          "rows": [
+            [
+              {
+                "type": "rich_text",
+                "block_id": "+nh9LZ",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Work"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "y8PGHd",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Owner"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "EjO4Pr",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Issue"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "rich_text",
+                "block_id": "r3JIpT",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Validate "
+                      },
+                      {
+                        "type": "text",
+                        "text": "10k",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " envs"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "rO8pTJ",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Amy"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "oeXccr",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "link",
+                        "url": "https://example.com/1",
+                        "text": "#1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "rich_text",
+                "block_id": "Br5c34",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Port the probe"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "fhF1R+",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "Bo"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text",
+                "block_id": "VIFZAw",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "#2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          ],
+          "column_settings": [
+            {
+              "align": "left"
+            },
+            {
+              "align": "center"
+            },
+            {
+              "align": "right"
+            }
+          ]
+        },
+        {
+          "type": "rich_text",
+          "block_id": "83yrIC",
+          "elements": [
+            {
+              "type": "rich_text_section",
+              "elements": [
+                {
+                  "type": "text",
+                  "text": "After the table."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sender": {
+        "username": null,
+        "icon_url": null,
+        "icon_emoji": null
+      },
+      "files": []
+    },
+    "hash": "4d9750c613700a9a"
   }
 ]

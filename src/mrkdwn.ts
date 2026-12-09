@@ -294,3 +294,100 @@ export const rich = {
     return el;
   },
 };
+
+/* ---- table ---- */
+
+/** Slack's per-`table`-block limits (probe 9 in Python's `specs/done/slack-tables.md`): the characters are cell text, in
+ *  code points, per table (not per message, as the docs say). */
+export const TABLE_ROWS_LIMIT = 100;
+export const TABLE_COLUMNS_LIMIT = 20;
+export const TABLE_CHARS_LIMIT = 10_000;
+
+/** An empty cell. Slack rejects an empty `raw_text`, and an empty `rich_text` cell collapses on phones (its row's next
+ *  cell shows under it), so a blank cell is a space. */
+export const EMPTY_CELL: Block = { type: "raw_text", text: " " };
+
+/** A table cell: a string (sent as `raw_text`, which Slack shows literally: `*x*` stays `*x*`, `\n` breaks the line),
+ *  or a `rich_text` block from `rich.*` for styled text, links, mentions and emoji. */
+export type TableCell = string | Block;
+
+export interface TableOptions {
+  /** Per column; `undefined` (or past the end) leaves Slack's default, left. */
+  align?: Array<"left" | "center" | "right" | undefined>;
+  /** `true` (the default) wraps every column, `false` none (long cells scroll sideways); an array is per column. On a
+   *  phone a wrapped column is a fixed width, so columns after it may still scroll. */
+  wrap?: boolean | boolean[];
+  /** Bold the first row (default `true`). Desktop and web bold it anyway; phones don't. */
+  header?: boolean;
+  /** What errors call the table (default `"Table"`). */
+  name?: string;
+}
+
+const RICH_LEAVES = new Set(["text", "link"]);
+
+function bolded(el: Block): Block {
+  if (Array.isArray(el["elements"])) return { ...el, elements: (el["elements"] as Block[]).map(bolded) };
+  if (!RICH_LEAVES.has(el["type"] as string)) return el;
+  return { ...el, style: { ...((el["style"] as RichStyle | undefined) ?? {}), bold: true } };
+}
+
+function tableCell(cell: TableCell, header: boolean): Block {
+  if (typeof cell !== "string") return header ? bolded(cell) : cell;
+  if (!cell.trim()) return EMPTY_CELL;
+  if (header) return rich.block(rich.section(rich.text(cell, { bold: true })));
+  return { type: "raw_text", text: cell };
+}
+
+const LEAF_KEYS = ["text", "url", "name", "user_id", "channel_id", "usergroup_id", "range"] as const;
+
+/** A cell's share of `TABLE_CHARS_LIMIT`, in code points. For `rich_text`, its text runs, and links without text,
+ *  mentions and emoji by URL / id / name (what Slack counts there is unprobed). */
+function cellChars(cell: Block): number {
+  if (cell["type"] !== "rich_text") return [...((cell["text"] as string | undefined) ?? "")].length;
+  const count = (el: Block): number => {
+    if (Array.isArray(el["elements"])) return (el["elements"] as Block[]).reduce((n, c) => n + count(c), 0);
+    const key = LEAF_KEYS.find((k) => typeof el[k] === "string" && el[k] !== "");
+    return key === undefined ? 0 : [...(el[key] as string)].length;
+  };
+  return count(cell);
+}
+
+/** Why Slack would reject a `table` block's size, as `"has … over Slack's …"`, or `null`. */
+export function tableLimitError(block: Block): string | null {
+  const rows = (block["rows"] as Block[][] | undefined) ?? [];
+  if (rows.length > TABLE_ROWS_LIMIT) return `has ${rows.length} rows, over Slack's ${TABLE_ROWS_LIMIT} per table`;
+  const width = Math.max(0, ...rows.map((r) => r.length));
+  if (width > TABLE_COLUMNS_LIMIT) return `has ${width} columns, over Slack's ${TABLE_COLUMNS_LIMIT} per table`;
+  const chars = rows.reduce((n, r) => n + r.reduce((m, c) => m + cellChars(c), 0), 0);
+  if (chars > TABLE_CHARS_LIMIT) {
+    const fmt = (n: number) => n.toLocaleString("en-US");
+    return `has ${fmt(chars)} characters of cell text, over Slack's ${fmt(TABLE_CHARS_LIMIT)} per table`;
+  }
+  return null;
+}
+
+/**
+ * A `table` block, the first row its header. Throws `RangeError` on uneven rows (Slack rejects them) and past Slack's
+ * per-table limits (`tableLimitError`). Python's `thrds.tableblock.table_block`, which takes cells as inline Markdown.
+ */
+export function table(rows: TableCell[][], options: TableOptions = {}): Block {
+  const { align = [], wrap = true, header = true, name = "Table" } = options;
+  const width = rows[0]?.length ?? 0;
+  const widths = [...new Set(rows.map((r) => r.length))].sort((a, b) => a - b);
+  if (widths.length > 1) throw new RangeError(`${name} rows have [${widths.join(", ")}] cells; Slack needs every row the same width`);
+  const wraps = typeof wrap === "boolean" ? Array<boolean>(width).fill(wrap) : wrap;
+  const settings: Block[] = [];
+  for (let i = 0; i < width; i++) {
+    const s: Block = {};
+    if (align[i] !== undefined) s["align"] = align[i];
+    if (wraps[i]) s["is_wrapped"] = true;
+    settings.push(s);
+  }
+  // `{}` skips a column (`null` is rejected); trailing ones can go.
+  while (settings.length && Object.keys(settings[settings.length - 1]!).length === 0) settings.pop();
+  const block: Block = { type: "table", rows: rows.map((r, i) => r.map((c) => tableCell(c, header && i === 0))) };
+  if (settings.length) block["column_settings"] = settings;
+  const error = tableLimitError(block);
+  if (error !== null) throw new RangeError(`${name} ${error}`);
+  return block;
+}

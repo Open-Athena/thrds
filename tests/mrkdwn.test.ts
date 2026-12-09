@@ -9,7 +9,10 @@ import {
   image,
   link,
   mention,
+  rich,
   section,
+  table,
+  tableLimitError,
 } from "../src/mrkdwn";
 import { buildPermalink, parsePermalink } from "../src/permalink";
 
@@ -94,5 +97,76 @@ describe("permalinks", () => {
       "https://openathena.slack.com/archives/C1/p1794940661977049?thread_ts=1794940600.000100&cid=C1",
       ref,
     ]);
+  });
+});
+
+describe("table", () => {
+  const raw = (text: string) => ({ type: "raw_text", text });
+  const bold = (text: string) => ({
+    type: "rich_text",
+    elements: [{ type: "rich_text_section", elements: [{ type: "text", text, style: { bold: true } }] }],
+  });
+
+  it("bolds the header, sends strings as `raw_text`, a blank cell as a space, and wraps every column", () => {
+    expect(table([["Work", "Owner"], ["*literal*", ""], ["line one\nline two", "  "]])).toEqual({
+      type: "table",
+      rows: [
+        [bold("Work"), bold("Owner")],
+        [raw("*literal*"), raw(" ")],
+        [raw("line one\nline two"), raw(" ")],
+      ],
+      column_settings: [{ is_wrapped: true }, { is_wrapped: true }],
+    });
+  });
+
+  it("takes `rich_text` cells, bolding their text and links in the header", () => {
+    const linked = rich.block(rich.section(rich.link("https://example.com/1", "#1", { code: true }), " ", rich.emoji("tada")));
+    expect(table([[linked], [linked]], { wrap: false })).toEqual({
+      type: "table",
+      rows: [
+        [{
+          type: "rich_text",
+          elements: [{
+            type: "rich_text_section",
+            elements: [
+              { type: "link", url: "https://example.com/1", text: "#1", style: { code: true, bold: true } },
+              { type: "text", text: " ", style: { bold: true } },
+              { type: "emoji", name: "tada" },
+            ],
+          }],
+        }],
+        [linked],
+      ],
+    });
+  });
+
+  it("sets alignment and wrapping per column, skipping a column with `{}` and dropping trailing ones", () => {
+    const rows = [["a", "b", "c", "d"]];
+    expect(table(rows, { align: [undefined, "right"], wrap: [false, false, true] })["column_settings"]).toEqual([
+      {},
+      { align: "right" },
+      { is_wrapped: true },
+    ]);
+    expect(table(rows, { wrap: false, header: false })).toEqual({ type: "table", rows: [["a", "b", "c", "d"].map(raw)] });
+  });
+
+  it("throws on uneven rows and past Slack's limits, naming the table", () => {
+    expect(() => table([["a", "b"], ["c"]])).toThrow(new RangeError("Table rows have [1, 2] cells; Slack needs every row the same width"));
+    expect(() => table(Array.from({ length: 101 }, () => ["x"]), { name: "Plan" })).toThrow(
+      new RangeError("Plan has 101 rows, over Slack's 100 per table"),
+    );
+    expect(() => table([Array<string>(21).fill("x")])).toThrow(new RangeError("Table has 21 columns, over Slack's 20 per table"));
+    expect(() => table([["h"], ["é".repeat(10_000)]])).toThrow(
+      new RangeError("Table has 10,001 characters of cell text, over Slack's 10,000 per table"),
+    );
+  });
+
+  it("counts cell text in code points, `rich_text` by its leaves", () => {
+    expect(tableLimitError(table([["h"], ["é".repeat(9_999)]]))).toBe(null);
+    expect(tableLimitError(table([["h"], ["🚀".repeat(9_999)]]))).toBe(null);
+    // A link without text counts its URL: 20 + 9,980 is at the limit, one more is over.
+    const linked = (n: number) => ({ type: "table", rows: [[rich.block(rich.section(rich.link(`https://example.com/${"x".repeat(n)}`)))]] });
+    expect(tableLimitError(linked(9_980))).toBe(null);
+    expect(tableLimitError(linked(9_981))).toBe("has 10,001 characters of cell text, over Slack's 10,000 per table");
   });
 });

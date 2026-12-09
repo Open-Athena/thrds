@@ -3,7 +3,7 @@
  * Worker / Pages Function (`rewriteHandler`). Types and content helpers: `./rewrite`.
  */
 import { SlackApiError } from "./api.js";
-import type { Block } from "./mrkdwn.js";
+import { tableLimitError, type Block } from "./mrkdwn.js";
 import {
   DEFAULT_BATCH,
   DEFAULT_PACE_MS,
@@ -38,9 +38,16 @@ import { SLACK_BLOCKS_LIMIT, SLACK_MESSAGE_LIMIT, codePoints, fallbackText, sect
  * A rendered `text` / `blocks` as Python's `SlackClient.post` / `edit` send it, under Slack's 4,000 on `text`. Text
  * over `SLACK_MESSAGE_LIMIT` beside blocks becomes its `fallbackText`; text-only over it goes out as
  * `sectionBlocks(text, { lines: true })` with that fallback. Throws when Slack can't take it: a line over the section
- * limit, or more than `SLACK_BLOCKS_LIMIT` blocks. Python's `thrds.rewrite.sendable`.
+ * limit, more than `SLACK_BLOCKS_LIMIT` blocks, or a `table` block past Slack's per-table limits (`tableLimitError`).
+ * Python's `thrds.rewrite.sendable`.
  */
 export function sendable(text: string, blocks: Block[] | null): { text: string; blocks: Block[] | null } {
+  (blocks ?? [])
+    .filter((b) => b["type"] === "table")
+    .forEach((b, i) => {
+      const error = tableLimitError(b);
+      if (error !== null) throw new Error(`Table ${i + 1} ${error}`);
+    });
   const n = codePoints(text);
   if (n <= SLACK_MESSAGE_LIMIT) return { text, blocks };
   if (blocks !== null && blocks.length > 0) return { text: fallbackText(text), blocks };
