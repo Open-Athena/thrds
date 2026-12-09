@@ -64,6 +64,14 @@ from . import remotes
 from .remotes import Remote
 from .richtext import render as render_rich_text, rich_text_enabled
 from .state import SessionState, ThreadEntry, ThreadTarget
+from .tableblock import (
+    Table,
+    canonical as canonical_tables,
+    from_block as table_from_block,
+    split_tables,
+    table_markdown,
+    to_block as table_to_block,
+)
 from .tracking import STAGING
 from .md import resolve_messages
 from .threadfile import (
@@ -162,6 +170,47 @@ def _line_chunks(para: str) -> list[str]:
         else:
             out.append(line)
     return out
+
+
+def _tables_as_text(segments: list[str | Table]) -> str:
+    """A body split by `split_tables`, with its tables as pipe lines (no style comments): the ``text`` fallback."""
+    return '\n\n'.join(table_markdown(seg, comment=False) if isinstance(seg, Table) else seg for seg in segments)
+
+
+def _markdown_with_tables(blocks: list[dict], table_wrap: bool) -> str:
+    """The body of a message carrying ``table`` blocks, block by block in order, joined by blank lines.
+
+    thrds' own (`SlackClient._lift_tables`): runs of ``section`` mrkdwn → Markdown, a draft's chrome line split off
+    the last run, and each table → a Markdown table (`thrds.tableblock`). Foreign ones (a pasted table, a ``markdown``
+    block, the Slack MCP) carry ``rich_text`` blocks instead of sections, rendered with `thrds.richtext`; their tables
+    render the same way. A table's style comment is written where it differs from ``table_wrap``."""
+    foreign = any(b.get("type") == "rich_text" for b in blocks)
+    parts: list[str] = []
+    run: list[str] = []
+
+    def flush(last: bool) -> None:
+        if not run:
+            return
+        text = "\n\n".join(run)
+        if last and parts and len(run) == 1 and parse_chrome(text.strip()) is not None:
+            # A draft's chrome in a section of its own, after a closing table (`chrome.split` wants 2+ lines).
+            text = ""
+        elif last:
+            text = split_chrome(text)[0]
+        parts.append(_slack_to_md(text))
+        run.clear()
+
+    for b in blocks:
+        kind = b.get("type")
+        if kind == "table":
+            flush(False)
+            parts.append(table_markdown(table_from_block(b), wrap=table_wrap))
+        elif kind == "section" and not foreign and (b.get("text") or {}).get("text"):
+            run.append(b["text"]["text"])
+        elif kind == "rich_text":
+            parts.append(render_rich_text([b]) or "")
+    flush(True)
+    return "\n\n".join(p.strip("\n") for p in parts if p.strip())
 
 
 def _image_sha(data: bytes) -> str:
@@ -473,6 +522,7 @@ class SlackClient:
         icon_url: str | None = None,
         icon_emoji: str | None = None,
         raw: bool = False,
+        table_wrap: bool = True,
     ):
         """
         ``username`` / ``icon_url`` / ``icon_emoji`` are the thread-wide
@@ -489,6 +539,11 @@ class SlackClient:
         Slack mrkdwn want (e.g. watchy's CFW renderer). Per-call override on
         ``post(..., raw=)`` / ``edit(..., raw=)`` takes precedence over this
         default; see `specs/done/raw-mrkdwn-passthrough.md`.
+
+        ``table_wrap`` is the default wrapping for Markdown tables sent as ``table`` blocks: True wraps every column,
+        False leaves Slack's default (long cells scroll sideways). A table's own ``<!-- table: … -->`` comment wins,
+        ``post(..., table_wrap=)`` / ``edit(..., table_wrap=)`` override it per message, and read-back writes a comment
+        only where a table differs from it. See `specs/slack-tables.md`.
         """
         self.token = token
         self.channel = channel
@@ -496,6 +551,7 @@ class SlackClient:
         self.icon_url = icon_url
         self.icon_emoji = icon_emoji
         self.raw = raw
+        self.table_wrap = table_wrap
         self._suppress_unfurls: bool = True
         self._metadata_by_content: dict[str, dict] | None = None
         self._chrome_by_content: dict[str, str] | None = None
@@ -721,7 +777,7 @@ class SlackClient:
         return None
 
     @staticmethod
-    def _message_markdown(m: dict) -> str:
+    def _message_markdown(m: dict, table_wrap: bool = True) -> str:
         """A message's body as local markdown, with staging chrome removed.
 
         Three sources, in descending fidelity:
@@ -747,6 +803,10 @@ class SlackClient:
         `image` blocks are translated back to `![alt](url)` lines appended
         after the body (a `thrds_bust` param comes off as a `{bust}` suffix),
         so pulled content round-trips `specs/editable-image-blocks.md` syntax.
+
+        A message with ``table`` blocks reads block by block instead (`_markdown_with_tables`): its tables in place,
+        written as Markdown tables, with a style comment where their wrapping differs from ``table_wrap``. See
+        `specs/slack-tables.md`.
         """
         blocks = m.get("blocks") or []
         image_lines = [
@@ -759,7 +819,9 @@ class SlackClient:
             if b.get("type") == "section" and (b.get("text") or {}).get("text")
         ]
         body: str | None = None
-        if len(sections) == 1 or (sections and not any(b.get("type") == "rich_text" for b in blocks)):
+        if any(b.get("type") == "table" for b in blocks):
+            body = _markdown_with_tables(blocks, table_wrap)
+        elif len(sections) == 1 or (sections and not any(b.get("type") == "rich_text" for b in blocks)):
             # One of our posts: a body over the section limit spans several (`section_blocks`, split at blank lines).
             body = _slack_to_md(split_chrome("\n\n".join(b["text"]["text"] for b in sections))[0])
         else:
@@ -786,7 +848,7 @@ class SlackClient:
                 id=m["ts"],
                 # Convert Slack mrkdwn back to our local markdown form so pulled
                 # content is diff-clean against local docs. See `mrkdwn.py`.
-                content=self._message_markdown(m),
+                content=self._message_markdown(m, self.table_wrap),
                 # Slack bot_messages come back with `user: null` and `bot_id`
                 # set; human messages carry `user`. Match either so our own
                 # bot's posts are correctly marked editable.
@@ -825,6 +887,15 @@ class SlackClient:
         }, method="GET")
         return result.get("message", {}).get("reactions", []) or []
 
+    def canonical(self, content: str) -> str:
+        """``content`` as read-back would spell it after a post, for `core.sync`'s comparison: its tables in canonical
+        form (`thrds.tableblock.canonical`), everything else as is. A doc table padded for alignment would otherwise
+        never match read-back, and be re-edited every sync. Identity for a raw client, which lifts no tables."""
+        if self.raw:
+            return content
+        body, _ = split_trailing_images(content)
+        return canonical_tables(body, wrap=self.table_wrap) + content[len(body):]
+
     def post(
         self,
         content: str,
@@ -838,6 +909,7 @@ class SlackClient:
         broadcast: bool = False,
         metadata: dict | None = None,
         files: Sequence[str] = (),
+        table_wrap: bool | None = None,
     ) -> Message:
         """
         Sender fields resolve message override → client default → unset.
@@ -876,6 +948,9 @@ class SlackClient:
         (``username``, ``icon_emoji``, ``icon_url``, on the call or the client)
         raise `CustomSenderFilesError` before posting (Slack wouldn't show
         them).
+
+        Markdown tables go out as ``table`` blocks between the body's ``section`` blocks (`_lift_tables`);
+        ``table_wrap`` overrides the client's default wrapping for them.
         """
         if files:
             msg_icon = icon_url is not None or icon_emoji is not None
@@ -891,16 +966,21 @@ class SlackClient:
             )
         content = self._fold_images_into_content(content, images)
         resolved_raw = raw if raw is not None else self.raw
-        # Raw consumers send wire mrkdwn verbatim — no image lifting either.
+        # Raw consumers send wire mrkdwn verbatim — no image or table lifting either.
         body, image_refs = (content, []) if resolved_raw else split_trailing_images(content)
-        wire = content if resolved_raw else _md_to_slack(body)
+        segments = [] if resolved_raw else split_tables(body)
+        tables = any(isinstance(seg, Table) for seg in segments)
+        wire = content if resolved_raw else _md_to_slack(_tables_as_text(segments) if tables else body)
         data: dict = {
             "channel": self.channel,
             "text": wire,
             "unfurl_links": not self._suppress_unfurls,
             "unfurl_media": not self._suppress_unfurls,
         }
-        self._attach_chrome(data, content, wire)
+        if tables:
+            self._lift_tables(data, content, wire, segments, image_refs, self.table_wrap if table_wrap is None else table_wrap)
+        else:
+            self._attach_chrome(data, content, wire)
         resolved_username = username if username is not None else self.username
         if resolved_username is not None:
             data["username"] = resolved_username
@@ -932,7 +1012,7 @@ class SlackClient:
                 f"(xoxb-…): Slack ignores `chat.postMessage` sender customization "
                 f"on user (xoxp-…) tokens. Use a bot token, or drop the override."
             )
-        if image_refs or len(wire) > SLACK_MESSAGE_LIMIT:
+        if not tables and (image_refs or len(wire) > SLACK_MESSAGE_LIMIT):
             self._lift_image_blocks(data, image_refs)
         if thread_id is not None:
             data["thread_ts"] = thread_id
@@ -944,7 +1024,7 @@ class SlackClient:
         result = self._request("chat.postMessage", data)
         if files:
             try:
-                self.edit(result["ts"], content, raw=raw, metadata=metadata, files=files)
+                self.edit(result["ts"], content, raw=raw, metadata=metadata, files=files, table_wrap=table_wrap)
             except Exception as e:
                 raise FilesNotAttachedError(result["ts"]) from e
         # Return the ORIGINAL markdown as `content` — that's the local source
@@ -960,6 +1040,7 @@ class SlackClient:
         raw: bool | None = None,
         metadata: dict | None = None,
         files: Sequence[str] | None = None,
+        table_wrap: bool | None = None,
     ) -> Message:
         """Edit ``message_id``'s text to ``content``.
 
@@ -987,13 +1068,18 @@ class SlackClient:
         checked: if its ``message`` is a ``bot_message``, or lists files
         without all of the new ones, the edit landed but the files didn't, and
         it raises `CustomSenderFilesError` (with ``ts``).
+
+        Tables and ``table_wrap`` mirror `post()`. An edit whose content has no tables, images or over-long text
+        sends ``blocks: []``, which removes any live ones.
         """
         if files:
             assert_files_attachable(self.username, self.icon_emoji, self.icon_url)
         content = self._fold_images_into_content(content, images)
         resolved_raw = raw if raw is not None else self.raw
         body, image_refs = (content, []) if resolved_raw else split_trailing_images(content)
-        wire = content if resolved_raw else _md_to_slack(body)
+        segments = [] if resolved_raw else split_tables(body)
+        tables = any(isinstance(seg, Table) for seg in segments)
+        wire = content if resolved_raw else _md_to_slack(_tables_as_text(segments) if tables else body)
         data: dict = {
             "channel": self.channel,
             "ts": message_id,
@@ -1001,14 +1087,17 @@ class SlackClient:
             "unfurl_links": not self._suppress_unfurls,
             "unfurl_media": not self._suppress_unfurls,
         }
-        self._attach_chrome(data, content, wire)
-        if image_refs or len(wire) > SLACK_MESSAGE_LIMIT:
-            self._lift_image_blocks(data, image_refs)
-        elif not resolved_raw and "blocks" not in data:
-            # Declarative blocks: `chat.update` leaves existing blocks in
-            # place unless told otherwise, so an edit that drops the doc's
-            # image lines must explicitly clear the live image blocks.
-            data["blocks"] = []
+        if tables:
+            self._lift_tables(data, content, wire, segments, image_refs, self.table_wrap if table_wrap is None else table_wrap)
+        else:
+            self._attach_chrome(data, content, wire)
+            if image_refs or len(wire) > SLACK_MESSAGE_LIMIT:
+                self._lift_image_blocks(data, image_refs)
+            elif not resolved_raw and "blocks" not in data:
+                # Declarative blocks: `chat.update` leaves existing blocks in
+                # place unless told otherwise, so an edit that drops the doc's
+                # image lines or tables must explicitly clear the live blocks.
+                data["blocks"] = []
         md = metadata if metadata is not None else self._metadata_for(content)
         if md is not None:
             data["metadata"] = md
@@ -1376,12 +1465,7 @@ class SlackClient:
                 "Message is only image lines; Slack needs body text alongside "
                 "image blocks — add at least one line"
             )
-        token = bust_token()
-        img_blocks = [
-            slack_file_block(ref, self._upload_cached(upload_sha(ref), upload_path(ref)))
-            if is_upload_ref(ref) else image_to_block(ref, token)
-            for ref in images
-        ]
+        img_blocks = self._image_blocks(images)
         existing = data.get("blocks")
         if existing:
             head = [b for b in existing if b.get("type") != "context"]
@@ -1392,6 +1476,62 @@ class SlackClient:
             data["text"] = fallback_text(text)
         if len(data["blocks"]) > SLACK_BLOCKS_LIMIT:
             raise ValueError(f"Message has {len(data['blocks'])} blocks, over Slack's {SLACK_BLOCKS_LIMIT}")
+
+    def _image_blocks(self, images: list[ImageRef]) -> list[dict]:
+        """``images`` as ``image`` blocks: a URL's, or a lazily uploaded file's (`slack_file_block`)."""
+        token = bust_token()
+        return [
+            slack_file_block(ref, self._upload_cached(upload_sha(ref), upload_path(ref)))
+            if is_upload_ref(ref) else image_to_block(ref, token)
+            for ref in images
+        ]
+
+    def _lift_tables(
+        self,
+        data: dict,
+        content: str,
+        wire: str,
+        segments: list[str | Table],
+        images: list[ImageRef],
+        wrap: bool,
+    ) -> None:
+        """Send a body with Markdown tables as blocks, in doc order: prose as ``section`` blocks (`section_blocks`),
+        each table as a ``table`` block (`thrds.tableblock.to_block`, ``wrap`` its default wrapping), then trailing
+        ``image`` blocks. ``text`` is ``wire`` (tables as pipe lines), capped by `fallback_text`. See
+        `specs/slack-tables.md`.
+
+        Staging chrome lands where `_attach_chrome` and `_lift_image_blocks` put it: a finalized thread's footer is a
+        ``context`` block after everything; a draft's is folded into the last ``section`` (or a section of its own
+        after a closing table) and appended to ``text``, where `_live_chrome` reads it. A message with blocks shows no
+        Edit in Slack, so a draft with a table locks, as a draft with images does.
+
+        Raises ``ValueError`` past a table's limits (naming it, ``Table 2 has …``), the section limit, or
+        `SLACK_BLOCKS_LIMIT`."""
+        footer = None if self._chrome_by_content is None else self._chrome_by_content.get(content)
+        finalized = content in self._finalized_content
+        blocks: list[dict] = []
+        n = 0
+        for seg in segments:
+            if isinstance(seg, Table):
+                n += 1
+                blocks.append(table_to_block(seg, wrap=wrap, name=f"Table {n}"))
+            else:
+                blocks.extend(section_blocks(_md_to_slack(seg), lines=self._chrome_by_content is None))
+        text = wire
+        if footer and not finalized:
+            last = blocks[-1] if blocks else None
+            if last is not None and last["type"] == "section" and len(last["text"]["text"]) + 2 + len(footer) <= SLACK_SECTION_LIMIT:
+                blocks[-1] = {"type": "section", "text": {"type": "mrkdwn", "text": f'{last["text"]["text"]}\n\n{footer}'}}
+            else:
+                blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": footer}})
+            text = f"{wire}\n\n{footer}"
+        blocks.extend(self._image_blocks(images))
+        if footer and finalized:
+            blocks.append({"type": "context", "elements": [{"type": "mrkdwn", "text": footer}]})
+        if len(blocks) > SLACK_BLOCKS_LIMIT:
+            raise ValueError(f"Message has {len(blocks)} blocks, over Slack's {SLACK_BLOCKS_LIMIT}")
+        data["blocks"] = blocks
+        data["text"] = fallback_text(text)
 
     def permalink(self, message_ts: str, channel: str | None = None) -> str:
         """Get a permalink URL for a Slack message."""
@@ -2541,7 +2681,7 @@ class SlackClient:
         """
         user_id, bot_id = self.bot_ids
         ours = raw.get("user") == user_id or (bot_id is not None and raw.get("bot_id") == bot_id)
-        content = self._message_markdown(raw)
+        content = self._message_markdown(raw, self.table_wrap)
         if ours:
             return DocMessage(content=content, author=None)
         return DocMessage(content=content, author=self._resolve_user_name(raw["user"]))

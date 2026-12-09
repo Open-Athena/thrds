@@ -22,6 +22,7 @@ from .slack import (
     is_processed,
 )
 from .state import SessionState, StagingChrome, ThreadEntry, ThreadTarget
+from .tableblock import table_block
 from .threadfile import ThreadFile, thread_files, thread_filename
 
 __all__ = [
@@ -77,6 +78,7 @@ __all__ = [
     "ThreadFile",
     "ThreadTarget",
     "sync",
+    "table_block",
     "thread_filename",
     "thread_files",
 ]

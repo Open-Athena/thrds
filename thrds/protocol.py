@@ -7,6 +7,8 @@ from .core import Image, Message
 
 
 class ThreadClient(Protocol):
+    """A platform client `core.sync` drives. It may also have ``canonical(content) -> str``: content as its read-back
+    would spell it, which `sync` compares live messages against (identity when absent; see `SlackClient.canonical`)."""
     def list_messages(self, thread_id: str) -> list[Message]: ...
     def post(
         self,

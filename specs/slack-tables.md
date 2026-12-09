@@ -87,11 +87,13 @@ Also seen:
 - **Long tables** fade out after about 10 rows (P09c, P09e).
 - **People can make tables by pasting.** A Markdown pipe table pasted into the web composer becomes a "Table with 3 rows and 2 columns" attachment in the draft. An HTML table pasted there becomes tab-separated text. Nothing was sent from the composer. The OA example above is consistent with this path.
 
-## Phase 1: Python (`thrds.slack`)
+## Phase 1: Python (`thrds.slack`, done 2026-12-09)
+
+Built as below, except where marked **Later**.
 
 ### Doc syntax
 
-A GFM pipe table that is its own paragraph (a blank line, or the message start / end, on each side), outside code fences:
+A GFM pipe table outside code fences:
 
 ```
 | Work | Owner | Issue |
@@ -99,17 +101,23 @@ A GFM pipe table that is its own paragraph (a blank line, or the message start /
 | Validate **10k** envs | Amy | [#1](https://example.com/1) |
 ```
 
-- Header row, separator row, then zero or more body rows. Header cells are sent as bold `rich_text`, because phones don't bold the header row themselves (probes 5, 10). Read-back drops that bold, so `**Work**` and `Work` are the same header cell.
+- Header row, separator row, then zero or more body rows.
+  - The separator needs a pipe and as many cells as the header; each cell is one or more dashes, with optional colons (GFM).
+  - As in GFM, a table can follow a line of prose with no blank line between (`## Results` right above it); that line stays prose.
+  - Body rows end at the first line without a pipe. GFM would read that line as a one-cell row, but the canonical form puts a blank line before it, so GitHub then agrees.
+- Header cells are sent as bold `rich_text`, because phones don't bold the header row themselves (probes 5, 10). Read-back drops that bold, so `**Work**` and `Work` are the same header cell.
 - Separator colons set `column_settings[i].align`: `:---` → `{"align": "left"}`, `:---:` → center, `---:` → right. A plain `---` sends `{}` (`null` is rejected, probe 9). `column_settings` is left out when every entry is `{}`, and cut after its last non-empty entry.
 - Cells:
   - `\|` is a literal pipe, inside inline code too (GFM's rule).
   - A cell with no inline Markdown is sent as `raw_text`, which Slack shows literally (probe 13).
-  - Any other cell is sent as `rich_text` built from its inline Markdown: bold, italic, strike, inline code, links, `<@U…>` mentions and `:emoji:`.
+  - Any other cell is sent as `rich_text` built from its inline Markdown (`inline_elements`): bold, italic (`*x*` or `_x_`), strike, inline code, links (`[text](url)`, `<url>`, bare URLs), `<@U…>` / `<#C…>` / `<!here>` / `<!subteam^…>` mentions, standard `:emoji:`, custom emoji as the doc writes them (`![:name:](file)`), and backslash escapes. An unknown `:name:` stays text.
+  - Read-back writes a `raw_text` cell verbatim, unless it would lift back as markup (P13's `*not bold*`); then its markup characters are backslash-escaped, so it lifts back to the same `raw_text`.
   - An empty cell is sent as a `raw_text` space (`" "`): an empty `raw_text` is rejected (probe 9), and an empty `rich_text` section looks collapsed on phones (probe 10). Read-back turns a whitespace-only cell, or an empty `rich_text`, into an empty cell.
   - `<br>` is a line break within a cell (`raw_text` renders `\n` as one, probe 13), and read-back writes a cell's line breaks as `<br>`.
 - Ragged rows are padded with empty cells, or cut, to the header's width, as GFM renders them. Slack rejects uneven rows (probe 8).
-- New module `thrds/tableblock.py`, alongside `imageblock.py`: `TableRef`, `split_tables(body) -> list[str | TableRef]`, `to_block`, `from_block`, `table_markdown`. It reuses the table regexes now private to `lint.py` (`_TABLE_SEP_RE`, `_TABLE_BODY_RE`), moved somewhere both can import.
-- Cells need an inline-Markdown → `rich_text` elements converter. Python has only the other direction (`richtext.render`). TS has element builders (`rich.*` in `src/mrkdwn.ts`) to mirror.
+- A style comment that doesn't parse, or isn't directly above a table, raises `ValueError` rather than going out as text.
+- Module `thrds/tableblock.py`, alongside `imageblock.py`: `Table`, `split_tables(body) -> list[str | Table]`, `inline_elements`, `cell_block` / `cell_markdown`, `table_block`, `to_block` / `from_block`, `table_markdown`, `canonical`. It owns the table regexes `lint.py` used (`TABLE_SEP_RE`, `TABLE_BODY_RE`); the separator regex now takes one or more dashes, as GFM does, for lint too.
+- Cell rendering reuses `richtext.render_elements`, factored out of `richtext.render`.
 
 ### Styling, per table
 
@@ -137,23 +145,24 @@ This is per table, which also covers per message: a message's tables are styled 
 
 ### Send
 
-- `post` / `edit` (not `raw`): the body splits into segments in doc order. Prose segments go through `_md_to_slack` and `section_blocks`. Tables become `table` blocks. Trailing images follow, as today.
-- `text` stays `fallback_text(_md_to_slack(body))`, so notifications show the table as pipe lines. Table style comments are stripped from it too.
-- Limits raise `ValueError`, naming the table and the limit, like the section and block limits. They are probe 9's:
+- `post` / `edit` (not `raw`): the body splits into segments in doc order (`SlackClient._lift_tables`). Prose segments go through `_md_to_slack` and `section_blocks`. Tables become `table` blocks. Trailing images follow, as today. A body without tables takes the old path unchanged.
+- `text` is `fallback_text` of the body with its tables as pipe lines, so notifications show them that way. Style comments are left out of it.
+- Limits raise `ValueError`, naming the table and the limit (`Table 2 has 101 rows, over Slack's 100 per table`), like the section and block limits. They are probe 9's:
   - per table: 100 rows (header included), 20 columns, and 10,000 code points of cell text;
   - overall: `SLACK_BLOCKS_LIMIT` blocks.
 
   For a `rich_text` cell, the cell text is its elements' `text`. Mentions, emoji and links without text are counted by name / URL until a probe says otherwise.
-- Staging chrome works as it does with images. A draft's footer folds into the last section, and a finalized thread's `context` footer goes after all blocks (probe 1: a `context` after a table is fine). A message with a table is a block message, so Slack drops its Edit affordance even as a draft, as it does for drafts with images.
+- Staging chrome works as it does with images. A draft's footer folds into the last section (or a section of its own after a closing table, which read-back drops), and a finalized thread's `context` footer goes after all blocks (probe 1: a `context` after a table is fine). A message with a table is a block message, so Slack drops its Edit affordance even as a draft, as it does for drafts with images.
 - An `edit` whose doc no longer has a table sends `blocks: []`, which removes the live table (probe 3). That is the existing declarative path, taken once the message has no tables, no images and its text fits the limit.
 - `raw=True` posts and edits are unchanged: no lifting.
-- Export a `table_block(rows, aligns=…, wrap=…)` helper for callers that build blocks themselves (parity with TS's `table`).
+- `table_block(rows, aligns=…, wrap=…)` is exported from `thrds` for callers that build blocks themselves (parity with TS's `table`). It raises on uneven rows and past the limits.
 
 ### Read-back (`_message_markdown`)
 
-- thrds' own messages: walk the blocks in order. A `section` goes mrkdwn → Markdown, and a `table` becomes a Markdown table (with its style comment, when it has wrapped columns). Join them with blank lines. Images are appended as today.
-- `raw_text` cells come back verbatim, with `|` escaped. `rich_text` cells go through `richtext.render`'s element renderer, and an empty one is an empty cell.
-- Foreign messages that carry `table` blocks (from people pasting, from `markdown` blocks, from the Slack MCP) render in place on the `rich_text` path too. Today `richtext.render` skips unknown block types, so a pulled table would vanish. Their cells' own `block_id`s are ignored.
+- Any message with a `table` block reads block by block (`_markdown_with_tables`), joined with blank lines; images are appended as today.
+- thrds' own: runs of `section`s go mrkdwn → Markdown (a draft's chrome split off the last run), and each `table` becomes a Markdown table, with a style comment where its wrapping differs from the client's default.
+- `raw_text` cells come back verbatim (escaped where they'd lift as markup, see Doc syntax), with `|` escaped. `rich_text` cells go through `richtext.render_elements`, and an empty one is an empty cell.
+- Foreign messages that carry `table` blocks (from people pasting, from `markdown` blocks, from the Slack MCP) have `rich_text` blocks instead of sections. Each renders in place through `richtext`, where before only the first `rich_text` block did, and a pulled table vanished. Their cells' own `block_id`s are ignored.
 
 ### Idempotence: canonical tables
 
@@ -176,17 +185,20 @@ Rejected:
 ### Rewrite (`thrds.rewrite`)
 
 - `Content.hash` already leaves out top-level `block_id` (`4eaecc5`). Probe 4 found no normalization of tables, and the cells' own `block_id`s in translated tables were stable across reads (P11), so `_canon` needs no change. Revisit if a re-read table is ever reported as changed.
-- `sendable`: tables count toward `SLACK_BLOCKS_LIMIT`, and each must fit the per-table limits. The 4,000-byte `text` fallback logic is unchanged.
+- `sendable`: tables count toward `SLACK_BLOCKS_LIMIT`, and each must fit the per-table limits (`table_limit_error`). The 4,000-byte `text` fallback logic is unchanged.
 
 ### Tests (exact equality throughout)
 
-- `split_tables`: a table mid-message, at the start, at the end, inside a code fence (not lifted), escaped pipes, alignment, ragged rows (padded / cut), empty cells, no outer pipes, style comments.
-- `post`: the exact `[section, table, section, image]` payload and its `text` fallback.
-- Round trip: post, then the fake transport echoes a recorded shape from `tests/fixtures/slack-table/`. `_message_markdown` must equal `canonical(content)`. A sync of a padded table converges in one edit, then no-ops.
-- Read-back of the recorded foreign shape (P11: `rich_text` cells with their own `block_id`s, spelled-out `align`).
-- Limits raise with exact messages; the 10,000 counts code points (P09f / P09g shapes).
+`tests/test_tableblock.py` (the module) and `tests/test_slack_tables.py` (through `SlackClient` and `core.sync`):
+
+- `split_tables`: a table mid-message, at the start, at the end, after a line of prose, inside a code fence (not lifted), escaped pipes, alignment, ragged rows (padded / cut), empty cells, no outer pipes, style comments and their errors.
+- Inline Markdown → elements, cells both ways, `raw_text` read-back escaping, limits with exact messages (the 10,000 counts code points, P09f / P09g shapes), and `canonical` idempotence.
+- `post`: the exact `[section, table, section, image]` payload and its `text` fallback; staging chrome, draft and finalized.
+- Read-back of recorded shapes: ours (P01, P05, P06, P12b, P13, P14b) and foreign (P11: `rich_text` cells with their own `block_id`s, spelled-out `align`).
+- Round trip and sync: a padded table posts, reads back canonical, and later syncs skip; a change edits once.
 - An edit that removes the doc's only table sends `blocks: []`.
-- Rewrite: the hash is equal across two reads of a recorded table message.
+- `sendable` rejects an oversized table.
+- Not written: a hash test across two reads of a table message. The re-reads of P01, P06, P11 and P15 returned identical blocks, so a second recorded read would be a copy of the first.
 
 ## Phase 2: TS (`ts` branch)
 

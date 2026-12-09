@@ -25,6 +25,7 @@ from thrds.rewrite import (
     substitute,
 )
 from thrds.slack import SlackApiError, SlackClient, fallback_text
+from thrds.tableblock import table_block
 
 US, BOT = "UBOT", "BBOT"
 
@@ -283,6 +284,14 @@ def test_sendable():
         sendable(LONG_LINE, None)
     with pytest.raises(ValueError, match=r"^new text is 153049 chars, 51 sections over Slack's 50 blocks$"):
         sendable(LONG_MANY, None)
+
+
+def test_sendable_checks_each_table():
+    ok = table_block([["h"], ["x"]])
+    assert sendable("t", [ok]) == ("t", [ok])
+    wide = {"type": "table", "rows": [[{"type": "raw_text", "text": "h"}] * 21]}
+    with pytest.raises(ValueError, match=r"^Table 2 has 21 columns, over Slack's 20 per table$"):
+        sendable("t", [ok, wide])
 
 
 def test_long_text_plans_as_post_and_edit_send_it():

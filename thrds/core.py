@@ -445,10 +445,15 @@ def sync(
     M = len(desired.messages)
     N = len(existing)
     # Normalize desired entries once at the top: content-strings power the
-    # positional diff (existing[i].content == desired_contents[i]), while
+    # positional diff (existing[i].content == expected[i], below), while
     # per-message sender kwargs get carried through to POST unchanged. An
     # EDIT uses content only — sender is a post-time attribute (see `Msg`).
     desired_contents = [_content(e) for e in desired.messages]
+    # What read-back will say for each: a client whose read-back can spell some content only one way (Slack's
+    # tables, `specs/slack-tables.md`) has a `canonical`. Only the comparison uses it; post / edit get the doc's own
+    # content, which clients key per-content state by (staging chrome, metadata).
+    canonical = getattr(client, 'canonical', None)
+    expected = [canonical(c) for c in desired_contents] if canonical is not None else desired_contents
 
     # Phase 1: Delete extras from the end (backwards, OP last)
     if M < N:
@@ -470,7 +475,7 @@ def sync(
     repost_from: int | None = None
     sender_repost_from: int | None = None
     for i in range(overlap):
-        if existing[i].content == desired_contents[i]:
+        if existing[i].content == expected[i]:
             # Content match → SKIP normally. But if the desired entry is a
             # `Msg` with a resolved sender that differs from the live
             # message's stored sender, that's a sender-change candidate;

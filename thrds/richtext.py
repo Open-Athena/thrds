@@ -203,20 +203,24 @@ def render(blocks: list[dict] | None) -> str | None:
     we don't recognize degrades to the old path instead of losing content.
     """
     for block in blocks or []:
-        if block.get('type') != 'rich_text':
-            continue
-        out: list[str] = []
-        for el in block.get('elements', []):
-            kind = el.get('type')
-            # A list or fenced block starts a line of its own, and Slack emits
-            # a nested list as a *sibling* block rather than a child — so
-            # without this every sub-item lands glued to its parent's line.
-            if kind in _BLOCK_LEVEL and out and not out[-1].endswith('\n'):
-                out.append('\n')
-            renderer = _RENDERERS.get(kind)
-            out.append(renderer(el) if renderer else _section(el))
-        # Slack HTML-encodes on storage and the tree is no exception — a
-        # permalink's `&cid=` arrives as `&amp;cid=` inside `url`, not just in
-        # the flat `text`. Same order as `to_markdown`: entities, then emoji.
-        return decode_emoji(decode_entities(''.join(out)))
+        if block.get('type') == 'rich_text':
+            return render_elements(block.get('elements', []))
     return None
+
+
+def render_elements(elements: list[dict]) -> str:
+    """Markdown for one ``rich_text`` block's ``elements``: a message's, or a ``table`` cell's."""
+    out: list[str] = []
+    for el in elements:
+        kind = el.get('type')
+        # A list or fenced block starts a line of its own, and Slack emits
+        # a nested list as a *sibling* block rather than a child — so
+        # without this every sub-item lands glued to its parent's line.
+        if kind in _BLOCK_LEVEL and out and not out[-1].endswith('\n'):
+            out.append('\n')
+        renderer = _RENDERERS.get(kind)
+        out.append(renderer(el) if renderer else _section(el))
+    # Slack HTML-encodes on storage and the tree is no exception — a
+    # permalink's `&cid=` arrives as `&amp;cid=` inside `url`, not just in
+    # the flat `text`. Same order as `to_markdown`: entities, then emoji.
+    return decode_emoji(decode_entities(''.join(out)))

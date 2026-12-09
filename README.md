@@ -94,6 +94,8 @@ thrds slack permalink #foo 1783.1        # get workspace permalink URL
 
 **Image blocks.** A trailing standalone `![alt](url)` line becomes a Block Kit `image` block after the message body. Its URL can be edited, so a job can converge the same OP with a new card URL and the image refreshes in place. If the bytes change under a stable URL, suffix `{bust}`: each post/edit appends a fresh `?thrds_bust=<minute>` param so Slack's URL-keyed cache refetches, while a no-op converge never touches it. See [`specs/done/editable-image-blocks.md`](specs/done/editable-image-blocks.md).
 
+**Tables.** A Markdown pipe table goes out as a Block Kit `table` block, in place between the paragraphs around it. Alignment comes from the separator row (`:---`, `:---:`, `---:`), and cells keep their inline Markdown: bold, italic, strike, code, links, `<@U…>` mentions, emoji, and `<br>` for a line break. thrds bolds the header row itself, since Slack's phone apps don't. Every column wraps by default (`SlackClient(table_wrap=False)`, or `table_wrap=` on `post` / `edit`, for Slack's default of scrolling sideways). A comment on the line above a table sets its own wrapping: `<!-- table: wrap -->`, `<!-- table: nowrap -->` or `<!-- table: wrap=1,3 -->` (1-based columns). Read-back writes tables in one canonical form (outer pipes, one space around each cell, a style comment only where needed), and `sync` compares against that form, so a table padded for alignment doesn't re-edit every run. Slack's limits are per table: 100 rows, 20 columns and 10,000 characters of cell text. `table_block(rows, aligns=…, wrap=…)` builds one for callers that send their own blocks. See [`specs/slack-tables.md`](specs/slack-tables.md).
+
 **Editable images: attached file vs. image block.** Both kinds edit in place (same `ts`, no new notification), but only an **attached file** offers Download / Save on Slack's phone apps:
 
 | | Attached file | Image block |
@@ -430,6 +432,7 @@ CLI: `slck rewrite plan -c CHANNEL [-t TS | -i TS… | -a/-b bounds -w] (-s OLD=
 - **Orphan guard**: Slack `delete()` raises `OrphanedRepliesError` rather than orphaning thread replies
 - **Unfurl/embed suppression**: Slack link previews and Discord embeds suppressed via options
 - **Editable image blocks (Slack)**: trailing `![alt](url)` → Block Kit `image` block whose URL swaps on `chat.update`; `{bust}` for cache-busting (see [above](#slack--thrds-slack--slck))
+- **Native tables (Slack)**: Markdown pipe tables → Block Kit `table` blocks, read back as canonical Markdown tables; `<!-- table: wrap=… -->` per table (see [above](#slack--thrds-slack--slck))
 - **Sender-override guard**: `username`/`icon_*` customization only works on bot tokens; `post` fails closed under a user (`xoxp-`) token instead of letting Slack silently drop the fields
 - **Discord niceties**: system messages filtered from `list_messages`; `Bot ` token prefix auto-prepended
 - **Metadata support**: Slack message metadata passthrough

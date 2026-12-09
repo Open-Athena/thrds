@@ -40,6 +40,7 @@ from enum import Enum
 from pathlib import Path
 
 from .slack import SLACK_BLOCKS_LIMIT, SLACK_MESSAGE_LIMIT, SlackApiError, SlackClient, fallback_text, section_blocks
+from .tableblock import table_limit_error
 
 PLAN_VERSION = 1
 
@@ -508,7 +509,13 @@ def sendable(text: str, blocks: list[dict] | None) -> tuple[str, list[dict] | No
 
     Text over `SLACK_MESSAGE_LIMIT` beside blocks becomes its `fallback_text`. Text-only over it goes out as
     ``section_blocks(text, lines=True)`` with that fallback. Raises ``ValueError`` when Slack can't take it: a line
-    over the section limit, or more than `SLACK_BLOCKS_LIMIT` blocks."""
+    over the section limit, more than `SLACK_BLOCKS_LIMIT` blocks, or a ``table`` block past Slack's per-table limits
+    (`specs/slack-tables.md`)."""
+    tables = [b for b in blocks or [] if b.get("type") == "table"]
+    for n, b in enumerate(tables, 1):
+        error = table_limit_error(b)
+        if error is not None:
+            raise ValueError(f"Table {n} {error}")
     if len(text) <= SLACK_MESSAGE_LIMIT:
         return text, blocks
     if not blocks:

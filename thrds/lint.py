@@ -43,6 +43,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .tableblock import TABLE_BODY_RE, TABLE_SEP_RE
+
 
 @dataclass(frozen=True)
 class LintIssue:
@@ -93,13 +95,6 @@ class LintReport:
 # handle nested brackets (Discord's parser wouldn't either); catches the 99% case.
 _MASKED_LINK_RE = re.compile(r"\[[^\]\n]+\]\([^)\n]+\)")
 
-# A table separator line: `|---|`, `|---|---|`, `---|---`, etc. Dashes optionally
-# with `:` for alignment. Uses `*` (not `+`) on the extra-column group so
-# single-column tables like `|---|` also match.
-_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
-
-# A table body line: starts with `|`, has at least one more `|`, no code-fence context.
-_TABLE_BODY_RE = re.compile(r"^\s*\|.*\|\s*$")
 
 # `@name` — word chars after `@`, not preceded by another word char (so `x@y` doesn't
 # match) and not the well-formed `<@id>` Discord mention. Embedded `.` allowed
@@ -137,7 +132,7 @@ class DiscordLinter:
                 continue
 
             # Tables: separator line + adjacent body lines.
-            if _TABLE_SEP_RE.match(line) and self._is_table_sep_in_context(lines, i - 1):
+            if TABLE_SEP_RE.match(line) and self._is_table_sep_in_context(lines, i - 1):
                 report.append(LintIssue(
                     line=i,
                     column=1,
@@ -145,7 +140,7 @@ class DiscordLinter:
                     rule="discord/table",
                     message="markdown table doesn't render in Discord; use a code block or bullets",
                 ))
-            elif _TABLE_BODY_RE.match(line) and self._prev_or_next_is_table_sep(lines, i - 1):
+            elif TABLE_BODY_RE.match(line) and self._prev_or_next_is_table_sep(lines, i - 1):
                 # Standalone body lines without a separator are likely just prose with pipes;
                 # only flag when there's a nearby separator to disambiguate from `foo | bar`.
                 report.append(LintIssue(
@@ -180,7 +175,7 @@ class DiscordLinter:
         if "|" in lines[idx]:
             return True
         for j in (idx - 1, idx + 1):
-            if 0 <= j < len(lines) and _TABLE_BODY_RE.match(lines[j]):
+            if 0 <= j < len(lines) and TABLE_BODY_RE.match(lines[j]):
                 return True
         return False
 
@@ -189,7 +184,7 @@ class DiscordLinter:
         """True iff the line at ``lines[idx-1]`` or ``lines[idx+1]`` matches the
         table-separator regex (idx here is 0-indexed into ``lines``)."""
         for j in (idx - 1, idx + 1):
-            if 0 <= j < len(lines) and _TABLE_SEP_RE.match(lines[j]):
+            if 0 <= j < len(lines) and TABLE_SEP_RE.match(lines[j]):
                 return True
         return False
 
