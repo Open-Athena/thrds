@@ -1,6 +1,6 @@
 """Markdown pipe tables ↔ Slack Block Kit ``table`` blocks.
 
-`specs/slack-tables.md`: a GFM pipe table in a message body goes to Slack as a ``table`` block, in place between the
+`specs/done/slack-tables.md`: a GFM pipe table in a message body goes to Slack as a ``table`` block, in place between the
 ``section`` blocks around it, and read-back turns the block back into a Markdown table. Slack stores a table exactly
 as sent, so read-back is deterministic.
 
@@ -26,7 +26,7 @@ import emoji
 
 from .richtext import render_elements
 
-# Slack's per-table limits (`specs/slack-tables.md`, probe 9): rows (header included), cells per row, and code
+# Slack's per-table limits (`specs/done/slack-tables.md`, probe 9): rows (header included), cells per row, and code
 # points of cell text.
 TABLE_ROWS_LIMIT = 100
 TABLE_COLUMNS_LIMIT = 20

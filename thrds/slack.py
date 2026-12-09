@@ -544,7 +544,7 @@ class SlackClient:
         ``table_wrap`` is the default wrapping for Markdown tables sent as ``table`` blocks: True wraps every column,
         False leaves Slack's default (long cells scroll sideways). A table's own ``<!-- table: … -->`` comment wins,
         ``post(..., table_wrap=)`` / ``edit(..., table_wrap=)`` override it per message, and read-back writes a comment
-        only where a table differs from it. See `specs/slack-tables.md`.
+        only where a table differs from it. See `specs/done/slack-tables.md`.
         """
         self.token = token
         self.channel = channel
@@ -807,7 +807,7 @@ class SlackClient:
 
         A message with ``table`` blocks reads block by block instead (`_markdown_with_tables`): its tables in place,
         written as Markdown tables, with a style comment where their wrapping differs from ``table_wrap``. See
-        `specs/slack-tables.md`.
+        `specs/done/slack-tables.md`.
         """
         blocks = m.get("blocks") or []
         image_lines = [
@@ -1501,7 +1501,7 @@ class SlackClient:
         """Send a body with Markdown tables as blocks, in doc order: prose as ``section`` blocks (`section_blocks`),
         each table as a ``table`` block (`thrds.tableblock.to_block`, ``wrap`` its default wrapping), then trailing
         ``image`` blocks. ``text`` is ``wire`` (tables as pipe lines), capped by `fallback_text`. See
-        `specs/slack-tables.md`.
+        `specs/done/slack-tables.md`.
 
         Staging chrome lands where `_attach_chrome` and `_lift_image_blocks` put it: a finalized thread's footer is a
         ``context`` block after everything; a draft's is folded into the last ``section`` (or a section of its own

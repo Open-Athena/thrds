@@ -1,4 +1,4 @@
-"""Markdown tables through `SlackClient` (`specs/slack-tables.md`): `post` / `edit` lift them into ``table`` blocks,
+"""Markdown tables through `SlackClient` (`specs/done/slack-tables.md`): `post` / `edit` lift them into ``table`` blocks,
 `_message_markdown` reads them back, and `core.sync` converges on `SlackClient.canonical`.
 
 Read-back shapes come from the Phase 0 probe records in ``tests/fixtures/slack-table/``: what Slack stored for each

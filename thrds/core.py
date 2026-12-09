@@ -450,7 +450,7 @@ def sync(
     # EDIT uses content only — sender is a post-time attribute (see `Msg`).
     desired_contents = [_content(e) for e in desired.messages]
     # What read-back will say for each: a client whose read-back can spell some content only one way (Slack's
-    # tables, `specs/slack-tables.md`) has a `canonical`. Only the comparison uses it; post / edit get the doc's own
+    # tables, `specs/done/slack-tables.md`) has a `canonical`. Only the comparison uses it; post / edit get the doc's own
     # content, which clients key per-content state by (staging chrome, metadata).
     canonical = getattr(client, 'canonical', None)
     expected = [canonical(c) for c in desired_contents] if canonical is not None else desired_contents

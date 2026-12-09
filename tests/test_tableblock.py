@@ -1,4 +1,4 @@
-"""Markdown pipe tables ↔ Slack ``table`` blocks (`thrds.tableblock`, `specs/slack-tables.md`)."""
+"""Markdown pipe tables ↔ Slack ``table`` blocks (`thrds.tableblock`, `specs/done/slack-tables.md`)."""
 from __future__ import annotations
 
 import pytest

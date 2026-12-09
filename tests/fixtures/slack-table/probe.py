@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 0 probes for `specs/slack-tables.md`: post Block Kit tables to a DM, read each message back, and record the
+"""Phase 0 probes for `specs/done/slack-tables.md`: post Block Kit tables to a DM, read each message back, and record the
 request, the response and the stored message as `<name>.json` beside this script.
 
     probe.py ENV CHANNEL [NAME...]   # post the named probes (default: all but p17-bot)

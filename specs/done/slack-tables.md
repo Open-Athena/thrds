@@ -211,18 +211,19 @@ The prose didn't: Slack auto-links a bare domain it recognizes as `<http://d|d>`
 
 Slack still shows the auto-link (a linked `SlackClient.post` in a code span). Sections could avoid it with `verbatim: true`, but then bare URLs would need explicit `<url>` wrapping, and a text-only message has no such switch.
 
-## Phase 2: TS (`ts` branch)
+## Phase 2: TS (`ts` branch, done 2026-12-09)
 
-TS's `SlackClient` sends caller-built blocks and doesn't lift Markdown, so:
+TS's `SlackClient` sends caller-built blocks and doesn't lift Markdown, so it gets a builder instead (`d9c25af` on `ts`):
 
-- A `table(rows, { align?, wrap? })` builder in `src/mrkdwn.ts`, beside `section` and `image`.
-  - Cells are a `string` (→ `raw_text`; `""` → `" "`, since an empty `rich_text` collapses on phones, probe 10) or a `Block` (`rich_text`, from `rich.*`).
-  - Header cells (row 1) go out as bold `rich_text`, as in Python, since phones don't bold the first row.
-  - `align` / `wrap` are per column; a skipped column is sent as `{}`.
+- `table(rows, { align, wrap, header, name })` in `src/mrkdwn.ts`, exported from `src/index.ts` with `tableLimitError`, `EMPTY_CELL` and the `TABLE_*_LIMIT`s.
+  - Cells are a `string` (→ `raw_text`; blank → `" "`, since an empty `rich_text` collapses on phones, probe 10) or a `Block` (`rich_text`, from `rich.*`).
+  - The header row goes out bold, as in Python: a string cell as bold `rich_text`, a `Block` cell with its text and links bolded. `header: false` skips it.
+  - `align` / `wrap` are per column; a skipped column is sent as `{}`, and trailing ones are dropped.
   - It throws `RangeError` on uneven rows and past the row, column and 10,000-code-point limits.
-  - Export it from `src/index.ts`.
-- `src/rewrite.ts` / `src/rewrite-slack.ts`: no `_canon` change (see above); add a fixture-backed test that a table message's hash is stable across reads.
-- A README section.
+- `sendable` checks each table's limits, as Python's does. No `_canon` change (see above).
+- In place of a two-reads hash test (see Phase 1's Tests), `rewrite-hashes.json` gains two table messages from Python: ours, and P11's (cell `block_id`s kept). TS's `contentHash` matches both, and `table(...)` builds the same block as Python's `table_block`.
+- TS has no Markdown read-back, so the Live check's auto-link fix has nothing to change there.
+- A Tables entry under the README's Builders.
 
 ## Other platforms
 
@@ -236,4 +237,4 @@ Confirmed on a phone 2026-12-09: a header sent as bold `rich_text` is bold (P05)
 
 [table block]: https://docs.slack.dev/reference/block-kit/blocks/table-block
 [markdown block]: https://docs.slack.dev/reference/block-kit/blocks/markdown-block
-[editable-image-blocks]: done/editable-image-blocks.md
+[editable-image-blocks]: editable-image-blocks.md
