@@ -1,0 +1,642 @@
+{
+ "name": "p09a-101-rows",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P09a 101 rows",
+    "blocks": [
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "00000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "01900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "02900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "03900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "04900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "05900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "06900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "07900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "08900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09000xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09100xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09200xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09300xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09400xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09500xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09600xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09700xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09800xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "09900xxx"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "10000xxx"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] no more than 100 items allowed [json-pointer:/blocks/0/rows]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": null,
+ "channel": null
+}

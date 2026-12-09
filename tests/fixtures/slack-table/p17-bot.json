@@ -1,0 +1,167 @@
+{
+ "name": "p17-bot",
+ "token": "bot",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P17 bot token",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P17* posted with a bot token."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After."
+      }
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783470.865459",
+    "channel": "D0000000002",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000002",
+    "type": "message",
+    "ts": "1796783470.865459",
+    "bot_id": "B0000000002",
+    "app_id": "A0000000002",
+    "text": "P17 bot token",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "duPOg",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P17* posted with a bot token.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "av0k/",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "VAGIf",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783470.865459",
+ "channel": "D0000000002"
+}

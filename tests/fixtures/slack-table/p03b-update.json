@@ -1,0 +1,443 @@
+{
+ "name": "p03b-update",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P03b plain; chat.update adds a table",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* plain; `chat.update` adds a table."
+      }
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783427.115049",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783427.115049",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03b plain; chat.update adds a table",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "Yb3yp",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* plain; `chat.update` adds a table.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  },
+  {
+   "method": "chat.update",
+   "request": {
+    "channel": "D0000000001",
+    "ts": "1796783427.115049",
+    "text": "P03b table added",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* table added by `chat.update`."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After."
+      }
+     }
+    ]
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783427.115049",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783427.115049",
+    "edited": {
+     "user": "U0000000001",
+     "ts": "1796783430.000000"
+    },
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03b table added",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "YIqE7",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* table added by `chat.update`.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "ve0oE",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "OOmut",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  },
+  {
+   "method": "chat.update",
+   "request": {
+    "channel": "D0000000001",
+    "ts": "1796783427.115049",
+    "text": "P03b table changed",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* table changed by `chat.update`."
+      }
+     },
+     {
+      "type": "table",
+      "column_settings": [
+       {},
+       {},
+       {
+        "align": "right"
+       }
+      ],
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 20k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After."
+      }
+     }
+    ]
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783427.115049",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783427.115049",
+    "edited": {
+     "user": "U0000000001",
+     "ts": "1796783433.000000"
+    },
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03b table changed",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "/o2WS",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03b* table changed by `chat.update`.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "cx1qV",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 20k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ],
+      "column_settings": [
+       {},
+       {},
+       {
+        "align": "right"
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "oGZlx",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  },
+  {
+   "method": "chat.update",
+   "request": {
+    "channel": "D0000000001",
+    "ts": "1796783427.115049",
+    "text": "P03b table removed (blocks: [])",
+    "blocks": []
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783427.115049",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783427.115049",
+    "edited": {
+     "user": "U0000000001",
+     "ts": "1796783436.000000"
+    },
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03b table removed (blocks: [])",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "FhU2J",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "P03b table removed (blocks: [])"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783427.115049",
+ "channel": "D0000000001"
+}

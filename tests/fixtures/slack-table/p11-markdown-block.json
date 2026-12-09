@@ -1,0 +1,266 @@
+{
+ "name": "p11-markdown-block",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P11 markdown block",
+    "blocks": [
+     {
+      "type": "markdown",
+      "text": "**P11** a `markdown` block holding a table.\n\n| Work | Owner | Issue |\n| :--- | :---: | ---: |\n| Validate **10k** envs | Amy | [#1](https://example.com/1) |\n| Port the probe | Bo | #2 |\n\nAfter the table."
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783352.124699",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783352.124699",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P11 markdown block",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "maKdxM",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "P11",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " a "
+         },
+         {
+          "type": "text",
+          "text": "markdown",
+          "style": {
+           "code": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " block holding a table."
+         },
+         {
+          "type": "text",
+          "text": "\n\n"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "block_id": "CVqS+/",
+      "rows": [
+       [
+        {
+         "type": "rich_text",
+         "block_id": "+nh9LZ",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Work"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "y8PGHd",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Owner"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "EjO4Pr",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Issue"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "block_id": "r3JIpT",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Validate "
+            },
+            {
+             "type": "text",
+             "text": "10k",
+             "style": {
+              "bold": true
+             }
+            },
+            {
+             "type": "text",
+             "text": " envs"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "rO8pTJ",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Amy"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "oeXccr",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "link",
+             "url": "https://example.com/1",
+             "text": "#1"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "block_id": "Br5c34",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Port the probe"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "fhF1R+",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Bo"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "VIFZAw",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "#2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      ],
+      "column_settings": [
+       {
+        "align": "left"
+       },
+       {
+        "align": "center"
+       },
+       {
+        "align": "right"
+       }
+      ]
+     },
+     {
+      "type": "rich_text",
+      "block_id": "83yrIC",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "After the table."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783352.124699",
+ "channel": "D0000000001"
+}

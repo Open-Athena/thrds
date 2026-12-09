@@ -1,0 +1,85 @@
+{
+ "name": "p08-ragged",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P08 ragged rows",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P08* ragged rows: 3 header cells, then rows of 2 and 4."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "two"
+        },
+        {
+         "type": "raw_text",
+         "text": "cells"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "four"
+        },
+        {
+         "type": "raw_text",
+         "text": "cells"
+        },
+        {
+         "type": "raw_text",
+         "text": "in"
+        },
+        {
+         "type": "raw_text",
+         "text": "row"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] uneven_table_rows_not_allowed [json-pointer:/blocks/1/]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": null,
+ "channel": null
+}

@@ -1,0 +1,234 @@
+{
+ "name": "p02-two-tables",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P02 two tables",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P02* two tables in one message."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Between the tables."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Key"
+        },
+        {
+         "type": "raw_text",
+         "text": "Value"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "a"
+        },
+        {
+         "type": "raw_text",
+         "text": "1"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After both."
+      }
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783328.718379",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783328.718379",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P02 two tables",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "y1SBL",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P02* two tables in one message.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "j5CAH",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "8UQM9",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Between the tables.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "Mdagg",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Key"
+        },
+        {
+         "type": "raw_text",
+         "text": "Value"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "a"
+        },
+        {
+         "type": "raw_text",
+         "text": "1"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "tSGpY",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After both.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783328.718379",
+ "channel": "D0000000001"
+}

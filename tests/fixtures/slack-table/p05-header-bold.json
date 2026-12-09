@@ -1,0 +1,232 @@
+{
+ "name": "p05-header-bold",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P05 bold header cells",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P05* header cells sent as bold `rich_text` (compare P01)."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Work",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Owner",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Issue",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783338.382399",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783338.382399",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P05 bold header cells",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "4zluC",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P05* header cells sent as bold `rich_text` (compare P01).",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "CDFm4",
+      "rows": [
+       [
+        {
+         "type": "rich_text",
+         "block_id": "ADcJ4",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Work",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "yQyyU",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Owner",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "rich_text",
+         "block_id": "7f4kL",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Issue",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783338.382399",
+ "channel": "D0000000001"
+}

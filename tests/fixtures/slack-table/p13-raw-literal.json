@@ -1,0 +1,247 @@
+{
+ "name": "p13-raw-literal",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P13 raw_text literals",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P13* `raw_text` cells holding markup."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Sent"
+        },
+        {
+         "type": "raw_text",
+         "text": "Cell"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mrkdwn bold"
+        },
+        {
+         "type": "raw_text",
+         "text": "*not bold*"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "md bold"
+        },
+        {
+         "type": "raw_text",
+         "text": "**not bold**"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "pipe"
+        },
+        {
+         "type": "raw_text",
+         "text": "a|b"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mention"
+        },
+        {
+         "type": "raw_text",
+         "text": "<@U0000000001>"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "entities"
+        },
+        {
+         "type": "raw_text",
+         "text": "&amp; & < >"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "emoji"
+        },
+        {
+         "type": "raw_text",
+         "text": ":tada:"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "newline"
+        },
+        {
+         "type": "raw_text",
+         "text": "line1\nline2"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "url"
+        },
+        {
+         "type": "raw_text",
+         "text": "https://example.com/3"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783355.419699",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783355.419699",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P13 raw_text literals",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "5JTFQ",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P13* `raw_text` cells holding markup.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "U881U",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Sent"
+        },
+        {
+         "type": "raw_text",
+         "text": "Cell"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mrkdwn bold"
+        },
+        {
+         "type": "raw_text",
+         "text": "*not bold*"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "md bold"
+        },
+        {
+         "type": "raw_text",
+         "text": "**not bold**"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "pipe"
+        },
+        {
+         "type": "raw_text",
+         "text": "a|b"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mention"
+        },
+        {
+         "type": "raw_text",
+         "text": "<@U0000000001>"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "entities"
+        },
+        {
+         "type": "raw_text",
+         "text": "&amp; & < >"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "emoji"
+        },
+        {
+         "type": "raw_text",
+         "text": ":tada:"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "newline"
+        },
+        {
+         "type": "raw_text",
+         "text": "line1\nline2"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "url"
+        },
+        {
+         "type": "raw_text",
+         "text": "https://example.com/3"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783355.419699",
+ "channel": "D0000000001"
+}

@@ -1,0 +1,272 @@
+{
+ "name": "p12b-column-settings",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P12b column_settings",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P12b* wrapped long column; `{}` skips column 2; center, right."
+      }
+     },
+     {
+      "type": "table",
+      "column_settings": [
+       {
+        "is_wrapped": true
+       },
+       {},
+       {
+        "align": "center"
+       },
+       {
+        "align": "right"
+       }
+      ],
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Long"
+        },
+        {
+         "type": "raw_text",
+         "text": "Skip"
+        },
+        {
+         "type": "raw_text",
+         "text": "Center"
+        },
+        {
+         "type": "raw_text",
+         "text": "Right"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. "
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        },
+        {
+         "type": "raw_text",
+         "text": "c"
+        },
+        {
+         "type": "raw_text",
+         "text": "9"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P12c* the same row unwrapped, `column_settings` shorter than the row."
+      }
+     },
+     {
+      "type": "table",
+      "column_settings": [
+       {
+        "is_wrapped": false
+       }
+      ],
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Long"
+        },
+        {
+         "type": "raw_text",
+         "text": "Skip"
+        },
+        {
+         "type": "raw_text",
+         "text": "Center"
+        },
+        {
+         "type": "raw_text",
+         "text": "Right"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. "
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        },
+        {
+         "type": "raw_text",
+         "text": "c"
+        },
+        {
+         "type": "raw_text",
+         "text": "9"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783439.946959",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783439.946959",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P12b column_settings",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "0Gy4M",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P12b* wrapped long column; `{}` skips column 2; center, right.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "ABfjU",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Long"
+        },
+        {
+         "type": "raw_text",
+         "text": "Skip"
+        },
+        {
+         "type": "raw_text",
+         "text": "Center"
+        },
+        {
+         "type": "raw_text",
+         "text": "Right"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. "
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        },
+        {
+         "type": "raw_text",
+         "text": "c"
+        },
+        {
+         "type": "raw_text",
+         "text": "9"
+        }
+       ]
+      ],
+      "column_settings": [
+       {
+        "is_wrapped": true
+       },
+       {},
+       {
+        "align": "center"
+       },
+       {
+        "align": "right"
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "n0Mjj",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P12c* the same row unwrapped, `column_settings` shorter than the row.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "3/vNl",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Long"
+        },
+        {
+         "type": "raw_text",
+         "text": "Skip"
+        },
+        {
+         "type": "raw_text",
+         "text": "Center"
+        },
+        {
+         "type": "raw_text",
+         "text": "Right"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. A long cell that should wrap when is_wrapped is set, and scroll horizontally when it is not. "
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        },
+        {
+         "type": "raw_text",
+         "text": "c"
+        },
+        {
+         "type": "raw_text",
+         "text": "9"
+        }
+       ]
+      ],
+      "column_settings": [
+       {
+        "is_wrapped": false
+       }
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783439.946959",
+ "channel": "D0000000001"
+}

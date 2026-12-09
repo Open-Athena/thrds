@@ -1,0 +1,553 @@
+{
+ "name": "p06-rich-cells",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P06 rich_text cells",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P06* `rich_text` cells."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Style"
+        },
+        {
+         "type": "raw_text",
+         "text": "Cell"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bold"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "bold",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "italic"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "italic",
+             "style": {
+              "italic": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "strike"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "strike",
+             "style": {
+              "strike": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "code"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "code",
+             "style": {
+              "code": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "link"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "link",
+             "url": "https://example.com/1",
+             "text": "#1"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bare link"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "link",
+             "url": "https://example.com/2"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mention"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "user",
+             "user_id": "U0000000001"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "emoji"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "emoji",
+             "name": "tada"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mixed"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Validate "
+            },
+            {
+             "type": "text",
+             "text": "10k",
+             "style": {
+              "bold": true
+             }
+            },
+            {
+             "type": "text",
+             "text": " envs"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bold+italic"
+        },
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "both",
+             "style": {
+              "bold": true,
+              "italic": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783341.593249",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783341.593249",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P06 rich_text cells",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "fxSgF",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P06* `rich_text` cells.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "tK72q",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Style"
+        },
+        {
+         "type": "raw_text",
+         "text": "Cell"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bold"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "b6+fl",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "bold",
+             "style": {
+              "bold": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "italic"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "G+7+/",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "italic",
+             "style": {
+              "italic": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "strike"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "6Smun",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "strike",
+             "style": {
+              "strike": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "code"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "LDUao",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "code",
+             "style": {
+              "code": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "link"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "6cRKv",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "link",
+             "url": "https://example.com/1",
+             "text": "#1"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bare link"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "8eAJr",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "link",
+             "url": "https://example.com/2"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mention"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "vUQfc",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "user",
+             "user_id": "U0000000001"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "emoji"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "F7G9Y",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "emoji",
+             "name": "tada"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "mixed"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "NB9UC",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "Validate "
+            },
+            {
+             "type": "text",
+             "text": "10k",
+             "style": {
+              "bold": true
+             }
+            },
+            {
+             "type": "text",
+             "text": " envs"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "bold+italic"
+        },
+        {
+         "type": "rich_text",
+         "block_id": "bpSeE",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": "both",
+             "style": {
+              "bold": true,
+              "italic": true
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783341.593249",
+ "channel": "D0000000001"
+}

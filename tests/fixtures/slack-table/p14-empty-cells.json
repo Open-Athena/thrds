@@ -1,0 +1,108 @@
+{
+ "name": "p14-empty-cells",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P14 empty cells",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P14* empty cells."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "A"
+        },
+        {
+         "type": "raw_text",
+         "text": "B"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": ""
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": []
+          }
+         ]
+        },
+        {
+         "type": "raw_text",
+         "text": "y"
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": [
+            {
+             "type": "text",
+             "text": ""
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "raw_text",
+         "text": "z"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] failed to match any allowed schemas [json-pointer:/blocks/1/rows/1/0]",
+      "[ERROR] must be a valid enum value [json-pointer:/blocks/1/rows/1/0/type]",
+      "[ERROR] must be more than 0 characters [json-pointer:/blocks/1/rows/1/0/text]",
+      "[ERROR] missing required field: value [json-pointer:/blocks/1/rows/1/0]",
+      "[ERROR] missing required field: elements [json-pointer:/blocks/1/rows/1/0]",
+      "[ERROR] missing required field: element [json-pointer:/blocks/1/rows/1/0]",
+      "[ERROR] failed to match any allowed schemas [json-pointer:/blocks/1/rows/3/0]",
+      "[ERROR] missing required field: text [json-pointer:/blocks/1/rows/3/0]",
+      "[ERROR] missing required field: value [json-pointer:/blocks/1/rows/3/0]",
+      "[ERROR] must be more than 0 characters [json-pointer:/blocks/1/rows/3/0/elements/0/elements/0/text]",
+      "[ERROR] missing required field: element [json-pointer:/blocks/1/rows/3/0]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": null,
+ "channel": null
+}

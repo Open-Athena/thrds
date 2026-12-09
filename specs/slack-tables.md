@@ -4,10 +4,10 @@
 
 Slack renders real tables in messages now, two ways ([table block], [markdown block]):
 
-- **`table` block**: Block Kit's structured table. Rows of cells (`raw_text`, `raw_number` or `rich_text`), optional per-column `column_settings` (`align`: left / center / right; `is_wrapped`). Limits: 100 rows, 20 cells per row, 10,000 characters across all table cells in a message.
+- **`table` block**: Block Kit's structured table. Rows of cells (`raw_text` or `rich_text`; the docs also list `raw_number`, which Slack rejects, see probe 7), optional per-column `column_settings` (`align`: left / center / right; `is_wrapped`). Limits: 100 rows, 20 cells per row, 10,000 characters of cell text per table (the docs say per message; probe 9).
 - **`markdown` block**: takes standard Markdown, GFM pipe tables included. All `markdown` blocks in a payload share 12,000 characters; Slack ignores their `block_id`, and "passing a single block may result in multiple blocks after translation".
 
-An agent-posted meeting follow-up in OA Slack (2026-12-07) showed one: a 7×3 table between two paragraphs, with a horizontal scrollbar for its wide first column.
+People can make them too: pasting a Markdown pipe table into Slack's composer turns it into a table (see Probe results). A meeting follow-up in OA Slack (2026-12-07) showed one: a 7×3 table between two paragraphs, with a horizontal scrollbar for its wide first column, posted from a Slack client (`client_msg_id`, no `app_id`) as `[rich_text, table, rich_text]` with `raw_text` cells.
 
 thrds docs are Markdown, and agents write tables in them naturally. thrds sends them as literal pipe lines, because `to_slack` passes them through:
 
@@ -25,15 +25,15 @@ Same shape as images ([editable-image-blocks]): the doc stays plain Markdown. Th
 Why `table` blocks rather than sending the whole message as a `markdown` block:
 
 - The rest of the message keeps its current path: `section` mrkdwn, staging chrome, the `fallback_text` cap and the section / block limits. Only messages with tables change.
-- A `markdown` block is stored as whatever blocks Slack translates it into, with its `block_id` dropped. Read-back would have to invert Slack's translation, which is the same class of problem as the made-up `block_id`s `4eaecc5` had to leave out of the rewrite hash.
-- A `table` block's cells are structured, so read-back is deterministic.
+- A `markdown` block is never stored as itself: Slack translates it (probe 11), so read-back would have to invert the translation. That is the same class of problem as the made-up `block_id`s `4eaecc5` had to leave out of the rewrite hash.
+- A `table` block comes back exactly as sent (probe 4), so read-back is deterministic.
 
-## Phase 0: probe Slack
+## Phase 0: probe Slack (done 2026-12-08)
 
-The docs leave gaps that decide the design. Before writing code, post probe messages and record what Slack does. Posting needs Ryan's OK each time. Use a throwaway private channel or a self-DM, with both a user (`xoxp-`) and a bot (`xoxb-`) token. Save each message's raw `conversations.replies` JSON under `tests/fixtures/slack-table/`, so the fake-transport tests replay real shapes.
+The docs left gaps that decide the design, so we posted probe messages and recorded what Slack does: a user token (`xoxp-`) in a self-DM, and a bot token (`xoxb-`) in the bot's DM with that user. Each probe's request, response and stored message (from `conversations.history`) is in `tests/fixtures/slack-table/<probe>.json`, with workspace, user, bot, app and channel ids replaced by placeholders, so the fake-transport tests replay real shapes. `tests/fixtures/slack-table/probe.py` posts them again.
 
 1. **Placement**: `[section, table, section]`. Does the table render between the sections, or move to the end of the message?
-2. **Count**: two tables in one message. Accepted? (The docs give a per-message character limit but no table count.)
+2. **Count**: two tables in one message. Accepted? (The docs give a character limit but no table count.)
 3. **`chat.update`**: add a table to a message, change one, remove one. (The docs only mention `chat.postMessage`.)
 4. **Read-back shape**: are cells echoed as sent (`raw_text` text, `rich_text` elements, `column_settings`, `null` entries)? Does Slack add a `block_id`, defaults, or a `rich_text` block beside the table? Is `text` echoed as sent?
 5. **Header**: does Slack style the first row as a header?
@@ -44,7 +44,42 @@ The docs leave gaps that decide the design. Before writing code, post probe mess
 10. **Phones**: iOS and Android rendering (screenshots).
 11. **For comparison**: a `markdown` block holding the same table. Which blocks does Slack store? That decides how to read foreign messages like the one above.
 
-Record the results in a "Probe results" section here before Phase 1.
+## Probe results
+
+The user and bot tokens behaved the same (P17 repeats P01 with the bot token).
+
+1. **Placement is kept.** `[section, table, section]` is stored and rendered in that order (P01), as are a table followed by a `context` (P16) and a message that is only a table (P15).
+2. **More than one table per message works.** Two tables are accepted (P02), even at 6,000 characters each (P09e). No count limit turned up short of the 50-block one.
+3. **`chat.update` works.** It adds a table to a plain message, changes one (cells and `column_settings`), and `blocks: []` removes it, leaving the `rich_text` block Slack derives from `text` (P03b).
+4. **Tables are stored exactly as sent.** Slack only adds a top-level `block_id` (P01–P16). That covers:
+   - `raw_text` cells;
+   - `rich_text` cells with styles, links with and without text, user mentions and emoji;
+   - `column_settings`, `{}` entries included.
+
+   Sections gain `verbatim: false`, as they already do. `text` is echoed, with `&` stored as `&amp;` as usual (P09h). A second read returned the same block ids (P01, P06, P11, P15).
+5. **Slack bolds the first row itself.** Header cells sent as bold `rich_text` (P05) look the same as plain ones (P01).
+6. **`rich_text` cells render** bold, italic, strike, code, links, user mentions and emoji (P06).
+7. **`raw_number` is unusable.** Every form is rejected with `invalid_blocks`: a `number`, a `text`, and a numeric or string `value` (P07a–d). Use `raw_text`.
+8. **Ragged rows are rejected** with `invalid_blocks` / `uneven_table_rows_not_allowed` (P08). Every row must be the header's width.
+9. **Limits.** Each is `invalid_blocks` with this `response_metadata.messages` entry:
+   - 101 rows: `no more than 100 items allowed [json-pointer:/blocks/0/rows]` (P09a).
+   - 21 cells in a row: `no more than 20 items allowed [json-pointer:/blocks/0/rows/0]` (P09b).
+   - 10,001 characters of cell text: `table_character_count_must_not_exceed_10000 [json-pointer:/blocks/0]` (P09d). Exactly 10,000 is accepted (P09c).
+     - The limit is per table, not per message as the docs say: two 6,000-character tables are accepted (P09e).
+     - It counts code points. 10,000 `é` (20,000 UTF-8 bytes) is accepted (P09f), as is 10,000 code points that include 9,500 emoji (19,500 UTF-16 units; P09g). `&` counts once (P09h).
+   - `null` in `column_settings`, which the docs say skips a column: `must provide an object` (P12). `{}` skips one (P12b).
+   - An empty `raw_text` (`""`) or an empty `text` element: `must be more than 0 characters` (P14). A `rich_text` cell with an empty `rich_text_section` (`"elements": []`) is accepted and renders blank (P14b).
+10. **Phones**: not checked yet.
+11. **A `markdown` block is stored translated**, as `[rich_text, table, rich_text]` and never as `markdown` (P11).
+    - Its table has `rich_text` cells, each with its own `block_id`, and `column_settings` spelled out from the separator (`:---` becomes `{"align": "left"}`).
+    - The paragraph before the table ends in a `"\n\n"` text element.
+    - Messages sent through the Slack MCP's `slack_send_message`, which takes Markdown, come out the same way: `rich_text`, a `table` with `rich_text` cells, then a `context`.
+
+Also seen:
+- **`raw_text` is literal.** `*x*`, `**x**`, `<@U…>`, `&amp;`, `:tada:` and URLs show exactly as typed, and a `\n` renders a line break (P13).
+- **Wrapping**: `is_wrapped: true` wraps a column. Without it, a long cell makes the table scroll sideways. `align` works (P12b).
+- **Long tables** fade out after about 10 rows (P09c, P09e).
+- **People can make tables by pasting.** A Markdown pipe table pasted into the web composer becomes a "Table with 3 rows and 2 columns" attachment in the draft. An HTML table pasted there becomes tab-separated text. Nothing was sent from the composer. The OA example above is consistent with this path.
 
 ## Phase 1: Python (`thrds.slack`)
 
@@ -58,29 +93,57 @@ A GFM pipe table that is its own paragraph (a blank line, or the message start /
 | Validate **10k** envs | Amy | [#1](https://example.com/1) |
 ```
 
-- Header row, separator row, then zero or more body rows. The header row becomes the table's first row (styled per probe 5 and the open question below).
-- Separator colons set `column_settings[i].align`: `:---` left, `:---:` center, `---:` right. A plain `---` sends `null` (Slack's default).
-- `is_wrapped` has no Markdown spelling. It's left at Slack's default (unwrapped, horizontal scroll) for now.
-- Cells: `\|` is a literal pipe, inside inline code too (GFM's rule). A cell with no inline Markdown is sent as `raw_text`. Any other cell is sent as `rich_text` built from its inline Markdown: bold, italic, strike, inline code, links, `<@U…>` mentions and `:emoji:`.
-- Ragged rows are padded or cut to the header's width, as GFM renders them (subject to probe 8).
+- Header row, separator row, then zero or more body rows. Slack bolds the header row (probe 5).
+- Separator colons set `column_settings[i].align`: `:---` → `{"align": "left"}`, `:---:` → center, `---:` → right. A plain `---` sends `{}` (`null` is rejected, probe 9). `column_settings` is left out when every entry is `{}`, and cut after its last non-empty entry.
+- Cells:
+  - `\|` is a literal pipe, inside inline code too (GFM's rule).
+  - A cell with no inline Markdown is sent as `raw_text`, which Slack shows literally (probe 13).
+  - Any other cell is sent as `rich_text` built from its inline Markdown: bold, italic, strike, inline code, links, `<@U…>` mentions and `:emoji:`.
+  - An empty cell is sent as `rich_text` with an empty section, since an empty `raw_text` is rejected (probe 9).
+- Ragged rows are padded with empty cells, or cut, to the header's width, as GFM renders them. Slack rejects uneven rows (probe 8).
 - New module `thrds/tableblock.py`, alongside `imageblock.py`: `TableRef`, `split_tables(body) -> list[str | TableRef]`, `to_block`, `from_block`, `table_markdown`. It reuses the table regexes now private to `lint.py` (`_TABLE_SEP_RE`, `_TABLE_BODY_RE`), moved somewhere both can import.
 - Cells need an inline-Markdown → `rich_text` elements converter. Python has only the other direction (`richtext.render`). TS has element builders (`rich.*` in `src/mrkdwn.ts`) to mirror.
+
+### Styling, per table
+
+Slack lets a table vary three things:
+- each column's `align`;
+- each column's wrapping (`is_wrapped`);
+- each cell's formatting.
+
+The header row is always bold. There are no widths, colors or borders.
+
+- **Alignment**: the separator row, as above.
+- **Cell formatting**: inline Markdown, as above.
+- **Wrapping**: Markdown has no spelling for it. Use an HTML comment on the line directly above the table:
+  - `<!-- table: wrap -->` wraps every column.
+  - `<!-- table: wrap=1,3 -->` wraps columns 1 and 3 (1-based).
+  - `<!-- table: nowrap -->` overrides a doc default of `wrap`.
+
+  Rendered Markdown (gists, GitHub) hides the comment. thrds strips it before sending, on every platform. Read-back writes it from `column_settings`, so it round-trips.
+- **Defaults**: a doc-wide default in frontmatter (`table.wrap: true`) or `thrds.yml`. A table's own comment overrides it. Programmatic callers that send Markdown pass `table_wrap=` to `post` / `edit` for the default. Callers that build blocks themselves use `table_block(…, wrap=…)`.
+
+This is per table, which also covers per message: a message's tables are styled one by one.
 
 ### Send
 
 - `post` / `edit` (not `raw`): the body splits into segments in doc order. Prose segments go through `_md_to_slack` and `section_blocks`. Tables become `table` blocks. Trailing images follow, as today.
-- `text` stays `fallback_text(_md_to_slack(body))`, so notifications show the table as pipe lines.
-- Limits raise `ValueError`, naming the table and the limit, like the section and block limits: 100 rows, 20 columns, 10,000 characters across all tables' cells in the message, `SLACK_BLOCKS_LIMIT` blocks overall, and the table count from probe 2.
-- Staging chrome works as it does with images: a draft's footer folds into the last section, and a finalized thread's `context` footer goes after all blocks. A message with a table is a block message, so Slack drops its Edit affordance even as a draft, as it does for drafts with images.
-- An `edit` whose doc no longer has a table sends `blocks: []` (the existing declarative path, once no tables, no images and text within the limit), which removes the live table.
+- `text` stays `fallback_text(_md_to_slack(body))`, so notifications show the table as pipe lines. Table style comments are stripped from it too.
+- Limits raise `ValueError`, naming the table and the limit, like the section and block limits. They are probe 9's:
+  - per table: 100 rows (header included), 20 columns, and 10,000 code points of cell text;
+  - overall: `SLACK_BLOCKS_LIMIT` blocks.
+
+  For a `rich_text` cell, the cell text is its elements' `text`. Mentions, emoji and links without text are counted by name / URL until a probe says otherwise.
+- Staging chrome works as it does with images. A draft's footer folds into the last section, and a finalized thread's `context` footer goes after all blocks (probe 1: a `context` after a table is fine). A message with a table is a block message, so Slack drops its Edit affordance even as a draft, as it does for drafts with images.
+- An `edit` whose doc no longer has a table sends `blocks: []`, which removes the live table (probe 3). That is the existing declarative path, taken once the message has no tables, no images and its text fits the limit.
 - `raw=True` posts and edits are unchanged: no lifting.
-- Export a `table_block(rows, aligns=…)` helper for callers that build blocks themselves (parity with TS's `table`).
+- Export a `table_block(rows, aligns=…, wrap=…)` helper for callers that build blocks themselves (parity with TS's `table`).
 
 ### Read-back (`_message_markdown`)
 
-- thrds' own messages: walk the blocks in order, `section` → mrkdwn → Markdown, `table` → Markdown table, joined with blank lines. Images are appended as today.
-- `raw_text` cells come back verbatim with `|` escaped. `rich_text` cells go through `richtext.render`'s element renderer.
-- Foreign messages carrying `table` blocks (if probe 11 shows a `markdown`-block table is stored as one) render in place on the `rich_text` path too. Today `richtext.render` skips unknown block types, so a pulled table would vanish.
+- thrds' own messages: walk the blocks in order. A `section` goes mrkdwn → Markdown, and a `table` becomes a Markdown table (with its style comment, when it has wrapped columns). Join them with blank lines. Images are appended as today.
+- `raw_text` cells come back verbatim, with `|` escaped. `rich_text` cells go through `richtext.render`'s element renderer, and an empty one is an empty cell.
+- Foreign messages that carry `table` blocks (from people pasting, from `markdown` blocks, from the Slack MCP) render in place on the `rich_text` path too. Today `richtext.render` skips unknown block types, so a pulled table would vanish. Their cells' own `block_id`s are ignored.
 
 ### Idempotence: canonical tables
 
@@ -89,9 +152,10 @@ A GFM pipe table that is its own paragraph (a blank line, or the message start /
 So tables get a canonical form:
 - outer pipes, and one space around each cell;
 - separators `---`, `:---`, `:---:` or `---:`;
-- rows padded to the header's width.
+- rows padded to the header's width;
+- the style comment only when the wrapping differs from the doc default, spelled `wrap`, `nowrap` or `wrap=<columns>` (ascending, comma-separated).
 
-An optional `ThreadClient.canonical(content) -> str` hook applies it. `core.sync` applies it to `desired_contents`, and it defaults to identity, so other platforms are unchanged. Slack's `canonical` rewrites tables only, and only those `split_tables` would lift. After the first `pull`, the doc holds canonical tables.
+An optional `ThreadClient.canonical(content) -> str` hook applies it. `core.sync` applies it to `desired_contents`, and it defaults to identity, so other platforms are unchanged. Slack's `canonical` rewrites tables only, and only those `split_tables` would lift. It knows the doc's wrapping default. After the first `pull`, the doc holds canonical tables.
 
 Rejected:
 - Lifting only tables already in canonical form: any other table would silently stay pipe text.
@@ -99,15 +163,16 @@ Rejected:
 
 ### Rewrite (`thrds.rewrite`)
 
-- `Content.hash` already leaves out top-level `block_id` (`4eaecc5`). If probe 4 shows Slack normalizes tables on read (added defaults, converted cells), extend `_canon` so a re-read table isn't reported as changed or stale.
-- `sendable`: tables count toward `SLACK_BLOCKS_LIMIT`. The 4,000-byte `text` fallback logic is unchanged.
+- `Content.hash` already leaves out top-level `block_id` (`4eaecc5`). Probe 4 found no normalization of tables, and the cells' own `block_id`s in translated tables were stable across reads (P11), so `_canon` needs no change. Revisit if a re-read table is ever reported as changed.
+- `sendable`: tables count toward `SLACK_BLOCKS_LIMIT`, and each must fit the per-table limits. The 4,000-byte `text` fallback logic is unchanged.
 
 ### Tests (exact equality throughout)
 
-- `split_tables`: a table mid-message, at the start, at the end, inside a code fence (not lifted), escaped pipes, alignment, ragged rows, no outer pipes.
+- `split_tables`: a table mid-message, at the start, at the end, inside a code fence (not lifted), escaped pipes, alignment, ragged rows (padded / cut), empty cells, no outer pipes, style comments.
 - `post`: the exact `[section, table, section, image]` payload and its `text` fallback.
-- Round trip: post, then the fake transport echoes a probe-recorded shape; `_message_markdown` equals `canonical(content)`. A sync of a padded table converges in one edit, then no-ops.
-- Limits raise with exact messages.
+- Round trip: post, then the fake transport echoes a recorded shape from `tests/fixtures/slack-table/`. `_message_markdown` must equal `canonical(content)`. A sync of a padded table converges in one edit, then no-ops.
+- Read-back of the recorded foreign shape (P11: `rich_text` cells with their own `block_id`s, spelled-out `align`).
+- Limits raise with exact messages; the 10,000 counts code points (P09f / P09g shapes).
 - An edit that removes the doc's only table sends `blocks: []`.
 - Rewrite: the hash is equal across two reads of a recorded table message.
 
@@ -115,20 +180,24 @@ Rejected:
 
 TS's `SlackClient` sends caller-built blocks and doesn't lift Markdown, so:
 
-- A `table(rows, { align?, wrap? })` builder in `src/mrkdwn.ts`, beside `section` and `image`. Cells are a `string` (→ `raw_text`) or a `Block` (`rich_text`, from `rich.*`). It throws `RangeError` past the row, column and character limits, and is exported from `src/index.ts`.
-- `src/rewrite.ts` / `src/rewrite-slack.ts`: the same `_canon` changes as Python, with fixture hashes regenerated.
+- A `table(rows, { align?, wrap? })` builder in `src/mrkdwn.ts`, beside `section` and `image`.
+  - Cells are a `string` (→ `raw_text`; `""` → an empty `rich_text`) or a `Block` (`rich_text`, from `rich.*`).
+  - `align` / `wrap` are per column; a skipped column is sent as `{}`.
+  - It throws `RangeError` on uneven rows and past the row, column and 10,000-code-point limits.
+  - Export it from `src/index.ts`.
+- `src/rewrite.ts` / `src/rewrite-slack.ts`: no `_canon` change (see above); add a fixture-backed test that a table message's hash is stable across reads.
 - A README section.
 
 ## Other platforms
 
-Discord, Bluesky and Mastodon lints keep their table warnings. GitHub clones (`thrds github`) pass Markdown through. No change.
+Discord, Bluesky and Mastodon lints keep their table warnings, and table style comments are stripped there too. GitHub clones (`thrds github`) pass Markdown through. No other change.
 
 ## Open questions
 
-- **Header row**: if Slack doesn't style the first row (probe 5), should thrds send header cells bold and strip the bold from the first row on read-back? A header cell its author wrote bold would then be ambiguous.
-- **Wrapping**: Slack's default (unwrapped, horizontal scroll) or `is_wrapped: true`? Per doc, per column, or a client option?
+- **Wrapping default**: Slack's (unwrapped, horizontal scroll), or thrds' own default of `wrap`? Agent-written tables often have one long prose column, which scrolls.
+- **Style comment syntax**: `<!-- table: wrap=1,3 -->` above the table, or something else?
 - **Canonical form**: minimal (proposed) or column-aligned? Aligned depends on display width (CJK, emoji), so it isn't deterministic.
-- **Table count**: if Slack allows one table per message (probe 2), should a second one raise, or stay pipe text with a warning?
+- **Phones**: probe 10 is still open. Look at the P12b (wrapping) and P09c (long table) probes on iOS and Android.
 
 [table block]: https://docs.slack.dev/reference/block-kit/blocks/table-block
 [markdown block]: https://docs.slack.dev/reference/block-kit/blocks/markdown-block

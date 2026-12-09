@@ -1,0 +1,309 @@
+{
+ "name": "p03-update",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P03 plain; chat.update adds a table",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03* plain; `chat.update` adds a table."
+      }
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783331.924089",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783331.924089",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03 plain; chat.update adds a table",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "Qe4RM",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03* plain; `chat.update` adds a table.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  },
+  {
+   "method": "chat.update",
+   "request": {
+    "channel": "D0000000001",
+    "ts": "1796783331.924089",
+    "text": "P03 table added",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03* table added by `chat.update`."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After."
+      }
+     }
+    ]
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783331.924089",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783331.924089",
+    "edited": {
+     "user": "U0000000001",
+     "ts": "1796783335.000000"
+    },
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P03 table added",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "DgJRY",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03* table added by `chat.update`.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "n49Ef",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 10k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "block_id": "MHUsX",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  },
+  {
+   "method": "chat.update",
+   "request": {
+    "channel": "D0000000001",
+    "ts": "1796783331.924089",
+    "text": "P03 table changed",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P03* table changed by `chat.update`."
+      }
+     },
+     {
+      "type": "table",
+      "column_settings": [
+       null,
+       null,
+       {
+        "align": "right"
+       }
+      ],
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Work"
+        },
+        {
+         "type": "raw_text",
+         "text": "Owner"
+        },
+        {
+         "type": "raw_text",
+         "text": "Issue"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Validate 20k envs"
+        },
+        {
+         "type": "raw_text",
+         "text": "Amy"
+        },
+        {
+         "type": "raw_text",
+         "text": "#1"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "Port the probe"
+        },
+        {
+         "type": "raw_text",
+         "text": "Bo"
+        },
+        {
+         "type": "raw_text",
+         "text": "#2"
+        }
+       ]
+      ]
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After."
+      }
+     }
+    ]
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] must provide an object [json-pointer:/blocks/1/column_settings/0]",
+      "[ERROR] must provide an object [json-pointer:/blocks/1/column_settings/1]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": "1796783331.924089",
+ "channel": "D0000000001"
+}

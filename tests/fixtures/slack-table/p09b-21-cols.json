@@ -1,0 +1,209 @@
+{
+ "name": "p09b-21-cols",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P09b 21 columns",
+    "blocks": [
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "00000x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00001x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00002x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00003x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00004x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00005x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00006x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00007x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00008x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00009x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00010x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00011x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00012x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00013x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00014x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00015x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00016x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00017x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00018x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00019x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00020x"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "00100x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00101x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00102x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00103x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00104x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00105x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00106x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00107x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00108x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00109x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00110x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00111x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00112x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00113x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00114x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00115x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00116x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00117x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00118x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00119x"
+        },
+        {
+         "type": "raw_text",
+         "text": "00120x"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] no more than 20 items allowed [json-pointer:/blocks/0/rows/0]",
+      "[ERROR] no more than 20 items allowed [json-pointer:/blocks/0/rows/1]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": null,
+ "channel": null
+}

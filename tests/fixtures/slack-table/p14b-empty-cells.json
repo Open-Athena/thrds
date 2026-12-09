@@ -1,0 +1,138 @@
+{
+ "name": "p14b-empty-cells",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P14b empty cells",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P14b* empty cells: an empty `rich_text` section, and a space."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "A"
+        },
+        {
+         "type": "raw_text",
+         "text": "B"
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": []
+          }
+         ]
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": " "
+        },
+        {
+         "type": "raw_text",
+         "text": "y"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1796783443.148119",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1796783443.148119",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "P14b empty cells",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "section",
+      "block_id": "mAgkU",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P14b* empty cells: an empty `rich_text` section, and a space.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "table",
+      "block_id": "qDrpb",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "A"
+        },
+        {
+         "type": "raw_text",
+         "text": "B"
+        }
+       ],
+       [
+        {
+         "type": "rich_text",
+         "block_id": "34PC+",
+         "elements": [
+          {
+           "type": "rich_text_section",
+           "elements": []
+          }
+         ]
+        },
+        {
+         "type": "raw_text",
+         "text": "x"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": " "
+        },
+        {
+         "type": "raw_text",
+         "text": "y"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1796783443.148119",
+ "channel": "D0000000001"
+}

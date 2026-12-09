@@ -1,0 +1,94 @@
+{
+ "name": "p07b-raw-number",
+ "token": "user",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "P07b raw_number (text)",
+    "blocks": [
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "*P07b* `raw_number` cells with a `text` field."
+      }
+     },
+     {
+      "type": "table",
+      "rows": [
+       [
+        {
+         "type": "raw_text",
+         "text": "Name"
+        },
+        {
+         "type": "raw_text",
+         "text": "raw_text"
+        },
+        {
+         "type": "raw_text",
+         "text": "raw_number"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "a"
+        },
+        {
+         "type": "raw_text",
+         "text": "1234.5"
+        },
+        {
+         "type": "raw_number",
+         "text": "1234.5"
+        }
+       ],
+       [
+        {
+         "type": "raw_text",
+         "text": "b"
+        },
+        {
+         "type": "raw_text",
+         "text": "7"
+        },
+        {
+         "type": "raw_number",
+         "text": "7"
+        }
+       ]
+      ]
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": false,
+    "error": "invalid_blocks",
+    "ts": null,
+    "channel": null,
+    "warning": null,
+    "response_metadata": {
+     "messages": [
+      "[ERROR] failed to match any allowed schemas [json-pointer:/blocks/1/rows/1/2]",
+      "[ERROR] must be a valid enum value [json-pointer:/blocks/1/rows/1/2/type]",
+      "[ERROR] missing required field: value [json-pointer:/blocks/1/rows/1/2]",
+      "[ERROR] missing required field: elements [json-pointer:/blocks/1/rows/1/2]",
+      "[ERROR] missing required field: element [json-pointer:/blocks/1/rows/1/2]",
+      "[ERROR] failed to match any allowed schemas [json-pointer:/blocks/1/rows/2/2]",
+      "[ERROR] must be a valid enum value [json-pointer:/blocks/1/rows/2/2/type]",
+      "[ERROR] missing required field: value [json-pointer:/blocks/1/rows/2/2]",
+      "[ERROR] missing required field: elements [json-pointer:/blocks/1/rows/2/2]",
+      "[ERROR] missing required field: element [json-pointer:/blocks/1/rows/2/2]"
+     ]
+    }
+   }
+  }
+ ],
+ "ts": null,
+ "channel": null
+}
