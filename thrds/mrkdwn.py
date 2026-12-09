@@ -83,10 +83,38 @@ def to_slack(text: str) -> str:
     return text
 
 
-# `<url|text>`. Only URL-shaped first parts (http/https) — avoids swallowing
-# Slack's `<@Uxxx>`, `<#Cxxx>`, `<!here>` mentions, which don't carry `|`
-# anyway but we're defensive. `text` matches anything but `>`.
-_SLACK_LINK = re.compile(r'<(https?://[^>|]+)\|([^>]+)>')
+# `<url|text>` or `<url>`. Only URL-shaped first parts (http/https/mailto) —
+# avoids swallowing Slack's `<@Uxxx>`, `<#Cxxx>`, `<!here>` mentions. `text`
+# matches anything but `>`.
+_SLACK_LINK = re.compile(r'<((?:https?://|mailto:)[^>|]+)(?:\|([^>]+))?>')
+
+# The Markdown spellings of links Slack makes on its own (see `slack_autolinked`).
+_MD_AUTOLINKED = re.compile(r'\[([^\]]+)\]\((?:http://|mailto:)\1\)')
+_MD_ANGLE_URL = re.compile(r'<(https?://[^\s<>|]+)>')
+
+
+def slack_autolinked(url: str, label: str | None) -> bool:
+    """Whether ``url`` labelled ``label`` is a link Slack made on its own. Slack stores a bare domain it recognizes as
+    ``<http://example.io|example.io>`` and an email as ``<mailto:a@b.co|a@b.co>``, inside code spans too
+    (``SlackClient.post``: ``.post`` is a TLD), on a message's text and on a ``section``'s alike. Nobody wrote those
+    links, so read-back keeps the text that was sent."""
+    return bool(label) and url in (f'http://{label}', f'mailto:{label}')
+
+
+def _slack_link_to_md(m: re.Match) -> str:
+    url, label = m.groups()
+    if label is None:
+        return url
+    if slack_autolinked(url, label):
+        return label
+    return f'[{label}]({url})'
+
+
+def slack_canonical_links(md: str) -> str:
+    """``md``'s links as Slack reads them back: one Slack would have made itself (``[x.io](http://x.io)``,
+    ``[a@b.co](mailto:a@b.co)``) as its text, and ``<https://…>`` as the bare URL. `SlackClient.canonical` applies
+    it, so a doc that spells such a link out converges instead of being re-edited every sync."""
+    return _MD_ANGLE_URL.sub(r'\1', _MD_AUTOLINKED.sub(r'\1', md))
 
 # `*bold*` (Slack side). Word-boundary guards prevent identifier-eating like
 # `foo *bar* baz` fine, but `a*b*c` (arithmetic) not matched. Newlines and
@@ -191,7 +219,8 @@ def to_markdown(text: str) -> str:
     Inverse of `to_slack`:
 
     - ``<url|text>`` → ``[text](url)`` (URL-scheme-guarded so `<@Uxxx>` etc.
-      pass through untouched).
+      pass through untouched); ``<url>`` → the bare URL, and a link Slack made
+      on its own (`slack_autolinked`) → its text.
     - ``*bold*`` → ``**bold**``. Slack's single-star always means bold.
     - ``_italic_`` → ``*italic*``. Local convention uses single-star italic
       (which we send as ``_italic_`` on the wire; this is the reverse).
@@ -209,7 +238,7 @@ def to_markdown(text: str) -> str:
     string stays inside the resulting markdown-link `(...)`.
     """
     text = normalize_fences(text)
-    text = _SLACK_LINK.sub(r'[\2](\1)', text)
+    text = _SLACK_LINK.sub(_slack_link_to_md, text)
     text = _SLACK_BOLD.sub(r'**\1**', text)
     text = _SLACK_ITALIC.sub(r'*\1*', text)
     text = decode_entities(text)

@@ -123,6 +123,34 @@ def test_link_with_a_code_label():
     }))) == '[`nki-library#11`](https://ex.com)'
 
 
+def test_slack_autolinks_render_as_text():
+    """Slack links a bare domain it recognizes (`http://` + the text) and an email (`mailto:` + the text) on its own,
+    inside code spans too (captured live 2026-12-09: `.post` is a TLD). Nobody wrote those links, so they render as
+    the text, merged into the runs around them: a code span Slack split around one stays one span."""
+    autolink = {'type': 'link', 'url': 'http://SlackClient.post', 'text': 'SlackClient.post', 'style': {'code': True}}
+    assert render(_rt(_sec(
+        _t('by '),
+        autolink,
+        _t(', '),
+        _t('call ', code=True),
+        autolink,
+        _t('()', code=True),
+        _t(', '),
+        {'type': 'link', 'url': 'http://example.io', 'text': 'example.io'},
+        _t(', '),
+        {'type': 'link', 'url': 'mailto:a@example.com', 'text': 'a@example.com'},
+        _t(', '),
+        {'type': 'link', 'url': 'http://example.io', 'text': 'label'},
+    ))) == 'by `SlackClient.post`, `call SlackClient.post()`, example.io, a@example.com, [label](http://example.io)'
+
+
+def test_slack_autolink_in_a_code_block():
+    assert render(_rt({'type': 'rich_text_preformatted', 'elements': [
+        _t('see '),
+        {'type': 'link', 'url': 'http://example.io', 'text': 'example.io'},
+    ]})) == '```\nsee example.io\n```'
+
+
 # --- mentions and emoji ---
 
 

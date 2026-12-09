@@ -49,6 +49,7 @@ from .linked import (
 from .mrkdwn import (
     decode_entities as _decode_entities,
     find_custom_shortcodes,
+    slack_canonical_links,
     substitute_custom_emoji,
     to_markdown as _slack_to_md,
     to_slack as _md_to_slack,
@@ -889,12 +890,14 @@ class SlackClient:
 
     def canonical(self, content: str) -> str:
         """``content`` as read-back would spell it after a post, for `core.sync`'s comparison: its tables in canonical
-        form (`thrds.tableblock.canonical`), everything else as is. A doc table padded for alignment would otherwise
-        never match read-back, and be re-edited every sync. Identity for a raw client, which lifts no tables."""
+        form (`thrds.tableblock.canonical`), and links Slack would have made itself as their text
+        (`thrds.mrkdwn.slack_canonical_links`); everything else as is. A doc table padded for alignment, or a link
+        spelled ``[x.io](http://x.io)``, would otherwise never match read-back, and be re-edited every sync. Identity
+        for a raw client, which lifts no tables."""
         if self.raw:
             return content
         body, _ = split_trailing_images(content)
-        return canonical_tables(body, wrap=self.table_wrap) + content[len(body):]
+        return slack_canonical_links(canonical_tables(body, wrap=self.table_wrap)) + content[len(body):]
 
     def post(
         self,

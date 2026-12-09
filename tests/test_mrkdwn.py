@@ -1,7 +1,13 @@
 """Tests for `thrds.mrkdwn` — local markdown → Slack mrkdwn conversion."""
 from __future__ import annotations
 
-from thrds.mrkdwn import find_custom_shortcodes, substitute_custom_emoji, to_markdown, to_slack
+from thrds.mrkdwn import (
+    find_custom_shortcodes,
+    slack_canonical_links,
+    substitute_custom_emoji,
+    to_markdown,
+    to_slack,
+)
 
 
 def test_plain_text_passthrough():
@@ -83,8 +89,35 @@ def test_to_markdown_leaves_user_mentions_alone():
     assert to_markdown('cc <@U0123> in <#C456|general>') == 'cc <@U0123> in <#C456|general>'
 
 
+def test_to_markdown_undoes_slack_autolinks():
+    """Slack stores a bare domain it recognizes as `<http://d|d>` and an email as `<mailto:e|e>`, inside code spans
+    too (`.post` is a TLD), and a bare URL as `<url>` (captured live 2026-12-09). Nobody wrote those links, so they
+    read back as the text that was sent. A link with a label of its own stays a link."""
+    src = (
+        'by `<http://SlackClient.post|SlackClient.post>`, <http://example.io|example.io>, '
+        '<mailto:a@example.com|a@example.com>, <https://example.com/x>, '
+        '<http://example.io|label>, <mailto:a@example.com|mail me>'
+    )
+    assert to_markdown(src) == (
+        'by `SlackClient.post`, example.io, a@example.com, https://example.com/x, '
+        '[label](http://example.io), [mail me](mailto:a@example.com)'
+    )
+
+
+def test_slack_canonical_links():
+    """Markdown links as Slack reads them back (`SlackClient.canonical`): the ones it would have made itself become
+    their bare text, `<url>` the bare URL. A different label or scheme keeps the link."""
+    src = '[x.io](http://x.io), [a@b.co](mailto:a@b.co), <https://x.io/a>, [x.io](https://x.io), [label](http://x.io)'
+    assert slack_canonical_links(src) == 'x.io, a@b.co, https://x.io/a, [x.io](https://x.io), [label](http://x.io)'
+
+
 def test_roundtrip_link():
     src = 'see [the docs](https://example.com/x).'
+    assert to_markdown(to_slack(src)) == src
+
+
+def test_roundtrip_mailto_link():
+    src = 'write to [the list](mailto:a@example.com).'
     assert to_markdown(to_slack(src)) == src
 
 

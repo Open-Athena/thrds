@@ -288,6 +288,15 @@ def test_canonical():
     assert _FakeSlackClient(raw=True).canonical(PADDED) == PADDED
 
 
+def test_canonical_links():
+    """Links Slack would have made itself read back as their text, so a doc that spells one out converges too; in a
+    table cell the round trip through the block does the same."""
+    client = _FakeSlackClient()
+    src = 'See [x.io](http://x.io) or <https://x.io/a>.\n\n| A |\n| --- |\n| [a@b.co](mailto:a@b.co) |'
+    assert client.canonical(src) == 'See x.io or https://x.io/a.\n\n| A |\n| --- |\n| a@b.co |'
+    assert client.canonical('See [x.io](http://x.io).') == 'See x.io.'
+
+
 def test_post_reads_back_canonical():
     client = _FakeSlackClient()
     msg = client.post(PADDED)

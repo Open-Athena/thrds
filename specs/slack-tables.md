@@ -57,7 +57,7 @@ The user and bot tokens behaved the same (P17 repeats P01 with the bot token).
    - `column_settings`, `{}` entries included.
 
    Sections gain `verbatim: false`, as they already do. `text` is echoed, with `&` stored as `&amp;` as usual (P09h). A second read returned the same block ids (P01, P06, P11, P15).
-5. **Desktop and web bold the first row; phones don't.** On desktop, header cells sent as bold `rich_text` (P05) look the same as plain ones (P01). On iOS the header row is plain (probe 10).
+5. **Desktop and web bold the first row; phones don't.** On desktop, header cells sent as bold `rich_text` (P05) look the same as plain ones (P01). On iOS the header row is plain, and P05's bold header is bold (probe 10).
 6. **`rich_text` cells render** bold, italic, strike, code, links, user mentions and emoji (P06).
 7. **`raw_number` is unusable.** Every form is rejected with `invalid_blocks`: a `number`, a `text`, and a numeric or string `value` (P07a–d). Use `raw_text`.
 8. **Ragged rows are rejected** with `invalid_blocks` / `uneven_table_rows_not_allowed` (P08). Every row must be the header's width.
@@ -75,7 +75,8 @@ The user and bot tokens behaved the same (P17 repeats P01 with the bot token).
     - An unwrapped column (P12c, `is_wrapped: false`) scrolls sideways, as on desktop.
     - P09c (one column, no `column_settings`, 100-character cells) wraps.
     - A long table ends in an "Open full table" link.
-    - P14b's empty `rich_text` cell looks collapsed: row 2's `x` shows under column A, not B. Row 3 (a `" "` `raw_text`) was off screen.
+    - P05's header, sent as bold `rich_text`, is bold.
+    - P14b's empty `rich_text` cell collapses: row 2's `x` shows under column A, not B. Row 3's `" "` `raw_text` cell renders blank in its own column, with `y` under B.
 11. **A `markdown` block is stored translated**, as `[rich_text, table, rich_text]` and never as `markdown` (P11).
     - Its table has `rich_text` cells, each with its own `block_id`, and `column_settings` spelled out from the separator (`:---` becomes `{"align": "left"}`).
     - The paragraph before the table ends in a `"\n\n"` text element.
@@ -176,6 +177,8 @@ So tables get a canonical form:
 
 The canonical form is defined as the round trip through the block: `table_markdown(from_block(to_block(t)))`. Whatever read-back can't tell apart then collapses the same way on both sides: header bold, `_x_` and `*x*`, `:tada:` and 🎉, `<url>` and `url`.
 
+Links Slack makes on its own get the same treatment across the whole body (see Live check): read-back drops them, and `canonical` rewrites `[x.io](http://x.io)`, `[a@b.co](mailto:a@b.co)` and `<https://…>` to the text Slack reads back (`mrkdwn.slack_canonical_links`).
+
 A `ThreadClient.canonical(content) -> str` hook applies it, and Slack's rewrites only the tables `split_tables` would lift. `core.sync` compares `existing.content == client.canonical(desired)` and defaults to identity, so other platforms are unchanged. It still sends the doc's own content, since `post` / `edit` key staging chrome and metadata by content (`_chrome_by_content`, `_metadata_by_content`). After the first `pull`, the doc holds canonical tables.
 
 Rejected:
@@ -200,12 +203,21 @@ Rejected:
 - `sendable` rejects an oversized table.
 - Not written: a hash test across two reads of a table message. The re-reads of P01, P06, P11 and P15 returned identical blocks, so a second recorded read would be a copy of the first.
 
+### Live check (2026-12-09)
+
+One message posted to the self-DM through `SlackClient.post`: a left / center / right aligned table with bold, italic, strike, code, a link, an emoji and an empty cell, prose between, and a second table under `<!-- table: wrap=1 -->` with a `<br>`. Both tables read back exactly as `canonical` spells them.
+
+The prose didn't: Slack auto-links a bare domain it recognizes as `<http://d|d>` and an email as `<mailto:e|e>`, inside code spans too (`` `SlackClient.post` ``, since `.post` is a TLD; `README.md` and `setup.py` were left alone), and wraps a bare URL as `<url>`. It does this to a text-only message's `text` as well as to a `section`'s, so this predates tables: a doc with such a name re-edited on every sync. Read-back now keeps the text that was sent (`mrkdwn.slack_autolinked`, in `to_markdown` and in `richtext`, which also merges the code span Slack split around the link), `to_markdown` turns `<url>` into the bare URL and converts `mailto:` links, and `canonical` maps the spelled-out forms. After the fix, a re-read of the live message equals `canonical(body)`.
+
+Slack still shows the auto-link (a linked `SlackClient.post` in a code span). Sections could avoid it with `verbatim: true`, but then bare URLs would need explicit `<url>` wrapping, and a text-only message has no such switch.
+
 ## Phase 2: TS (`ts` branch)
 
 TS's `SlackClient` sends caller-built blocks and doesn't lift Markdown, so:
 
 - A `table(rows, { align?, wrap? })` builder in `src/mrkdwn.ts`, beside `section` and `image`.
-  - Cells are a `string` (→ `raw_text`; `""` → an empty `rich_text`) or a `Block` (`rich_text`, from `rich.*`).
+  - Cells are a `string` (→ `raw_text`; `""` → `" "`, since an empty `rich_text` collapses on phones, probe 10) or a `Block` (`rich_text`, from `rich.*`).
+  - Header cells (row 1) go out as bold `rich_text`, as in Python, since phones don't bold the first row.
   - `align` / `wrap` are per column; a skipped column is sent as `{}`.
   - It throws `RangeError` on uneven rows and past the row, column and 10,000-code-point limits.
   - Export it from `src/index.ts`.
@@ -220,9 +232,7 @@ Discord, Bluesky and Mastodon lints keep their table warnings. GitHub clones (`t
 
 Decided 2026-12-09: wrap by default, `<!-- table: wrap=1,3 -->` above the table, and the minimal canonical form (column-aligned would depend on display width, which isn't deterministic for CJK and emoji).
 
-Still open, on a phone:
-- **P05**: does a header sent as bold `rich_text` show bold? If not, header cells go back to plain cells.
-- **P14b**: does row 3's `" "` cell render blank in its own column? If not, an empty cell needs another spelling.
+Confirmed on a phone 2026-12-09: a header sent as bold `rich_text` is bold (P05), and a `" "` cell renders blank in its own column (P14b row 3).
 
 [table block]: https://docs.slack.dev/reference/block-kit/blocks/table-block
 [markdown block]: https://docs.slack.dev/reference/block-kit/blocks/markdown-block

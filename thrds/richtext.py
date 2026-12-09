@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 from itertools import groupby
 
-from .mrkdwn import decode_emoji, decode_entities
+from .mrkdwn import decode_emoji, decode_entities, slack_autolinked
 
 # Escape hatch. Set to `0`/`false`/`no` to fall back to parsing `text` with
 # regexes — the path this replaced, kept reachable in case a message shape
@@ -146,10 +146,29 @@ def _leaf(el: dict) -> str:
     return el.get('text', '')
 
 
+def _unlink(elements: list[dict]) -> list[dict]:
+    """``elements`` with each link Slack made on its own (`slack_autolinked`) as the text it was, merged into the
+    same-style text runs around it: Slack splits a code span around a domain it links, and rendered per run that would
+    read back as three code spans."""
+    out: list[dict] = []
+    for el in elements:
+        if el.get('type') == 'link' and slack_autolinked(el.get('url', ''), el.get('text')):
+            el = {'type': 'text', 'text': el['text'], **({'style': el['style']} if el.get('style') else {})}
+        prev = out[-1] if out else None
+        if (
+            el.get('type') == 'text' and prev is not None and prev.get('type') == 'text'
+            and (prev.get('style') or {}) == (el.get('style') or {})
+        ):
+            out[-1] = {**prev, 'text': prev.get('text', '') + el.get('text', '')}
+        else:
+            out.append(el)
+    return out
+
+
 def _section(el: dict) -> str:
     """Leaves, with consecutive same-emphasis runs wrapped as one span."""
     out = []
-    for emphasis, group in groupby(el.get('elements', []), key=_emphasis):
+    for emphasis, group in groupby(_unlink(el.get('elements', [])), key=_emphasis):
         out.append(_wrap(''.join(_leaf(c) for c in group), emphasis))
     return ''.join(out)
 
@@ -160,14 +179,14 @@ def _preformatted(el: dict) -> str:
     The content is emitted byte-for-byte — inside a code block, leading
     whitespace is data (a right-aligned size column), not indentation.
     """
-    body = ''.join(_leaf(c) for c in el.get('elements', []))
+    body = ''.join(_leaf(c) for c in _unlink(el.get('elements', [])))
     if body.endswith('\n'):
         return f'```\n{body}```'
     return f'```\n{body}\n```'
 
 
 def _quote(el: dict) -> str:
-    body = ''.join(_leaf(c) for c in el.get('elements', []))
+    body = ''.join(_leaf(c) for c in _unlink(el.get('elements', [])))
     return '\n'.join(f'> {line}' if line else '>' for line in body.split('\n'))
 
 
