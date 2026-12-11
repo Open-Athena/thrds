@@ -96,6 +96,8 @@ thrds slack permalink #foo 1783.1        # get workspace permalink URL
 
 **Tables.** A Markdown pipe table goes out as a Block Kit `table` block, in place between the paragraphs around it. Alignment comes from the separator row (`:---`, `:---:`, `---:`), and cells keep their inline Markdown: bold, italic, strike, code, links, `<@U…>` mentions, emoji, and `<br>` for a line break. thrds bolds the header row itself, since Slack's phone apps don't. Every column wraps by default (`SlackClient(table_wrap=False)`, or `table_wrap=` on `post` / `edit`, for Slack's default of scrolling sideways). A comment on the line above a table sets its own wrapping: `<!-- table: wrap -->`, `<!-- table: nowrap -->` or `<!-- table: wrap=1,3 -->` (1-based columns). Read-back writes tables in one canonical form (outer pipes, one space around each cell, a style comment only where needed), and `sync` compares against that form, so a table padded for alignment doesn't re-edit every run. Slack's limits are per table: 100 rows, 20 columns and 10,000 characters of cell text. `table_block(rows, aligns=…, wrap=…)` builds one for callers that send their own blocks. See [`specs/done/slack-tables.md`](specs/done/slack-tables.md).
 
+**Links Slack adds.** Slack makes some bare domains into links on its own, even inside a code span (`x.io`, `SlackClient.post`; `README.md` and `setup.py` stayed text in testing), and does the same to an email address or a bare URL. Read-back writes each one back as its plain text, and `sync` compares `[x.io](http://x.io)`, `[a@b.co](mailto:a@b.co)` and `<https://x.io/a>` as their plain text too, so a message containing one doesn't re-edit on every run. Slack still shows them as links.
+
 **Editable images: attached file vs. image block.** Both kinds edit in place (same `ts`, no new notification), but only an **attached file** offers Download / Save on Slack's phone apps:
 
 | | Attached file | Image block |
@@ -273,6 +275,7 @@ What each transport can do. The columns are the five sync clients — Slack (`Sl
 | Custom emoji inline in text | ✅³ | ✅³ | ✅³ | ❌ | ✅³ |
 | Labeled link (`[text](url)`, text ≠ URL) | ✅⁴ | ✅⁴ | ✅⁴ | ❌⁴ | ❌⁴ |
 | — with an emoji in the label | ⚠️⁵ | ❌⁵ | ✅⁵ | ❌ | ❌ |
+| Table (from a Markdown pipe table) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Per-message char limit | 4000⁷ | 2000 | 2000 | 300 / paragraph |
 
 ¹ Slack and Bluesky thread *implicitly*: a reply addresses the OP's own id (Slack's `thread_ts`, Bluesky's reply refs), so any message is already a thread root — there is no separate "create thread" call. Discord's thread is a distinct channel that must be `create_thread`'d off the OP (a message id isn't a channel), which is why `sync` has the `open_thread` seam that only `DiscordClient` implements.
@@ -418,7 +421,7 @@ report = apply(p, slack, dry_run=False, receipts="plan.receipts.jsonl")
 
    `plan(found, render, posts=[Post(channel, thread_ts, Desired(…), key=None)])` adds a `post` per new message, for changes that aren't 1:1 (a thread's replies switched to another style). A post's `ts` in the plan is its key (the app's, or `post-<content hash>`) until it has one. `delete_after_posts=True` makes each delete wait for every post in the plan, across runs; `atomic=True` tells a review page to apply the plan whole.
 
-   New text over 4,000 chars is planned as `post` / `edit` send it (`sendable`): beside blocks it becomes the capped fallback, and text-only it goes out as `section` blocks split at line breaks, with that fallback. It's `blocked` only when Slack can't take it: a line over 3,000 chars, or more than 50 sections.
+   New text over 4,000 chars is planned as `post` / `edit` send it (`sendable`): beside blocks it becomes the capped fallback, and text-only it goes out as `section` blocks split at line breaks, with that fallback. It's `blocked` only when Slack can't take it: a line over 3,000 chars, more than 50 sections, or a `table` block past Slack's per-table limits.
 4. **Apply:** re-reads each message first. If its content no longer matches the planned hash, the action is `stale` and nothing is written. If it already shows the new content, it's `already`. Writes are paced, 1.2 s apart by default. A repost posts the new message before deleting the old one, keeping the old message's metadata and files. Likewise every `post` runs before any `delete` (`apply_order`), and a post that fails holds the run's deletes (`pending`, with the reason), so a failure leaves a duplicate, never a loss. With `receipts`, a re-run skips what's done; a real run with posts needs them, so a re-run never posts twice. `report.posted` maps each post's key to its ts.
 
 **Same content** (`noop` when planning, `already` when applying) is compared as Slack stores a message. `&amp;` `&lt;` `&gt;` equal `&` `<` `>`, in the text and in every block string. With blocks, the blocks are what renders, and the text is only the notification fallback, so its runs of whitespace don't count but its words do. Without blocks the text must match. Also ignored: block ids, the size fields Slack adds to an image block, and a mrkdwn text's default `verbatim: false` or a plain_text's default `emoji: true`.
