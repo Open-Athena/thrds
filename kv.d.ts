@@ -1,5 +1,5 @@
 import { AvatarStore } from './avatar.js';
-import { i as SlotState, j as SlotStore } from './slots-Co6waKW5.js';
+import { i as SlotState, j as SlotStore } from './slots-C4EtAloE.js';
 import './core-BNb_OG-w.js';
 import './slack-BAoB1j3N.js';
 

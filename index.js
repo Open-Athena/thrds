@@ -626,10 +626,16 @@ async function syncSlots(client, store, thread, options = {}) {
           const parent = spec.parent;
           if (isRef(parent)) {
             parentTs = parent.ts;
+            const recorded = state.parent?.ts ?? state.thread;
+            if (recorded !== void 0 && recorded !== parent.ts) {
+              state = { slots: {} };
+              unsaved = true;
+            }
             if ("msg" in parent) {
               await reconcile(tagSlot(parent.msg, key, null), null, state.parent, { editOnly: parent.ts, ...parentFallback });
-            } else if (state.channel === void 0 && !dryRun) {
+            } else if ((state.channel === void 0 || state.thread !== parent.ts) && !dryRun) {
               state.channel = client.channel;
+              state.thread = parent.ts;
               unsaved = true;
             }
           } else {

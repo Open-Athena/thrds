@@ -1,6 +1,6 @@
 import { AvatarStore } from './avatar.js';
 import { q as RewriteReceipts } from './rewrite-BQtTgeGy.js';
-import { j as SlotStore } from './slots-Co6waKW5.js';
+import { j as SlotStore } from './slots-C4EtAloE.js';
 import './core-BNb_OG-w.js';
 import './slack-BAoB1j3N.js';
 

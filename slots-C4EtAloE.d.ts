@@ -14,6 +14,8 @@ interface SlotState {
     /** The channel the thread lives in. A run in a different channel starts a new thread there. */
     channel?: string;
     parent?: SlotRecord;
+    /** A `{ ts }` parent's ts: the thread the slots were recorded in (with a `parent` record, that's `parent.ts`). */
+    thread?: string;
     slots: Record<string, SlotRecord>;
     /** A post that started but wasn't recorded. `slot` null is the parent; `at` is epoch seconds. */
     pending?: {
