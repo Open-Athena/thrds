@@ -123,6 +123,49 @@ describe("parent modes", () => {
     ]);
   });
 
+  it("`upsert({ ts })` re-pointed: a stored parent for another ts is left be, and the given ts is edited, then recorded", async () => {
+    const { client, messages } = fakeChannel({
+      messages: [
+        { ts: "1.000000", text: "old pin", bot_id: "B_BOT" },
+        { ts: "2.000000", text: "new pin", bot_id: "B_BOT" },
+      ],
+    });
+    const store = memoryStore({ board: { parent: { ts: "1.000000", hash: "x" }, slots: {} } });
+    const a = await upsert(client, store, "board", "counts", { ts: "2.000000" });
+    const b = await upsert(client, store, "board", "counts", { ts: "2.000000" });
+    expect([a, b, messages.map((m) => [m.ts, m.text]), store.dump()["board"]]).toEqual([
+      { status: "synced", ts: "2.000000", action: "EDIT" },
+      { status: "synced", ts: "2.000000", action: "SKIP" },
+      [["1.000000", "old pin"], ["2.000000", "counts"]],
+      { channel: client.channel, parent: { ts: "2.000000", hash: msgHash(tagSlot("counts", "board", null)) }, slots: {} },
+    ]);
+  });
+
+  it("a `{ ts }` parent re-pointed: replies recorded in the old thread are left be, and post in the new one", async () => {
+    const { client, messages } = fakeChannel({
+      messages: [
+        { ts: "50.000000", text: "prompt A", user: "U_ISAAC" },
+        { ts: "60.000000", text: "prompt B", user: "U_ISAAC" },
+      ],
+    });
+    const store = memoryStore();
+    const week = (ts: string) => ({ key: "w", parent: { ts }, slots: [{ slot: "U_ANN", msg: "shipped it" }] });
+    const a = await syncSlots(client, store, week("50.000000"));
+    const b = await syncSlots(client, store, week("50.000000"));
+    const c = await syncSlots(client, store, week("60.000000"));
+    expect([kinds(a), kinds(b), kinds(c), messages.map((m) => [m.ts, m.thread_ts ?? null, m.text])]).toEqual([
+      [["POST", "U_ANN"]],
+      [["SKIP", "U_ANN"]],
+      [["POST", "U_ANN"]],
+      [
+        ["50.000000", null, "prompt A"],
+        ["60.000000", null, "prompt B"],
+        ["101.000000", "50.000000", "shipped it"],
+        ["102.000000", "60.000000", "shipped it"],
+      ],
+    ]);
+  });
+
   it("`create: false` never posts a missing parent (fleet: nowhere to keep the ts → don't post hourly)", async () => {
     const { client, calls } = fakeChannel();
     expect([await upsert(client, memoryStore(), "fleet", "3 up", { create: false }), calls.length]).toEqual([{ status: "missing", ts: "", action: null }, 0]);

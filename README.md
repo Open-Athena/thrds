@@ -205,6 +205,7 @@ await upsert(slack, store, "fleet-status", fleetMessage, { create: false }); // 
   - `{ keep: msg }`: posted once, never edited.
   - `{ ts }`: someone else's message, which we reply under.
   - `{ ts, msg }` (`upsert(…, { ts })`): an existing message we edit but never post.
+  - Point a key at a different `ts` and the old record is left be: the new message is edited (or the new thread replied in) as if the key were new.
 - **Crash-safe.** A `pending` record is saved before each post, and every post carries its key and slot in its metadata.
   - A post Slack refused clears `pending`: nothing landed.
   - A run that finds a leftover `pending` (from a timeout or crash) adopts the message that landed instead of posting it again.

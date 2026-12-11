@@ -26,3 +26,11 @@ For a `{ ts, msg }` parent, a stored `parent` whose ts differs from `parent.ts` 
 ## emoji-bot's workaround
 
 Its leaderboard key includes the ts (`leaderboard:<ts>`), so a re-pointed leaderboard gets a fresh record. That's a fine pattern either way; no change needed there once this is fixed.
+
+## Fix (done 2026-12-11)
+
+For a ref parent (`{ ts }` or `{ ts, msg }`), `pass` compares the given ts with the recorded one: `state.parent.ts`, or for a `{ ts }` parent the new `SlotState.thread` (the ts its replies were recorded under, saved on its first run). When they differ, the state starts over, as for a thread recorded in another channel: the old message and replies are left be, the given ts is edited once and recorded, and replies post into the new thread. A `{ ts }` state saved before `thread` existed can't tell, so it carries on as before and records `thread` on its next run.
+
+Tests (`tests/slots-more.test.ts`):
+- `upsert({ ts })` re-pointed: the case above. The given ts is edited, then recorded, and the next run skips; the old pin keeps its text.
+- A `{ ts }` parent re-pointed: replies recorded in the old thread stay there, and the next run posts them in the new thread.

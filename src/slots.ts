@@ -51,6 +51,8 @@ export interface SlotState {
   /** The channel the thread lives in. A run in a different channel starts a new thread there. */
   channel?: string;
   parent?: SlotRecord;
+  /** A `{ ts }` parent's ts: the thread the slots were recorded in (with a `parent` record, that's `parent.ts`). */
+  thread?: string;
   slots: Record<string, SlotRecord>;
   /** A post that started but wasn't recorded. `slot` null is the parent; `at` is epoch seconds. */
   pending?: { slot: string | null; hash: string; at: number };
@@ -466,10 +468,17 @@ export async function syncSlots(
           const parent = spec.parent;
           if (isRef(parent)) {
             parentTs = parent.ts;
+            // The key re-pointed at another message (a pin re-made by hand): start over there, leaving the old one be.
+            const recorded = state.parent?.ts ?? state.thread;
+            if (recorded !== undefined && recorded !== parent.ts) {
+              state = { slots: {} };
+              unsaved = true;
+            }
             if ("msg" in parent) {
               await reconcile(tagSlot(parent.msg, key, null), null, state.parent, { editOnly: parent.ts, ...parentFallback });
-            } else if (state.channel === undefined && !dryRun) {
+            } else if ((state.channel === undefined || state.thread !== parent.ts) && !dryRun) {
               state.channel = client.channel;
+              state.thread = parent.ts;
               unsaved = true;
             }
           } else {
