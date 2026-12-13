@@ -292,6 +292,7 @@ What each transport can do. The columns are the five sync clients — Slack (`Sl
 | Custom emoji inline in text | ✅³ | ✅³ | ✅³ | ❌ | ✅³ |
 | Labeled link (`[text](url)`, text ≠ URL) | ✅⁴ | ✅⁴ | ✅⁴ | ✅⁴ | ❌⁴ |
 | — with an emoji in the label | ⚠️⁵ | ❌⁵ | ✅⁵ | ⚠️⁵ | ❌ |
+| Strikethrough (`~~text~~`; Slack gets `~text~`) | ✅ | ✅ | ✅ | ❌ (tildes show) | ❌ (tildes show) |
 | Table (from a Markdown pipe table) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Per-message char limit | 4000⁷ | 2000 | 2000 | 300 / paragraph |
 

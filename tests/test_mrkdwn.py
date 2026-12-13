@@ -1,6 +1,8 @@
 """Tests for `thrds.mrkdwn` — local markdown → Slack mrkdwn conversion."""
 from __future__ import annotations
 
+import pytest
+
 from thrds.mrkdwn import (
     find_custom_shortcodes,
     slack_canonical_links,
@@ -301,3 +303,32 @@ def test_roundtrip_custom_emoji():
     # substitute_custom_emoji closes the loop given the name→filename map.
     back = substitute_custom_emoji(partial, {'claude': 'emoji-claude.png'})
     assert back == local
+
+
+# --- strikethrough: Slack strikes `~x~` only, and shows `~~x~~` with its tildes ---
+
+@pytest.mark.parametrize("src, expected", [
+    ("a ~~struck~~ b", "a ~struck~ b"),
+    ("**bold** and ~~two words~~", "*bold* and ~two words~"),
+    ("~~ spaced ~~", "~~ spaced ~~"),
+    ("~~~python", "~~~python"),
+    ("~~~", "~~~"),
+    ("~~open\nclose~~", "~~open\nclose~~"),
+])
+def test_to_slack_strike(src, expected):
+    assert to_slack(src) == expected
+
+
+@pytest.mark.parametrize("src, expected", [
+    ("a ~struck~ b", "a ~~struck~~ b"),
+    ("about ~5 min, ~10 min", "about ~5 min, ~10 min"),
+    ("https://x.io/~u/~v", "https://x.io/~u/~v"),
+    ("a~b~c", "a~b~c"),
+])
+def test_to_markdown_strike(src, expected):
+    assert to_markdown(src) == expected
+
+
+def test_roundtrip_strike():
+    src = "Was ~~Tuesday~~, now **Friday**."
+    assert to_markdown(to_slack(src)) == src

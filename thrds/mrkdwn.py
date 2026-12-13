@@ -14,6 +14,7 @@ Handled today:
 - ``**bold**`` → ``*bold*``. Slack uses single-asterisk bold; double-asterisk
   renders literally.
 - ``*italic*`` → ``_italic_``. Slack's single-asterisk means bold.
+- ``~~strike~~`` → ``~strike~``. Slack shows ``~~strike~~`` with its tildes.
 - Standard emoji (``:left_right_arrow:`` etc.): unicode ↔ shortcode via the
   ``emoji`` package on pull. Slack HTML-encodes unicode emoji into shortcode
   form on storage, so this closes the pull-side roundtrip.
@@ -28,7 +29,6 @@ Intentionally not handled:
 
 - Backticks: same in both.
 - Bulleted lists (``- item``): Slack renders ``-`` bullets fine as-is.
-- ``~~strike~~`` → ``~strike~``: not used in current docs; add on demand.
 """
 from __future__ import annotations
 
@@ -60,6 +60,10 @@ _MD_ITALIC = re.compile(
     r'(?<![*\w])\*(?!\*)([^*\s\n](?:[^*\n]*[^*\s\n])?)\*(?![*\w])'
 )
 
+# `~~strike~~`: inner content starts and ends with a non-space, non-`~` char and has no newline, so a `~~~` fence line
+# and `~~ spaced ~~` (not strikethrough in GFM either) are left alone.
+_MD_STRIKE = re.compile(r'~~([^~\s](?:[^~\n]*[^~\s])?)~~')
+
 
 def to_slack(text: str) -> str:
     """Convert local markdown formatting to Slack mrkdwn.
@@ -74,12 +78,13 @@ def to_slack(text: str) -> str:
     3. Italic BEFORE bold — the ``**bold**`` rewrite emits ``*bold*`` (single
        asterisks), which would otherwise be re-matched by the italic pattern.
        Doing italic first, using ``(?<!\\*)`` guards, keeps the two disjoint.
-    4. Bold last.
+    4. Bold, then strikethrough (``~~x~~`` → ``~x~``; independent of the asterisks).
     """
     text = _MD_EMOJI_IMG.sub(r':\1:', text)
     text = _MD_LINK.sub(r'<\2|\1>', text)
     text = _MD_ITALIC.sub(r'_\1_', text)
     text = _MD_BOLD.sub(r'*\1*', text)
+    text = _MD_STRIKE.sub(r'~\1~', text)
     return text
 
 
@@ -128,6 +133,11 @@ _SLACK_BOLD = re.compile(
 # span across half the URL. Same shape as `*bold*` otherwise.
 _SLACK_ITALIC = re.compile(
     r'(?<!\w)_([^\s_\n](?:[^_\n]*[^\s_\n])?)_(?!\w)'
+)
+
+# `~strike~` (Slack side), with the same guards as `*bold*`: `~5 min, ~10 min` and `x.io/~u/~v` aren't struck.
+_SLACK_STRIKE = re.compile(
+    r'(?<![~\w])~([^\s~\n](?:[^~\n]*[^\s~\n])?)~(?![~\w])'
 )
 
 
@@ -224,6 +234,7 @@ def to_markdown(text: str) -> str:
     - ``*bold*`` → ``**bold**``. Slack's single-star always means bold.
     - ``_italic_`` → ``*italic*``. Local convention uses single-star italic
       (which we send as ``_italic_`` on the wire; this is the reverse).
+    - ``~strike~`` → ``~~strike~~``.
     - ``:name:`` (standard emoji only) → unicode via ``emoji.emojize``.
       Variation selectors stripped for a bare-codepoint roundtrip. Custom
       workspace emoji (``:claude:`` etc.) don't match any standard alias,
@@ -241,6 +252,7 @@ def to_markdown(text: str) -> str:
     text = _SLACK_LINK.sub(_slack_link_to_md, text)
     text = _SLACK_BOLD.sub(r'**\1**', text)
     text = _SLACK_ITALIC.sub(r'*\1*', text)
+    text = _SLACK_STRIKE.sub(r'~~\1~~', text)
     text = decode_entities(text)
     text = decode_emoji(text)
     return text
