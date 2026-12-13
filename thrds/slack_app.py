@@ -41,10 +41,14 @@ SET_PATHS: tuple[tuple[str, ...], ...] = (
     ("settings", "event_subscriptions", "user_events"),
 )
 
-# Keys `apps.manifest.export` adds that a hand-written manifest leaves out: dropped from both sides before diffing.
-EXPORT_ONLY: tuple[tuple[str, ...], ...] = (
-    ("_metadata",),  # the manifest schema version (`major_version`, `minor_version`)
-)
+# Keys `apps.manifest.export` fills in with their defaults, which a hand-written manifest leaves out (seen exporting a
+# live app, 2026-12-13; the export had no `_metadata`, despite the docs' example). Normalizing drops one from either
+# side only while it holds this default, so a file that sets it, or an app changed in the web UI, still diffs.
+EXPORT_DEFAULTS: dict[tuple[str, ...], object] = {
+    ("oauth_config", "pkce_enabled"): False,  # PKCE on the app's OAuth flow
+    ("settings", "app_level_token_rotation_enabled"): False,  # rotation of app-level (`xapp-`) tokens
+    ("settings", "is_mcp_enabled"): False,  # not in the manifest reference yet
+}
 
 
 def _now() -> float:
@@ -262,12 +266,12 @@ def _parent(m: dict, path: tuple[str, ...]) -> dict | None:
 
 
 def normalize(manifest: dict) -> dict:
-    """A copy without the `EXPORT_ONLY` keys, with the `SET_PATHS` lists sorted."""
+    """A copy without the `EXPORT_DEFAULTS` keys that hold their default, with the `SET_PATHS` lists sorted."""
     m = copy.deepcopy(manifest)
-    for path in EXPORT_ONLY:
+    for path, default in EXPORT_DEFAULTS.items():
         parent = _parent(m, path)
-        if parent is not None:
-            parent.pop(path[-1], None)
+        if parent is not None and path[-1] in parent and parent[path[-1]] == default:
+            del parent[path[-1]]
     for path in SET_PATHS:
         parent = _parent(m, path)
         if parent is not None and isinstance(parent.get(path[-1]), list):

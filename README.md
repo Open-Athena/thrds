@@ -163,7 +163,7 @@ A repo that posts to Slack can commit its app's `slack-manifest.yml` and treat i
 slck app login            # once per workspace: paste a configuration refresh token (hidden prompt, or -s for stdin)
 slck app link A0123456789 # tie slack-manifest.yml to an app made in the web UI (writes its header line)
 slck app export -o slack-manifest.yml A0123456789  # or bootstrap the file from the live app
-slck app diff             # live → local, after normalizing (scope order, export-only keys); exit 1 on drift
+slck app diff             # live → local, ignoring scope order and the defaults the export fills in; exit 1 on drift
 slck app apply [-n] [-y]  # validate, show the diff, confirm, update the app
 slck app create           # new app from the file; prints the install URL and the steps with no API
 ```

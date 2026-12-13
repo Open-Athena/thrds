@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from tests.http_fakes import Resp
@@ -33,28 +34,21 @@ TEAM = "T0000000001"
 USER = "U0000000001"
 APP = "A0000000001"
 
-EXPORT = {
-    "_metadata": {"major_version": 1, "minor_version": 1},
-    "display_information": {
-        "name": "Rides Bot",
-        "description": "Ridership updates",
-        "background_color": "#1a1a2e",
-    },
-    "features": {"bot_user": {"display_name": "Rides Bot", "always_online": True}},
-    "oauth_config": {"scopes": {"bot": ["chat:write", "chat:write.customize", "channels:history"]}},
-    "settings": {"org_deploy_enabled": False, "socket_mode_enabled": False, "token_rotation_enabled": False},
-}
+# A live app's export (`slck app export`, 2026-12-13): Slack fills in `pkce_enabled`, `is_mcp_enabled` and
+# `app_level_token_rotation_enabled`, all false, and sends no `_metadata`.
+EXPORT = json.loads((Path(__file__).parent / "fixtures" / "slack-app" / "path-data-export.json").read_text())
 
-# Matches `EXPORT` (scopes in another order, no `_metadata`), with comments, as people commit them.
+# The committed manifest `EXPORT` came from: scopes in another order, with comments, without the defaults the
+# export fills in.
 LOCAL = """\
-# Notifications bot.
+# Notifications for the PATH ridership data.
 display_information:
-  name: Rides Bot
-  description: Ridership updates
+  name: PATH Data
+  description: PATH ridership data updates from pa.hccs.dev
   background_color: "#1a1a2e"
 features:
   bot_user:
-    display_name: Rides Bot
+    display_name: PATH Data
     always_online: true
 oauth_config:
   scopes:
@@ -244,10 +238,35 @@ def test_with_header_prepends_or_replaces():
 # Diffing
 
 
-def test_diff_ignores_scope_order_and_metadata():
-    local = {**EXPORT, "oauth_config": {"scopes": {"bot": ["channels:history", "chat:write.customize", "chat:write"]}}}
-    del local["_metadata"]
-    assert diff(EXPORT, local, "slack-manifest.yml") == []
+def test_diff_ignores_scope_order_and_filled_in_defaults():
+    assert diff(EXPORT, yaml.safe_load(LOCAL), "slack-manifest.yml") == []
+
+
+def test_diff_shows_a_filled_in_key_off_its_default():
+    """Dropping `pkce_enabled` etc. only while they're false: a file that turns one on, or an app that has one on
+    (changed in the web UI), still diffs."""
+    local = yaml.safe_load(LOCAL)
+    local["oauth_config"]["pkce_enabled"] = True
+    live = {**EXPORT, "settings": {**EXPORT["settings"], "is_mcp_enabled": True}}
+    assert diff(live, local, "slack-manifest.yml") == [
+        "--- live\n",
+        "+++ slack-manifest.yml\n",
+        "@@ -7,13 +7,13 @@\n",
+        "     always_online: true\n",
+        "     display_name: PATH Data\n",
+        " oauth_config:\n",
+        "+  pkce_enabled: true\n",
+        "   scopes:\n",
+        "     bot:\n",
+        "     - channels:history\n",
+        "     - chat:write\n",
+        "     - chat:write.customize\n",
+        " settings:\n",
+        "-  is_mcp_enabled: true\n",
+        "   org_deploy_enabled: false\n",
+        "   socket_mode_enabled: false\n",
+        "   token_rotation_enabled: false\n",
+    ]
 
 
 def test_diff_shows_only_the_real_change():
@@ -341,7 +360,7 @@ def test_validate_prints_problems(env, monkeypatch):
     ]) + "\n")
     [call] = slack.calls
     assert (call.endpoint, call.form["app_id"], json.loads(call.form["manifest"])["display_information"]["name"]) == (
-        "apps.manifest.validate", APP, "Rides Bot",
+        "apps.manifest.validate", APP, "PATH Data",
     )
 
 
@@ -459,7 +478,7 @@ def test_link_checks_the_app_then_writes_the_header(env, monkeypatch):
     path = write_local(header=False)
     slack = fake(monkeypatch, {"apps.manifest.export": {"ok": True, "manifest": EXPORT}})
     r = run("link", APP)
-    assert (r.exit_code, r.stdout) == (0, f"slack-manifest.yml: linked to Rides Bot ({APP}) in {TEAM}\n")
+    assert (r.exit_code, r.stdout) == (0, f"slack-manifest.yml: linked to PATH Data ({APP}) in {TEAM}\n")
     assert path.read_text() == f"# thrds-slack-app: {APP} {TEAM}\n{LOCAL}"
     assert slack.endpoints == ["apps.manifest.export"]
 
@@ -479,9 +498,9 @@ def test_export_prints_the_header_then_slack_order(env, monkeypatch):
     r = run("export", APP)
     assert (r.exit_code, r.stdout.splitlines()[:6]) == (0, [
         f"# thrds-slack-app: {APP} {TEAM}",
-        "_metadata:",
-        "  major_version: 1",
-        "  minor_version: 1",
         "display_information:",
-        "  name: Rides Bot",
+        "  name: PATH Data",
+        "  description: PATH ridership data updates from pa.hccs.dev",
+        "  background_color: '#1a1a2e'",
+        "features:",
     ])

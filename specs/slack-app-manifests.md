@@ -15,11 +15,18 @@
     - Errors carry Slack's error code and response, never the request (the manifest, the refresh token).
     - `apply -n` exits 0; `diff` is the exit-code check. `apply` with nothing to change says so on stderr and exits 0.
     - Expiry times print in UTC, e.g. `2026-12-13T06:26Z (in 12h 0m)`.
-    - `EXPORT_ONLY` holds only `_metadata`, taken from the docs' example export. The live export decides the rest.
-- **Phase 2, open:** the [live check](#live-check), which needs a configuration token. Then:
-  - Settle `EXPORT_ONLY` from PATH Data's real export.
-  - Commit that export, scrubbed, as a test fixture.
-  - Confirm the settings-page URLs printed after `apply` and `create` (`/general`, `/oauth`, `/install-on-team`).
+- **Phase 2, read-only half done (2026-12-13):** the [live check](#live-check) against PATH Data, steps 1–2.
+  - Built:
+    - `EXPORT_DEFAULTS` replaces the guessed `EXPORT_ONLY`; see [Normalizing](#normalizing-for-diff-and-apply).
+    - `tests/fixtures/slack-app/path-data-export.json` is PATH Data's real export. It holds no secrets: name, description, color, scopes and booleans.
+  - Confirmed live:
+    - `login`: mode 600 for the file, 700 for the dir.
+    - `export`, `validate`, `link` and `diff`: exit 0 once `EXPORT_DEFAULTS` is applied.
+    - The settings-page URLs:
+      - `/general` is Basic Information.
+      - `/oauth` is OAuth & Permissions.
+      - `/install-on-team` is "Installed App Settings", with the Reinstall button and the bot token.
+  - Open: step 3, writing to a live app (`apply` or `create`), which waits on Ryan's go-ahead.
 
 ## Why
 
@@ -83,7 +90,10 @@ All under `thrds slack app`, reachable as `slck app …`. Put the click group in
 Compare parsed structures, not text: the committed file has comments, the export doesn't, and Slack may fill in defaults. Normalize both sides the same way, dump each with `yaml.safe_dump(sort_keys=True)`, and diff with `difflib.unified_diff`, labeled `live` and the manifest's path.
 
 - Sort the lists that are really sets: `oauth_config.scopes.{bot,user}`, `oauth_config.redirect_urls`, and `settings.event_subscriptions.{bot_events,user_events}`.
-- Don't guess which keys Slack adds on export. Export PATH Data first and diff it against path's committed manifest. Drop exactly the export-only keys that turn up (`_metadata` probably among them), as a named list with a comment per key. Commit that export as a test fixture; manifests hold no secrets, but check anyway.
+- Drop the keys Slack fills in on export, but only while they hold Slack's default. These are `EXPORT_DEFAULTS` in `thrds/slack_app.py`, with a comment per key.
+  - PATH Data's real export (2026-12-13) added three keys its committed manifest doesn't have, all `false`: `oauth_config.pkce_enabled`, `settings.is_mcp_enabled` and `settings.app_level_token_rotation_enabled`. It had no `_metadata`, though the docs' example export does.
+  - The plan was to drop the export-only keys from both sides outright. But then a file that sets `pkce_enabled: true` would diff as equal, and `apply` would never send it. An app changed in the web UI would hide the same way. Dropping a key only at its default keeps both cases visible.
+  - PATH Data's export is the test fixture `tests/fixtures/slack-app/path-data-export.json`.
 
 ### Next steps after `apply` and `create`
 
@@ -130,15 +140,16 @@ Use mocked HTTP, as in `tests/http_fakes.py`, with exact-equality assertions on 
 2. In `~/c/hccs/path`, run `slck app link <PATH Data's app ID>`, then `slck app diff`.
    - Expect exit 0.
    - If there's drift, show it and ask whether to fix the file or the app.
+   - Result (2026-12-13): the first `diff` showed only the three filled-in defaults (see [Normalizing](#normalizing-for-diff-and-apply)). After handling them, `diff` and `validate` exit 0. `link` wrote the header line, which is left uncommitted in path.
 3. Write to a live app only with Ryan's go-ahead. Either:
    - `apply` a one-word `description` change to PATH Data, then change it back.
-   - Use `create` for the HBT app, which doesn't exist yet (`~/c/hccs/hbt/specs/slack-app.md`).
+   - Use `create` for a new app. The HBT app already exists now (HBT Data), so `create` would need a different app.
 
 ## Where it's used
 
-- **path**: has `slack-manifest.yml`; needs the header line (`link`).
-- **ctbk**: manifest committed locally in `aacfce5e`, not pushed yet. The app isn't created yet. If it's made through the web UI first, `link` it afterwards.
-- **hbt**: `specs/slack-app.md`; the app isn't created yet.
+- **path**: linked (2026-12-13); the header line is uncommitted in path.
+- **ctbk**: manifest committed locally in `aacfce5e`, not pushed yet. The app exists now: it was in the HCCS apps list on 2026-12-13. `link` it.
+- **hbt**: `specs/slack-app.md`. The app exists now as HBT Data, also in the apps list on 2026-12-13. `link` it, or `export` a manifest from it.
 - **nj-crashes** (Crash Bot): no committed manifest. `slck app export -o slack-manifest.yml` bootstraps it.
 
 [path-manifest]: https://github.com/hudcostreets/path/blob/main/slack-manifest.yml
