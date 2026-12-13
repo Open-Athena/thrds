@@ -360,3 +360,30 @@ def test_entities_are_decoded_in_urls():
 
 def test_entities_are_decoded_in_text():
     assert render(_rt(_sec(_t('a &amp; b &lt;c&gt;')))) == 'a & b <c>'
+
+
+def _list(*items: dict, **kw) -> dict:
+    return {'type': 'rich_text_list', 'elements': list(items), 'style': 'bullet', 'indent': 0, **kw}
+
+
+def test_text_after_a_list_or_quote_is_its_own_paragraph():
+    """A line of text right after a list item or quote would continue it in Markdown; Slack shows it on its own."""
+    quote = {'type': 'rich_text_quote', 'elements': [_t('q')]}
+    assert render(_rt(_list(_sec(_t('a'))), _sec(_t('\n')), _sec(_t('after list')))) == '- a\n\nafter list'
+    assert render(_rt(quote, _sec(_t('\nafter quote')))) == '> q\n\nafter quote'
+    assert render(_rt(_list(_sec(_t('a'))), _sec(_t('\n')), _list(_sec(_t('b')), style='ordered'))) == '- a\n1. b'
+
+
+def test_ordered_list_numbers_from_offset():
+    assert render(_rt(_list(_sec(_t('e')), _sec(_t('f')), style='ordered', offset=4))) == '5. e\n6. f'
+
+
+def test_checked_item_keeps_partial_strike():
+    """Only strike over a checked item's whole text is Slack's; strike on part of it was the author's."""
+    item = {**_sec(_t('keep '), _t('this', strike=True)), 'checked': True}
+    assert render(_rt(_list(item, checklist=True))) == '- [x] keep ~~this~~'
+
+
+def test_fence_language():
+    pre = {'type': 'rich_text_preformatted', 'elements': [_t('x = 1')], 'language': 'python'}
+    assert render(_rt(pre)) == '```python\nx = 1\n```'

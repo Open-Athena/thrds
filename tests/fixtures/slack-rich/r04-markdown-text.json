@@ -1,0 +1,126 @@
+{
+ "name": "r04-markdown-text",
+ "token": "User",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "markdown_text": "## R04 `markdown_text` argument\n\n- a\n  - b\n\n---\n\n- [x] done",
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1797131440.114709",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1797131440.114709",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "R04 markdown_text argument • a\n    ◦ b\n • ~done~",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "header",
+      "block_id": "S9zz6g",
+      "text": {
+       "type": "plain_text",
+       "text": "R04 markdown_text argument",
+       "emoji": true
+      },
+      "level": 2
+     },
+     {
+      "type": "rich_text",
+      "block_id": "JfS/Pk",
+      "elements": [
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "a"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 0
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "b"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 1
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "divider",
+      "block_id": "iikQaZ"
+     },
+     {
+      "type": "rich_text",
+      "block_id": "JlEg4y",
+      "elements": [
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "done",
+            "style": {
+             "strike": true
+            }
+           }
+          ],
+          "checked": true
+         }
+        ],
+        "style": "bullet",
+        "indent": 0,
+        "checklist": true
+       }
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": false
+  }
+ ],
+ "ts": "1797131440.114709",
+ "channel": "D0000000001"
+}

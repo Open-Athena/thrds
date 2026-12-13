@@ -1,0 +1,215 @@
+{
+ "name": "r02-header-levels",
+ "token": "User",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "R02 header levels",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "R02 header, no level"
+      }
+     },
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 1"
+      },
+      "level": 1
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 1."
+      }
+     },
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 2"
+      },
+      "level": 2
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 2."
+      }
+     },
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 3"
+      },
+      "level": 3
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 3."
+      }
+     },
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 4"
+      },
+      "level": 4
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 4."
+      }
+     },
+     {
+      "type": "divider"
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After a divider."
+      }
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1797131433.706469",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1797131433.706469",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "R02 header levels",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "header",
+      "block_id": "yoFfU",
+      "text": {
+       "type": "plain_text",
+       "text": "R02 header, no level",
+       "emoji": true
+      }
+     },
+     {
+      "type": "header",
+      "block_id": "aUaFo",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 1",
+       "emoji": true
+      },
+      "level": 1
+     },
+     {
+      "type": "section",
+      "block_id": "QElBX",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 1.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "header",
+      "block_id": "dw61h",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 2",
+       "emoji": true
+      },
+      "level": 2
+     },
+     {
+      "type": "section",
+      "block_id": "H3+61",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 2.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "header",
+      "block_id": "0sHjt",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 3",
+       "emoji": true
+      },
+      "level": 3
+     },
+     {
+      "type": "section",
+      "block_id": "+N8D/",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 3.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "header",
+      "block_id": "MYECp",
+      "text": {
+       "type": "plain_text",
+       "text": "Level 4",
+       "emoji": true
+      },
+      "level": 4
+     },
+     {
+      "type": "section",
+      "block_id": "7nrgV",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Under level 4.",
+       "verbatim": false
+      }
+     },
+     {
+      "type": "divider",
+      "block_id": "tqQbA"
+     },
+     {
+      "type": "section",
+      "block_id": "Ro+CR",
+      "text": {
+       "type": "mrkdwn",
+       "text": "After a divider.",
+       "verbatim": false
+      }
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1797131433.706469",
+ "channel": "D0000000001"
+}

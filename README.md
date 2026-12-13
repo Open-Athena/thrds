@@ -98,6 +98,8 @@ thrds slack permalink #foo 1783.1        # get workspace permalink URL
 
 **Links Slack adds.** Slack makes some bare domains into links on its own, even inside a code span (`x.io`, `SlackClient.post`; `README.md` and `setup.py` stayed text in testing), and does the same to an email address or a bare URL. Read-back writes each one back as its plain text, and `sync` compares `[x.io](http://x.io)`, `[a@b.co](mailto:a@b.co)` and `<https://x.io/a>` as their plain text too, so a message containing one doesn't re-edit on every run. Slack still shows them as links.
 
+**Headings, dividers and task lists.** Slack stores a Markdown heading (from a `markdown` block, or rich text pasted into its composer) as a `header` block with a `level`, and `---` as a `divider` block, splitting the rest into several `rich_text` blocks. Read-back takes every block in order: a `header` as a `#` heading of its level, a `divider` as `---`, a checklist as `- [ ]` / `- [x]`, and a code block with its language. Sending them is not done yet: a doc's `#` heading or `---` still goes out as literal mrkdwn text.
+
 **Editable images: attached file vs. image block.** Both kinds edit in place (same `ts`, no new notification), but only an **attached file** offers Download / Save on Slack's phone apps:
 
 | | Attached file | Image block |

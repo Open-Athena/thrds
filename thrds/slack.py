@@ -178,13 +178,22 @@ def _tables_as_text(segments: list[str | Table]) -> str:
     return '\n\n'.join(table_markdown(seg, comment=False) if isinstance(seg, Table) else seg for seg in segments)
 
 
-def _markdown_with_tables(blocks: list[dict], table_wrap: bool) -> str:
-    """The body of a message carrying ``table`` blocks, block by block in order, joined by blank lines.
+def _block_by_block(blocks: list[dict]) -> bool:
+    """Whether a message's body has to be read block by block (`_markdown_by_block`): it has a ``table``, ``header``
+    or ``divider`` block, or more than one ``rich_text`` block (Slack splits a ``markdown`` block's translation, or a
+    pasted message, around its headers, dividers and tables)."""
+    kinds = [b.get("type") for b in blocks]
+    return any(k in ("table", "header", "divider") for k in kinds) or kinds.count("rich_text") > 1
+
+
+def _markdown_by_block(blocks: list[dict], table_wrap: bool) -> str:
+    """A message's body block by block in order, joined by blank lines.
 
     thrds' own (`SlackClient._lift_tables`): runs of ``section`` mrkdwn → Markdown, a draft's chrome line split off
     the last run, and each table → a Markdown table (`thrds.tableblock`). Foreign ones (a pasted table, a ``markdown``
     block, the Slack MCP) carry ``rich_text`` blocks instead of sections, rendered with `thrds.richtext`; their tables
-    render the same way. A table's style comment is written where it differs from ``table_wrap``."""
+    render the same way. A table's style comment is written where it differs from ``table_wrap``. A ``header`` reads
+    back as a heading of its ``level`` (``#`` when it has none), a ``divider`` as ``---``."""
     foreign = any(b.get("type") == "rich_text" for b in blocks)
     parts: list[str] = []
     run: list[str] = []
@@ -206,6 +215,12 @@ def _markdown_with_tables(blocks: list[dict], table_wrap: bool) -> str:
         if kind == "table":
             flush(False)
             parts.append(table_markdown(table_from_block(b), wrap=table_wrap))
+        elif kind == "header":
+            flush(False)
+            parts.append(f'{"#" * (b.get("level") or 1)} {(b.get("text") or {}).get("text", "")}')
+        elif kind == "divider":
+            flush(False)
+            parts.append("---")
         elif kind == "section" and not foreign and (b.get("text") or {}).get("text"):
             run.append(b["text"]["text"])
         elif kind == "rich_text":
@@ -805,9 +820,10 @@ class SlackClient:
         after the body (a `thrds_bust` param comes off as a `{bust}` suffix),
         so pulled content round-trips `specs/editable-image-blocks.md` syntax.
 
-        A message with ``table`` blocks reads block by block instead (`_markdown_with_tables`): its tables in place,
-        written as Markdown tables, with a style comment where their wrapping differs from ``table_wrap``. See
-        `specs/done/slack-tables.md`.
+        A message with ``table``, ``header`` or ``divider`` blocks, or several ``rich_text`` blocks, reads block by
+        block instead (`_markdown_by_block`): tables written as Markdown tables, with a style comment where their
+        wrapping differs from ``table_wrap`` (`specs/done/slack-tables.md`), headers as ``#`` headings, dividers as
+        ``---``.
         """
         blocks = m.get("blocks") or []
         image_lines = [
@@ -820,8 +836,8 @@ class SlackClient:
             if b.get("type") == "section" and (b.get("text") or {}).get("text")
         ]
         body: str | None = None
-        if any(b.get("type") == "table" for b in blocks):
-            body = _markdown_with_tables(blocks, table_wrap)
+        if _block_by_block(blocks):
+            body = _markdown_by_block(blocks, table_wrap)
         elif len(sections) == 1 or (sections and not any(b.get("type") == "rich_text" for b in blocks)):
             # One of our posts: a body over the section limit spans several (`section_blocks`, split at blank lines).
             body = _slack_to_md(split_chrome("\n\n".join(b["text"]["text"] for b in sections))[0])

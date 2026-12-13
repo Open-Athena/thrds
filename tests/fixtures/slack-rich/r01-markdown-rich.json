@@ -1,0 +1,377 @@
+{
+ "name": "r01-markdown-rich",
+ "token": "User",
+ "steps": [
+  {
+   "method": "chat.postMessage",
+   "request": {
+    "channel": "U0000000001",
+    "text": "R01 markdown block: headings, lists, tasks, divider, code language",
+    "blocks": [
+     {
+      "type": "markdown",
+      "text": "# R01 H1 heading\n\n## H2 heading\n\n### H3 heading\n\n#### H4 heading\n\nA paragraph with ~~strike~~, **bold**, *italic* and `code`.\n\n- bullet\n  - nested bullet\n    - deeper bullet\n- back out\n\n1. one\n2. two\n   1. nested ordered\n3. three\n\n- [ ] open task\n- [x] done task\n\n---\n\n```python\nprint(\"hi\")\n```\n\n> a quote\n\nAfter everything."
+     }
+    ],
+    "unfurl_links": false,
+    "unfurl_media": false
+   },
+   "response": {
+    "ok": true,
+    "error": null,
+    "ts": "1797131430.506289",
+    "channel": "D0000000001",
+    "warning": null,
+    "response_metadata": null
+   },
+   "stored": {
+    "user": "U0000000001",
+    "type": "message",
+    "ts": "1797131430.506289",
+    "bot_id": "B0000000001",
+    "app_id": "A0000000001",
+    "text": "R01 markdown block: headings, lists, tasks, divider, code language",
+    "team": "T0000000001",
+    "blocks": [
+     {
+      "type": "header",
+      "block_id": "ePLX7I",
+      "text": {
+       "type": "plain_text",
+       "text": "R01 H1 heading",
+       "emoji": true
+      },
+      "level": 1
+     },
+     {
+      "type": "header",
+      "block_id": "mD2/MM",
+      "text": {
+       "type": "plain_text",
+       "text": "H2 heading",
+       "emoji": true
+      },
+      "level": 2
+     },
+     {
+      "type": "header",
+      "block_id": "HAG2Lk",
+      "text": {
+       "type": "plain_text",
+       "text": "H3 heading",
+       "emoji": true
+      },
+      "level": 3
+     },
+     {
+      "type": "header",
+      "block_id": "FfywKq",
+      "text": {
+       "type": "plain_text",
+       "text": "H4 heading",
+       "emoji": true
+      },
+      "level": 4
+     },
+     {
+      "type": "rich_text",
+      "block_id": "ZK9rlX",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "A paragraph with "
+         },
+         {
+          "type": "text",
+          "text": "strike",
+          "style": {
+           "strike": true
+          }
+         },
+         {
+          "type": "text",
+          "text": ", "
+         },
+         {
+          "type": "text",
+          "text": "bold",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": ", "
+         },
+         {
+          "type": "text",
+          "text": "italic",
+          "style": {
+           "italic": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " and "
+         },
+         {
+          "type": "text",
+          "text": "code",
+          "style": {
+           "code": true
+          }
+         },
+         {
+          "type": "text",
+          "text": "."
+         },
+         {
+          "type": "text",
+          "text": "\n\n"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "bullet"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 0
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "nested bullet"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 1
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "deeper bullet"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 2
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "back out"
+           }
+          ]
+         }
+        ],
+        "style": "bullet",
+        "indent": 0
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "one"
+           }
+          ]
+         },
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "two"
+           }
+          ]
+         }
+        ],
+        "style": "ordered",
+        "indent": 0
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "nested ordered"
+           }
+          ]
+         }
+        ],
+        "style": "ordered",
+        "indent": 1
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "three"
+           }
+          ]
+         }
+        ],
+        "style": "ordered",
+        "indent": 0
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_list",
+        "elements": [
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "open task"
+           }
+          ],
+          "checked": false
+         },
+         {
+          "type": "rich_text_section",
+          "elements": [
+           {
+            "type": "text",
+            "text": "done task",
+            "style": {
+             "strike": true
+            }
+           }
+          ],
+          "checked": true
+         }
+        ],
+        "style": "bullet",
+        "indent": 0,
+        "checklist": true
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "divider",
+      "block_id": "KpU8gI"
+     },
+     {
+      "type": "rich_text",
+      "block_id": "evQ05J",
+      "elements": [
+       {
+        "type": "rich_text_preformatted",
+        "elements": [
+         {
+          "type": "text",
+          "text": "print(\"hi\")"
+         }
+        ],
+        "language": "python"
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_quote",
+        "elements": [
+         {
+          "type": "text",
+          "text": "a quote"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\n"
+         },
+         {
+          "type": "text",
+          "text": "After everything."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "blocks_equal": false,
+   "text_equal": true
+  }
+ ],
+ "ts": "1797131430.506289",
+ "channel": "D0000000001"
+}

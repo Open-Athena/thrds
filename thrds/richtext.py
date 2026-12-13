@@ -49,6 +49,8 @@ _LIST_INDENT = '    '
 # Blocks that start their own line. Sections carry their own newlines; these
 # don't, so a separator has to be inserted before them.
 _BLOCK_LEVEL = ('rich_text_list', 'rich_text_preformatted', 'rich_text_quote')
+# Block-level elements a following line of text would continue in Markdown.
+_LAZY = ('rich_text_list', 'rich_text_quote')
 
 
 def _emphasis(el: dict) -> tuple[bool, bool, bool]:
@@ -180,9 +182,10 @@ def _preformatted(el: dict) -> str:
     whitespace is data (a right-aligned size column), not indentation.
     """
     body = ''.join(_leaf(c) for c in _unlink(el.get('elements', [])))
+    lang = el.get('language') or ''
     if body.endswith('\n'):
-        return f'```\n{body}```'
-    return f'```\n{body}\n```'
+        return f'```{lang}\n{body}```'
+    return f'```{lang}\n{body}\n```'
 
 
 def _quote(el: dict) -> str:
@@ -197,14 +200,32 @@ def _list(el: dict) -> str:
     regex path leaks bullet characters into docs (visible today in
     ``03-cw-mpu.md``). The tree says ``rich_text_list`` and leaves the marker
     to us, so the local dialect survives the round trip.
+
+    A ``checklist`` list's items read back as ``- [ ]`` / ``- [x]`` (their ``checked``), and an ordered list numbers
+    from its ``offset`` + 1.
     """
     ordered = el.get('style') == 'ordered'
+    checklist = el.get('checklist', False)
     pad = _LIST_INDENT * el.get('indent', 0)
     lines = []
-    for i, item in enumerate(el.get('elements', []), start=1):
+    for i, item in enumerate(el.get('elements', []), start=el.get('offset', 0) + 1):
         marker = f'{i}. ' if ordered else '- '
+        if checklist:
+            marker += '[x] ' if item.get('checked') else '[ ] '
+            if item.get('checked'):
+                item = _unstrike(item)
         lines.append(f'{pad}{marker}{_section(item)}')
     return '\n'.join(lines)
+
+
+def _unstrike(item: dict) -> dict:
+    """A checked task item without the strikethrough Slack puts on all of its text (``- [x] done`` sent as Markdown
+    is stored struck). Strike on only part of the item was the author's, and stays."""
+    leaves = item.get('elements', [])
+    if not leaves or not all((c.get('style') or {}).get('strike') for c in leaves):
+        return item
+    plain = [{**c, 'style': {k: v for k, v in c['style'].items() if k != 'strike'}} for c in leaves]
+    return {**item, 'elements': [{k: v for k, v in c.items() if k != 'style' or v} for c in plain]}
 
 
 _RENDERERS = {
@@ -230,6 +251,7 @@ def render(blocks: list[dict] | None) -> str | None:
 def render_elements(elements: list[dict]) -> str:
     """Markdown for one ``rich_text`` block's ``elements``: a message's, or a ``table`` cell's."""
     out: list[str] = []
+    prev: str | None = None
     for el in elements:
         kind = el.get('type')
         # A list or fenced block starts a line of its own, and Slack emits
@@ -238,7 +260,17 @@ def render_elements(elements: list[dict]) -> str:
         if kind in _BLOCK_LEVEL and out and not out[-1].endswith('\n'):
             out.append('\n')
         renderer = _RENDERERS.get(kind)
-        out.append(renderer(el) if renderer else _section(el))
+        text = renderer(el) if renderer else _section(el)
+        if prev in _LAZY and kind not in _BLOCK_LEVEL:
+            # Text on the line after a list item or quote would continue it in Markdown ("lazy continuation"), where
+            # Slack shows a paragraph of its own: start it after a blank line. Slack's own line break before it
+            # (a leading `\n`) is that break; a section of only newlines adds nothing.
+            text = text.lstrip('\n')
+            if not text:
+                continue
+            out.append('\n\n')
+        out.append(text)
+        prev = kind
     # Slack HTML-encodes on storage and the tree is no exception — a
     # permalink's `&cid=` arrives as `&amp;cid=` inside `url`, not just in
     # the flat `text`. Same order as `to_markdown`: entities, then emoji.
