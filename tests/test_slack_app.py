@@ -1,5 +1,5 @@
 """`slck app …` (`thrds/slack_app.py`, `thrds/slack_app_cli.py`): token store and rotation, the manifest header line,
-normalized diffs, and each verb against a faked Slack API (`specs/slack-app-manifests.md`)."""
+normalized diffs, and each verb against a faked Slack API (`specs/done/slack-app-manifests.md`)."""
 from __future__ import annotations
 
 import fcntl

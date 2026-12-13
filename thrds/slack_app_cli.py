@@ -1,6 +1,6 @@
 """`thrds slack app …` (`slck app …`): Slack app manifests as code.
 
-Library: `thrds/slack_app.py`; design: `specs/slack-app-manifests.md`.
+Library: `thrds/slack_app.py`; design: `specs/done/slack-app-manifests.md`.
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def app_cli():
     Configuration Tokens" at https://api.slack.com/apps), then `link` (or
     `export`) to tie the file to its app, `diff` to check for drift, and
     `apply` to push the file. `create` makes a new app from the file. See
-    `specs/slack-app-manifests.md`.
+    `specs/done/slack-app-manifests.md`.
     """
 
 

@@ -1,6 +1,6 @@
 """Slack app manifests as code: the configuration-token store, the `apps.manifest.*` calls, the manifest file's header
 line, and the normalized live ↔ local diff. CLI: `thrds/slack_app_cli.py` (`slck app …`); design:
-`specs/slack-app-manifests.md`.
+`specs/done/slack-app-manifests.md`.
 
 The manifest API takes an app configuration token, which belongs to a user and a workspace (not an app) and lasts 12
 hours. Its refresh token gets a new pair from `tooling.tokens.rotate`. `TokenStore` keeps one pair per team, and

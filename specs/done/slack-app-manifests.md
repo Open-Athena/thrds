@@ -15,7 +15,7 @@
     - Errors carry Slack's error code and response, never the request (the manifest, the refresh token).
     - `apply -n` exits 0; `diff` is the exit-code check. `apply` with nothing to change says so on stderr and exits 0.
     - Expiry times print in UTC, e.g. `2026-12-13T06:26Z (in 12h 0m)`.
-- **Phase 2, read-only half done (2026-12-13):** the [live check](#live-check) against PATH Data, steps 1–2.
+- **Phase 2, done (2026-12-13):** the [live check](#live-check) against PATH Data.
   - Built:
     - `EXPORT_DEFAULTS` replaces the guessed `EXPORT_ONLY`; see [Normalizing](#normalizing-for-diff-and-apply).
     - `tests/fixtures/slack-app/path-data-export.json` is PATH Data's real export. It holds no secrets: name, description, color, scopes and booleans.
@@ -26,7 +26,8 @@
       - `/general` is Basic Information.
       - `/oauth` is OAuth & Permissions.
       - `/install-on-team` is "Installed App Settings", with the Reinstall button and the bot token.
-  - Open: step 3, writing to a live app (`apply` or `create`), which waits on Ryan's go-ahead.
+  - Write test (step 3): `apply -y` of a copy with one word added to the description, then `apply -y` of path's file to put it back. Neither changed scopes. Afterwards the export was byte-identical to the one taken before.
+  - `create` was tested over mocked HTTP only. Every app on hand already exists.
 
 ## Why
 
@@ -144,6 +145,7 @@ Use mocked HTTP, as in `tests/http_fakes.py`, with exact-equality assertions on 
 3. Write to a live app only with Ryan's go-ahead. Either:
    - `apply` a one-word `description` change to PATH Data, then change it back.
    - Use `create` for a new app. The HBT app already exists now (HBT Data), so `create` would need a different app.
+   - Result (2026-12-13): `apply` changed PATH Data's description and then put it back. `diff` exits 0 again, and the export is byte-identical to the one taken before.
 
 ## Where it's used
 
