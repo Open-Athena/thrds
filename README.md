@@ -209,18 +209,18 @@ The bot posts the OP + opens the thread; each `+++ as <name>` reply posts throug
 
 ### Bluesky — `thrds bsky`
 
-Same shape, different lints: bsky's chief drafting pain is the **300-char post limit** (per paragraph), so `lint` flags oversized paragraphs, and warns on masked links (bsky auto-linkifies bare URLs via facets; `[text](url)` renders literally):
+Same shape, different lints: bsky's chief drafting pain is the **300-char post limit** (per paragraph), so `lint` flags paragraphs whose posted text is over it. Bluesky has no markup, so links go out as facets: a bare URL gets a link facet, `[text](url)` posts as `text` linked to `url` (and counts as `text` toward the limit), `@handle.domain` becomes a mention and `#tag` a hashtag. Read-back writes a labeled link back as `[text](url)`:
 
 ```bash
 thrds bsky init draft.md         # scaffold session dir + gist
-thrds bsky lint                  # length + link warnings
+thrds bsky lint                  # post-length warnings
 thrds bsky render | pbcopy       # MD → clipboard
 thrds bsky open                  # browse the gist
 ```
 
 ### Mastodon — `thrds mastodon`
 
-Same phase-1 shape as `discord`/`bsky` — init + render + lint + open, gist-mirrored, no live `push` verb yet. Mastodon's constraints mirror Bluesky's (no markdown parsing → masked links render literal, bare URLs auto-link), with a longer **500-char** default post limit (instance-configurable):
+Same phase-1 shape as `discord`/`bsky` — init + render + lint + open, gist-mirrored, no live `push` verb yet. Mastodon doesn't parse Markdown either, but the server links bare URLs itself, so there are no facets to send and a masked link renders literally (`lint` warns). The default post limit is a longer **500 chars** (instance-configurable):
 
 ```bash
 thrds mastodon init draft.md     # scaffold session dir + gist
@@ -273,8 +273,8 @@ What each transport can do. The columns are the five sync clients — Slack (`Sl
 | Attach an image / file | ✅² | ❌ | ✅² (upload) | ❌ | ❌ (deferred) |
 | Refresh that image in place (on edit) | ✅² | ❌ | ✅² | ❌ | ❌ |
 | Custom emoji inline in text | ✅³ | ✅³ | ✅³ | ❌ | ✅³ |
-| Labeled link (`[text](url)`, text ≠ URL) | ✅⁴ | ✅⁴ | ✅⁴ | ❌⁴ | ❌⁴ |
-| — with an emoji in the label | ⚠️⁵ | ❌⁵ | ✅⁵ | ❌ | ❌ |
+| Labeled link (`[text](url)`, text ≠ URL) | ✅⁴ | ✅⁴ | ✅⁴ | ✅⁴ | ❌⁴ |
+| — with an emoji in the label | ⚠️⁵ | ❌⁵ | ✅⁵ | ⚠️⁵ | ❌ |
 | Table (from a Markdown pipe table) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Per-message char limit | 4000⁷ | 2000 | 2000 | 300 / paragraph |
 
@@ -284,9 +284,9 @@ What each transport can do. The columns are the five sync clients — Slack (`Sl
 
 ³ Custom emoji live *inline in the message text*, a different slot from the sender avatar (which is a hosted image URL, not an emoji). The syntax differs: **Slack** references workspace emoji by name — `:my_emoji:`; **Discord** references them by `<:name:id>` (static) / `<a:name:id>` (animated), resolving to a **guild** emoji (uploaded to a server) or an **application** emoji (owned by the bot app — the reusable, Slack-workspace-like option). Who can *render* them differs by transport: the **bot** always can; a **webhook** only if it's **app-owned** (created by the bot via `POST /channels/{id}/webhooks`, so its `application_id` is the app's). A **user-created** webhook (the "Integrations → Webhooks" kind) **silently strips** `<:name:id>` to the bare text `:name:` on ingest — so app-emoji digests need an app-owned webhook, which `discord push` **auto-creates** from the bot token when no webhook is configured. `discord push` also rewrites `:name:` → `<:name:id>` for the app's own emoji (where it round-trips), so you author the readable `:name:` and it renders as the custom emoji (`specs/done/discord-app-emoji.md`). Bluesky has no custom emoji. **Mastodon** renders `:shortcode:` for *instance*-hosted custom emoji (admin-managed, uploaded per-instance; there's no per-user upload and no Discord-style `<:name:id>`-by-id form), so a shortcode the instance defines renders inline; thrds doesn't rewrite or substitute them.
 
-⁴ Labeled links — display text ≠ URL. **Slack** uses `<url|text>` mrkdwn; **Discord** renders `[text](url)` in ordinary message content, bot and webhook alike, since its 2023 markdown update (with a click-through interstitial for untrusted domains — `specs/done/discord-masked-links-render.md`). **Bluesky** has no markdown-link syntax: it auto-linkifies bare URLs via facets, and `[text](url)` renders as literal text (the `bsky/masked-link` lint warns); a facet *could* carry separate display text, but thrds doesn't emit one. **Mastodon** is the same story: vanilla Mastodon doesn't parse markdown, so `[text](url)` renders literally (the `mastodon/masked-link` lint warns) and bare URLs auto-link.
+⁴ Labeled links — display text ≠ URL. **Slack** uses `<url|text>` mrkdwn; **Discord** renders `[text](url)` in ordinary message content, bot and webhook alike, since its 2023 markdown update (with a click-through interstitial for untrusted domains — `specs/done/discord-masked-links-render.md`). **Bluesky** has no markup at all: a link is a *facet* over a byte range of the post's text, and a post without facets shows its URLs as plain, unclickable text. thrds sends a bare URL with a link facet over itself, and `[text](url)` as `text` with a link facet carrying `url` (`thrds/bsky_text.py`). **Mastodon** is the same story: vanilla Mastodon doesn't parse markdown, so `[text](url)` renders literally (the `mastodon/masked-link` lint warns) and bare URLs auto-link.
 
-⁵ An emoji *inside* the link's label — narrower than emoji inline in text (footnote ³), and a thrds-only styling reach (no Discord/Slack client lets you hand-compose one). **Slack** (⚠️): a raw Unicode character renders (it's just text in the label), but a `:shortcode:` — standard *or* custom — stays **literal** (emoji substitution doesn't run inside a link label), so a custom emoji, which has no Unicode form, can't appear in a Slack link at all. **Discord bot** (❌): any emoji in the label, Unicode or `<:name:id>`, **breaks the whole link** — it falls back to literal `[…](…)` (a *bare* emoji renders fine, just not inside a link). **Discord app-owned webhook** (✅): both Unicode and custom `<:name:id>` render in the label (a *user-created* webhook first strips `<:name:id>` to `:name:` per footnote ³, so custom shows literal there). Verified live 2026-09-15.
+⁵ An emoji *inside* the link's label — narrower than emoji inline in text (footnote ³), and a thrds-only styling reach (no Discord/Slack client lets you hand-compose one). **Slack** (⚠️): a raw Unicode character renders (it's just text in the label), but a `:shortcode:` — standard *or* custom — stays **literal** (emoji substitution doesn't run inside a link label), so a custom emoji, which has no Unicode form, can't appear in a Slack link at all. **Discord bot** (❌): any emoji in the label, Unicode or `<:name:id>`, **breaks the whole link** — it falls back to literal `[…](…)` (a *bare* emoji renders fine, just not inside a link). **Discord app-owned webhook** (✅): both Unicode and custom `<:name:id>` render in the label (a *user-created* webhook first strips `<:name:id>` to `:name:` per footnote ³, so custom shows literal there). Verified live 2026-09-15. **Bluesky** (⚠️): the label is plain text under a link facet, so a Unicode emoji renders; Bluesky has no shortcodes or custom emoji.
 
 ⁶ **Mastodon edits in place** — `PUT /api/v1/statuses/:id` (available since Mastodon v3.5) keeps the status id and its boosts / favourites / replies, so `MastodonClient.edit` never falls back to delete+repost. This is the property Bluesky lacks and the reason thrds grew a Mastodon target (`specs/done/mastodon-platform.md`); the client and `thrds mastodon push` are implemented and tested against an emulator.
 

@@ -245,44 +245,26 @@ def test_bsky_trailing_paragraph_without_final_blank_line_still_checked():
     assert issues[0].rule == "bsky/post-too-long"
 
 
-# --- bsky: masked links ---
+# --- bsky: links ---
 
 
-def test_bsky_masked_link_flagged():
-    issues = _blint("See [docs](https://ex.com).\n")
-    assert len(issues) == 1
-    assert issues[0].rule == "bsky/masked-link"
-    assert issues[0].line == 1
-    assert issues[0].column == 5
+def test_bsky_links_not_flagged():
+    """`BskyClient` posts a bare URL and `[text](url)` as links (facets), so neither warns."""
+    assert _blint("See https://ex.com and [docs](https://ex.com/docs).\n") == []
 
 
-def test_bsky_bare_url_not_flagged():
-    """bsky auto-linkifies bare URLs via facets — no warning."""
-    assert _blint("See https://ex.com for more.\n") == []
-
-
-def test_bsky_masked_link_and_post_length_both_reported():
-    """Both rules fire independently; report is sorted (line, column)."""
-    # Long para (>300 chars) that also contains a masked link.
-    prefix = "a" * 290 + " "  # 291 chars; +19 (masked link) +7 (extra) = 317 total → over limit
-    para = f"{prefix}[a](https://ex.com) extra."
-    text = f"{para}\n"
-    issues = _blint(text)
-    # Two issues: post-too-long at col 1, masked-link at col 292 (after 291-char prefix).
-    # Sort order is (line, column) → post-too-long first.
-    assert [(i.line, i.column, i.rule) for i in issues] == [
-        (1, 1, "bsky/post-too-long"),
-        (1, len(prefix) + 1, "bsky/masked-link"),
-    ]
-
-
-def test_bsky_masked_link_inside_code_fence_ignored():
-    text = "```\n[link](https://x.example)\n```\nsee [link](https://y.example)\n"
-    issues = _blint(text)
-    # One masked-link (line 4). Note: line 2's short content doesn't trip length.
-    ml_issues = [i for i in issues if i.rule == "bsky/masked-link"]
-    assert len(ml_issues) == 1
-    assert ml_issues[0].line == 4
+def test_bsky_length_counts_link_text_not_url():
+    """The limit applies to what's posted: `[a](…)` is 1 char however long its URL."""
+    under = "a" * 290 + " [a](https://example.com/" + "x" * 50 + ")"
+    assert _blint(f"{under}\n") == []
+    over = "a" * 300 + " [b](https://ex.com)"
+    assert _blint(f"{over}\n") == [LintIssue(
+        line=1,
+        column=1,
+        severity="warning",
+        rule="bsky/post-too-long",
+        message="paragraph is 302 chars; bsky post limit is 300",
+    )]
 
 
 # --- mastodon: post length (default 500) ---

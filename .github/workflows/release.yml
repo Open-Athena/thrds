@@ -20,7 +20,7 @@ jobs:
         pipx install uv
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     - run: uv python install ${{ matrix.python-version }}
-    - run: uv sync --python ${{ matrix.python-version }} --extra test
+    - run: uv sync --python ${{ matrix.python-version }} --extra test --extra bsky
     - run: uv run pytest tests/ -v
 
   publish-testpypi:

@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from .bsky_text import Facet, to_bsky, to_markdown
 from .core import EditRateLimited, Image, Message, SyncOptions, SyncResult, Thread, sync
 
 try:
     from atproto import Client as AtClient
+    from atproto import models
+    from atproto_client.exceptions import BadRequestError
     from atproto_client.models.app.bsky.feed.post import ReplyRef
     from atproto_client.models.app.bsky.feed.defs import ThreadViewPost
     from atproto_client.models.com.atproto.repo.strong_ref import Main as StrongRef
@@ -16,6 +19,26 @@ except ImportError as e:
     ) from e
 
 POST_LIMIT = 300
+
+_F = models.AppBskyRichtextFacet
+# Feature `$type` → (`Facet.kind`, the feature's field holding `Facet.value`).
+_FEATURES = {
+    'app.bsky.richtext.facet#link': ('link', 'uri'),
+    'app.bsky.richtext.facet#mention': ('mention', 'did'),
+    'app.bsky.richtext.facet#tag': ('tag', 'tag'),
+}
+
+
+def _from_record(facets: list | None) -> list[Facet]:
+    """A post record's SDK facets as `Facet`s. A feature of another type (a later lexicon could add one) is skipped."""
+    out: list[Facet] = []
+    for f in facets or []:
+        for feature in f.features:
+            known = _FEATURES.get(getattr(feature, 'py_type', None))
+            if known is not None:
+                kind, field = known
+                out.append(Facet(f.index.byte_start, f.index.byte_end, kind, getattr(feature, field)))
+    return out
 
 
 class BskyClient:
@@ -50,8 +73,9 @@ class BskyClient:
         """Recursively collect thread posts in chronological order (DFS, parent before children)."""
         if not hasattr(node, 'post'):
             return
-        text = node.post.record.text if hasattr(node.post.record, 'text') else ''
-        out.append(Message(id=node.post.uri, content=text))
+        record = node.post.record
+        text = record.text if hasattr(record, 'text') else ''
+        out.append(Message(id=node.post.uri, content=to_markdown(text, _from_record(getattr(record, 'facets', None)))))
         if hasattr(node, 'replies') and node.replies:
             # Sort replies chronologically
             replies = sorted(node.replies, key=lambda r: r.post.indexed_at if hasattr(r, 'post') else '')
@@ -96,11 +120,12 @@ class BskyClient:
                 "Bluesky image embeds aren't wired in this client "
                 "(`images=` is unsupported)."
             )
-        if len(content) > POST_LIMIT:
-            raise ValueError(f"Post exceeds Bluesky's {POST_LIMIT} char limit ({len(content)} chars)")
+        text, facets = self._facets(content)
+        if len(text) > POST_LIMIT:
+            raise ValueError(f"Post exceeds Bluesky's {POST_LIMIT} char limit ({len(text)} chars)")
 
         if thread_id is None:
-            resp = self._client.send_post(text=content)
+            resp = self._client.send_post(text=text, facets=facets)
         else:
             # Get root post for ReplyRef
             root_resp = self._client.get_post_thread(uri=thread_id, depth=0)
@@ -108,9 +133,33 @@ class BskyClient:
             root_ref = StrongRef(uri=root_post.uri, cid=root_post.cid)
             # For flat threads, parent = root (all replies are direct children of OP)
             reply_to = ReplyRef(root=root_ref, parent=root_ref)
-            resp = self._client.send_post(text=content, reply_to=reply_to)
+            resp = self._client.send_post(text=text, reply_to=reply_to, facets=facets)
 
         return Message(id=resp.uri, content=content)
+
+    def _facets(self, content: str) -> tuple[str, list | None]:
+        """``content`` (Markdown) as post text and SDK facets (`thrds.bsky_text.to_bsky`), or None when there are
+        none. A mention's handle is resolved to its DID; one that doesn't resolve stays plain text, as in the app."""
+        text, facets = to_bsky(content)
+        dids: dict[str, str | None] = {}
+        out = []
+        for f in facets:
+            if f.kind == 'link':
+                feature = _F.Link(uri=f.value)
+            elif f.kind == 'tag':
+                feature = _F.Tag(tag=f.value)
+            else:
+                handle = f.value.lower()
+                if handle not in dids:
+                    try:
+                        dids[handle] = self._client.resolve_handle(handle).did
+                    except BadRequestError:
+                        dids[handle] = None
+                if dids[handle] is None:
+                    continue
+                feature = _F.Mention(did=dids[handle])
+            out.append(_F.Main(index=_F.ByteSlice(byte_start=f.start, byte_end=f.end), features=[feature]))
+        return text, out or None
 
     def edit(self, message_id: str, content: str, *, images: Sequence[Image] = ()) -> Message:
         """Bluesky doesn't support editing. Trigger delete+repost fallback."""

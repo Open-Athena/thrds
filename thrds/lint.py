@@ -20,18 +20,15 @@ Currently:
   Discord's 2023 markdown update — see ``specs/done/discord-masked-links-render.md``
   for the correction to the original phase-2c scope.)
 
-- :class:`BskyLinter` — Bluesky's constraints look different from Discord's
-  but with some overlap:
+- :class:`BskyLinter` — the **300-char post limit**: each paragraph
+  (blank-line-separated block, with thrds `===`/`---` separators stripped)
+  whose posted text exceeds it is flagged. This is bsky's main drafting pain.
+  Masked links aren't flagged: `BskyClient` posts ``[text](url)`` as ``text``
+  with a link facet (`thrds.bsky_text`), and the limit counts ``text``.
 
-  - **300-char post limit** — each paragraph (blank-line-separated block, with
-    thrds `===`/`---` separators stripped) that exceeds the limit is flagged.
-    This is bsky's main drafting pain and the linter's headline value-add.
-  - **masked links** — bsky renders them as literal text; bare URLs auto-link
-    via facets. Same rule as Discord, different rule slug.
-
-- :class:`MastodonLinter` — same two rules as bsky (vanilla Mastodon doesn't
-  parse markdown either), with a **500-char** default limit
-  (``mastodon/post-too-long``) and ``mastodon/masked-link``.
+- :class:`MastodonLinter` — vanilla Mastodon doesn't parse markdown, so masked
+  links render literally (``mastodon/masked-link``), with a **500-char**
+  default limit (``mastodon/post-too-long``).
 
 Extending to another platform: add a linter class here (each with a
 ``lint(text: str) -> LintReport`` method); the CLI's platform subgroup wires
@@ -42,6 +39,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+
+from .bsky_text import to_bsky
 
 from .tableblock import TABLE_BODY_RE, TABLE_SEP_RE
 
@@ -206,9 +205,9 @@ def _is_thrds_separator(line: str) -> bool:
 class BskyLinter:
     """Flag markdown constructs / lengths that break on Bluesky.
 
-    Rules today: paragraph length vs :data:`BSKY_POST_LIMIT`, and masked links
-    (bsky auto-linkifies bare URLs via facets, so the ``[text](url)`` form
-    renders as literal text — same failure mode as Discord).
+    One rule: paragraph length vs :data:`BSKY_POST_LIMIT`, measured on the
+    text `BskyClient` posts (`thrds.bsky_text.to_bsky`), where ``[text](url)``
+    counts as ``text``.
 
     "Paragraph" = one or more consecutive non-blank, non-thrds-separator lines,
     joined by ``" "`` to approximate the rendered length (bsky trims runs of
@@ -218,24 +217,7 @@ class BskyLinter:
 
     def lint(self, text: str) -> LintReport:
         report = LintReport()
-        in_fence = False
         lines = text.split("\n")
-
-        # Masked links: same rule as Discord, different slug.
-        for i, line in enumerate(lines, start=1):
-            if _is_fence(line):
-                in_fence = not in_fence
-                continue
-            if in_fence:
-                continue
-            for m in _MASKED_LINK_RE.finditer(line):
-                report.append(LintIssue(
-                    line=i,
-                    column=m.start() + 1,
-                    severity="warning",
-                    rule="bsky/masked-link",
-                    message=f"masked link {m.group()!r} renders as literal text on Bluesky; use bare URL (auto-linkified via facets)",
-                ))
 
         # Paragraph length: gather blank-separated blocks, joined by space.
         para_start: int | None = None  # 1-indexed line of the first line of the current paragraph
@@ -266,8 +248,8 @@ class BskyLinter:
 
     @staticmethod
     def _check_paragraph(report: LintReport, start_line: int, lines: list[str]) -> None:
-        """Emit a `bsky/post-too-long` warning if the joined paragraph exceeds the limit."""
-        text = " ".join(lines)
+        """Emit a `bsky/post-too-long` warning if the joined paragraph's posted text exceeds the limit."""
+        text, _ = to_bsky(" ".join(lines))
         if len(text) > BSKY_POST_LIMIT:
             report.append(LintIssue(
                 line=start_line,

@@ -78,14 +78,12 @@ def test_bsky_render_flags_long_paragraph(in_tmp, monkeypatch):
     assert "chars" in line
 
 
-def test_bsky_render_flags_masked_link(in_tmp, monkeypatch):
+def test_bsky_lint_masked_link_is_clean(in_tmp, monkeypatch):
+    """`[text](url)` posts as a labeled link (a facet), so it doesn't warn."""
     _init_bsky(in_tmp, monkeypatch, doc_text="=== a\n\nSee [docs](https://ex.com).\n")
-    result = CliRunner().invoke(cli, ['bsky', 'render'])
+    result = CliRunner().invoke(cli, ['bsky', 'lint'])
     assert result.exit_code == 0
-    assert result.stderr.rstrip() == (
-        "draft.md:3:5: warning [bsky/masked-link] masked link '[docs](https://ex.com)' "
-        "renders as literal text on Bluesky; use bare URL (auto-linkified via facets)"
-    )
+    assert result.stderr.rstrip() == "draft.md: no issues"
 
 
 def test_bsky_lint_standalone_short_paragraph_reports_clean(in_tmp, monkeypatch):
