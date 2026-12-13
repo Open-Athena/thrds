@@ -2625,8 +2625,10 @@ def slack_permalink(channel: str, ts: str):
 
 
 from .rewrite_cli import rewrite_cli  # noqa: E402
+from .slack_app_cli import app_cli  # noqa: E402
 
 slack_cli.add_command(rewrite_cli)
+slack_cli.add_command(app_cli)
 
 
 # ============================================================================

@@ -155,6 +155,21 @@ Metadata visibility is app-scoped, so `recover` needs no additional scope.
 
 `promote` posts **as you**, and Slack marks your own messages read as it posts them — so a prod post is silent by default. Set `THRDS_SLACK_BOT_TOKEN` to a bot token and `promote` DMs you a link to the post it just made (from the app, which is what makes it a real notification). Setup: add bot scope `chat:write` + reinstall, and enable **App Home → Show Tabs → Messages tab** (no `im:write` needed — passing your `U…` id as the channel opens the DM implicitly). Unset → `promote` says so and carries on; DM failure warns but never fails the post it's reporting on.
 
+#### App manifests — `slck app`
+
+A repo that posts to Slack can commit its app's `slack-manifest.yml` and treat it as the source of truth:
+
+```bash
+slck app login            # once per workspace: paste a configuration refresh token (hidden prompt, or -s for stdin)
+slck app link A0123456789 # tie slack-manifest.yml to an app made in the web UI (writes its header line)
+slck app export -o slack-manifest.yml A0123456789  # or bootstrap the file from the live app
+slck app diff             # live → local, after normalizing (scope order, export-only keys); exit 1 on drift
+slck app apply [-n] [-y]  # validate, show the diff, confirm, update the app
+slck app create           # new app from the file; prints the install URL and the steps with no API
+```
+
+The manifest API takes an app configuration token. It belongs to you and a workspace, not to one app, and lasts 12 hours. Generate one under "Your App Configuration Tokens" at <https://api.slack.com/apps> and give `login` the refresh token. thrds keeps the pair in `~/.config/thrds/slack-app-tokens.json` (mode 600) and rotates it when it's about to expire. The file's first line, `# thrds-slack-app: APP_ID TEAM_ID`, is a YAML comment, so the file still pastes into the web UI. Icons, installs and copying the bot token stay manual. See [`specs/slack-app-manifests.md`](specs/slack-app-manifests.md).
+
 ### GitHub — `thrds github` / `ghpr`
 
 "Clone" a GitHub PR or issue — title, description, comments, review threads — to local markdown files, edit them in your editor (full markdown, no textarea, no character limits), and push back, mirrored to a secret gist for history and sharing.

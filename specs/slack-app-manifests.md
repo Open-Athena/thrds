@@ -1,5 +1,26 @@
 # `slck app`: Slack app manifests as code (export, diff, apply, create)
 
+## Status
+
+- **Phase 1, done (2026-12-13):**
+  - What's built:
+    - `thrds/slack_app.py`: the token store and rotation, the header line, normalizing and diffing, and `AppClient`.
+    - `thrds/slack_app_cli.py`: all eight verbs.
+    - `tests/test_slack_app.py`: tests over mocked HTTP.
+  - Decisions made while building:
+    - Flags win: `-T` overrides the header line's team, which overrides "the only stored team". [Team selection](#auth-one-configuration-token-per-user-and-workspace) listed the header first, but the header section says flags override it, and that is what's built. `-a` works the same way for the app ID.
+    - Slack calls go through `slack.api_request`, factored out of `SlackClient._request`. It gained `form=` (`tooling.tokens.rotate` only takes form fields) and `token=None` (no `Authorization` header).
+    - `SlackApiError.response` is the `ok: false` body, so an `invalid_manifest`'s `errors` reach the CLI.
+    - `apps.manifest.create` and `tooling.tokens.rotate` are in `_NOT_IDEMPOTENT`. A retry after a create that landed unseen would make a second app. A retry after a rotate that landed unseen would send a spent refresh token.
+    - Errors carry Slack's error code and response, never the request (the manifest, the refresh token).
+    - `apply -n` exits 0; `diff` is the exit-code check. `apply` with nothing to change says so on stderr and exits 0.
+    - Expiry times print in UTC, e.g. `2026-12-13T06:26Z (in 12h 0m)`.
+    - `EXPORT_ONLY` holds only `_metadata`, taken from the docs' example export. The live export decides the rest.
+- **Phase 2, open:** the [live check](#live-check), which needs a configuration token. Then:
+  - Settle `EXPORT_ONLY` from PATH Data's real export.
+  - Commit that export, scrubbed, as a test fixture.
+  - Confirm the settings-page URLs printed after `apply` and `create` (`/general`, `/oauth`, `/install-on-team`).
+
 ## Why
 
 Each project that posts to Slack should have its own app (PATH Data, ctbk, HBT Data, Crash Bot), and each repo should commit that app's `slack-manifest.yml`. path already does ([`slack-manifest.yml`][path-manifest]). Today the committed file is only documentation. The app was created by pasting it into the web UI, and nothing notices when the live app drifts from the file (a scope added in the UI, a renamed bot). Slack's manifest API can read, validate, update and create apps, so the committed file can be the source of truth.

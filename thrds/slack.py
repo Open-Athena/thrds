@@ -292,7 +292,70 @@ _NOT_IDEMPOTENT = frozenset({
     "conversations.create",
     "files.completeUploadExternal",
     "files.getUploadURLExternal",
+    "apps.manifest.create",
+    # A rotation that landed unseen may have spent the refresh token a retry would send.
+    "tooling.tokens.rotate",
 })
+
+
+def api_request(
+    endpoint: str,
+    token: str | None,
+    data: dict | None = None,
+    method: str = "POST",
+    *,
+    form: bool = False,
+) -> dict:
+    """One Slack Web API call, through `_http.send`: a 429 waits out ``Retry-After``; a 5xx, a timeout or a non-JSON
+    2xx is retried unless ``endpoint`` is in `_NOT_IDEMPOTENT`. Returns the ``ok: true`` body; raises `SlackApiError`.
+
+    A GET sends ``data`` as the query string; a POST sends it as JSON, or form-encoded with ``form`` (string values;
+    `tooling.tokens.rotate` takes only that). ``token`` ``None`` sends no ``Authorization`` header."""
+    url = f"https://slack.com/api/{endpoint}"
+    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+    if method == "GET" and data:
+        url = f"{url}?{urlencode(data)}"
+        body = None
+    elif form:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+        body = urlencode(data or {}).encode()
+    else:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        body = json.dumps(data).encode() if data else None
+    shape = request_shape(data)
+    idempotent = method == "GET" or endpoint not in _NOT_IDEMPOTENT
+
+    def parse(resp: _http.Response) -> dict:
+        if resp.status == 429:
+            raise _http.Retryable(f"HTTP 429: {resp.snippet()}", resp.retry_after() or 1.0)
+        if resp.status >= 400:
+            raise SlackApiError(endpoint, f"http_{resp.status}", f"Slack API error: {resp.status} {resp.text}", shape)
+        try:
+            result = resp.json()
+        except json.JSONDecodeError:
+            result = None
+        if not isinstance(result, dict):
+            # A proxy's HTML page on a 200: retried when it's safe to send twice.
+            if idempotent:
+                raise _http.Retryable(f"HTTP {resp.status}, non-JSON body: {resp.snippet()}")
+            raise SlackApiError(endpoint, "invalid_response", f"Slack API error: HTTP {resp.status}, non-JSON body: {resp.snippet()}", shape)
+        return result
+
+    try:
+        # `sleep` looks up `time.sleep` per call, so a test's patch of it applies.
+        result = _http.send(method, url, parse, body=body, headers=headers, idempotent=idempotent, sleep=lambda t: time.sleep(t))
+    except _http.Exhausted as e:
+        raise _api_error(endpoint, e, shape) from e
+    if not result.get("ok"):
+        error = result.get("error")
+        raise SlackApiError(
+            endpoint,
+            error if isinstance(error, str) else "unknown_error",
+            f"Slack API error: {result.get('error', result)}",
+            shape,
+            response=result,
+        )
+    return result
 
 
 def _api_error(endpoint: str, e: _http.Exhausted, shape: str | None = None) -> SlackApiError:
@@ -313,13 +376,24 @@ class SlackApiError(RuntimeError):
     ``timeout``, ``transport_error`` or ``invalid_response`` (a 2xx that
     wasn't JSON). ``shape`` is the request's sizes
     (`request_shape`) when it sent ``text`` or ``blocks``; the message ends
-    with it, so a ``msg_too_long`` / ``invalid_blocks`` says what was sent."""
-    def __init__(self, endpoint: str, code: str, message: str | None = None, shape: str | None = None):
+    with it, so a ``msg_too_long`` / ``invalid_blocks`` says what was sent.
+    ``response`` is the ``ok: false`` body, when Slack sent one (an
+    ``invalid_manifest``'s ``errors`` are in it)."""
+    def __init__(
+        self,
+        endpoint: str,
+        code: str,
+        message: str | None = None,
+        shape: str | None = None,
+        *,
+        response: dict | None = None,
+    ):
         message = message or f"Slack API error: {code}"
         super().__init__(message if shape is None else f"{message} ({endpoint}: {shape})")
         self.endpoint = endpoint
         self.code = code
         self.shape = shape
+        self.response = response
 
     @property
     def definite(self) -> bool:
@@ -608,49 +682,7 @@ class SlackClient:
         data: dict | None = None,
         method: str = "POST",
     ) -> dict:
-        url = f"https://slack.com/api/{endpoint}"
-        headers = {
-            "Authorization": f"Bearer {self.token}",
-        }
-        if method == "GET" and data:
-            url = f"{url}?{urlencode(data)}"
-            body = None
-        else:
-            headers["Content-Type"] = "application/json; charset=utf-8"
-            body = json.dumps(data).encode() if data else None
-        shape = request_shape(data)
-        idempotent = method == "GET" or endpoint not in _NOT_IDEMPOTENT
-
-        def parse(resp: _http.Response) -> dict:
-            if resp.status == 429:
-                raise _http.Retryable(f"HTTP 429: {resp.snippet()}", resp.retry_after() or 1.0)
-            if resp.status >= 400:
-                raise SlackApiError(endpoint, f"http_{resp.status}", f"Slack API error: {resp.status} {resp.text}", shape)
-            try:
-                result = resp.json()
-            except json.JSONDecodeError:
-                result = None
-            if not isinstance(result, dict):
-                # A proxy's HTML page on a 200: retried when it's safe to send twice.
-                if idempotent:
-                    raise _http.Retryable(f"HTTP {resp.status}, non-JSON body: {resp.snippet()}")
-                raise SlackApiError(endpoint, "invalid_response", f"Slack API error: HTTP {resp.status}, non-JSON body: {resp.snippet()}", shape)
-            return result
-
-        try:
-            # `sleep` looks up `time.sleep` per call, so a test's patch of it applies.
-            result = _http.send(method, url, parse, body=body, headers=headers, idempotent=idempotent, sleep=lambda t: time.sleep(t))
-        except _http.Exhausted as e:
-            raise _api_error(endpoint, e, shape) from e
-        if not result.get("ok"):
-            error = result.get("error")
-            raise SlackApiError(
-                endpoint,
-                error if isinstance(error, str) else "unknown_error",
-                f"Slack API error: {result.get('error', result)}",
-                request_shape(data),
-            )
-        return result
+        return api_request(endpoint, self.token, data, method)
 
     def _metadata_for(self, content: str) -> dict | None:
         """Look up metadata for a message by its content."""
