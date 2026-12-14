@@ -42,6 +42,7 @@ The `apps.manifest.*` methods take an "app configuration token", not a bot or us
 - It belongs to a user and a workspace, not an app, so one token covers every app that user can manage in that workspace.
 - It expires 12 hours after it's generated. It comes with a refresh token, from the same place: "Your App Configuration Tokens" at the bottom of <https://api.slack.com/apps>.
 - [`tooling.tokens.rotate`][rotate] takes a refresh token and returns a new access token and a new refresh token. The docs don't say whether the old refresh token keeps working, so always store the new pair before using the new access token.
+- Rotation doesn't add a row to the "Your App Configuration Tokens" table. Checked on 2026-12-14: HCCS showed two rows, and each row's Copy buttons gave the same pair, the stored one. After a rotate there were still two rows, both giving the new pair and "Expires in 12 hours". Deleting a row may revoke that shared pair; that wasn't tested.
 
 Storage: `~/.config/thrds/slack-app-tokens.json`, file mode 600, dir mode 700, keyed by team ID:
 
@@ -150,7 +151,7 @@ Use mocked HTTP, as in `tests/http_fakes.py`, with exact-equality assertions on 
 ## Where it's used
 
 - **path**: linked (2026-12-13); the header line is uncommitted in path.
-- **ctbk**: manifest committed locally in `aacfce5e`, not pushed yet. The app exists now: it was in the HCCS apps list on 2026-12-13. `link` it.
+- **ctbk**: linked (2026-12-14). Its manifest was pushed as `28cb2517`. The header line is committed locally as `58458e83` and not pushed yet.
 - **hbt**: `specs/slack-app.md`. The app exists now as HBT Data, also in the apps list on 2026-12-13. `link` it, or `export` a manifest from it.
 - **nj-crashes** (Crash Bot): no committed manifest. `slck app export -o slack-manifest.yml` bootstraps it.
 
