@@ -1,0 +1,282 @@
+/**
+ * A semantic diff rendered as Slack shows the messages: words and cells marked `<ins>` / `<del>` inline (`side`
+ * `both`), or one side of it (`a`: before, removals marked; `b`: after, additions marked) for side by side.
+ * Inline elements render through `plan-view`'s `RichInline`, so a diff and a rewrite plan look the same.
+ */
+import { useState, type ReactNode } from "react";
+import {
+  autoUpdate,
+  flip,
+  FloatingPortal,
+  offset,
+  shift,
+  useDismiss,
+  useFloating,
+  useFocus,
+  useHover,
+  useInteractions,
+  useRole,
+} from "@floating-ui/react";
+import { Emoji, RichInline, type EmojiMap, type Json } from "../plan-view/slack.js";
+import type { AlignedMessage, BlockDiff, ImageRef, ItemOp, MessageDiff, Op, Seg, Side, TableDiff, ThreadDiff, ThreadEvent } from "./types.js";
+
+/** A tooltip on hover or focus. */
+export function Tip({ tip, children }: { tip: ReactNode; children: ReactNode }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const { refs, floatingStyles, context } = useFloating({
+    open,
+    onOpenChange: setOpen,
+    placement: "top",
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(6), flip(), shift({ padding: 6 })],
+  });
+  const { getReferenceProps, getFloatingProps } = useInteractions([
+    useHover(context, { move: false, delay: { open: 120 } }),
+    useFocus(context),
+    useDismiss(context),
+    useRole(context, { role: "tooltip" }),
+  ]);
+  return (
+    <>
+      <span ref={refs.setReference} {...getReferenceProps()}>
+        {children}
+      </span>
+      {open && (
+        <FloatingPortal>
+          <div ref={refs.setFloating} style={floatingStyles} className="tpv tvv-tip" {...getFloatingProps()}>
+            {tip}
+          </div>
+        </FloatingPortal>
+      )}
+    </>
+  );
+}
+
+/** Whether a segment (or line) with `op` shows on `side`. */
+export const shows = (op: Op, side: Side): boolean => side === "both" || op === "eq" || (side === "a" ? op === "del" : op === "ins");
+
+/** Whether an item (block, row, column, message) with `op` shows on `side`. */
+export const itemShows = (op: ItemOp, side: Side): boolean => side === "both" || (side === "a" ? op !== "ins" : op !== "del");
+
+function SegView({ seg, emoji }: { seg: Seg; emoji?: EmojiMap }): ReactNode {
+  let node: ReactNode;
+  if (seg.type === "link") {
+    const url = seg.url ?? "";
+    let label: ReactNode = seg.text || url;
+    if (seg.style?.code) label = <code>{label}</code>;
+    if (seg.style?.bold) label = <b>{label}</b>;
+    if (seg.style?.italic) label = <i>{label}</i>;
+    if (seg.style?.strike) label = <s>{label}</s>;
+    node = (
+      <Tip tip={<code>{url}</code>}>
+        <a href={url} target="_blank" rel="noreferrer">
+          {label}
+        </a>
+      </Tip>
+    );
+  } else if (seg.type === "emoji" && seg.unicode !== undefined) {
+    node = (
+      <span className="tpv-emoji" title={`:${seg.name}:`}>
+        {seg.unicode}
+      </span>
+    );
+  } else {
+    node = <RichInline e={seg as unknown as Json} emoji={emoji} />;
+  }
+  if (seg.op === "ins") return <ins className="tvv-ins">{node}</ins>;
+  if (seg.op === "del") return <del className="tvv-del">{node}</del>;
+  return node;
+}
+
+export function Segs({ segs, side, emoji }: { segs: Seg[]; side: Side; emoji?: EmojiMap }): ReactNode {
+  return (
+    <>
+      {segs
+        .filter((s) => shows(s.op, side))
+        .map((s, i) => (
+          <SegView key={i} seg={s} emoji={emoji} />
+        ))}
+    </>
+  );
+}
+
+function TableView({ t, side, emoji }: { t: TableDiff; side: Side; emoji?: EmojiMap }): ReactNode {
+  const cols = t.cols.map((op, i) => ({ op, i })).filter((c) => itemShows(c.op, side));
+  return (
+    <table className="tvv-table">
+      <tbody>
+        {t.rows
+          .filter((r) => itemShows(r.op, side))
+          .map((r, ri) => (
+            <tr key={ri} className={`tvv-row-${r.op}`} data-change={r.op !== "same" || undefined}>
+              {cols.map((c) => {
+                const cell = r.cells[c.i] ?? { op: "same", segs: [] };
+                const Tag = r.header ? "th" : "td";
+                return (
+                  <Tag key={c.i} className={`tvv-cell-${cell.op} tvv-col-${c.op}`} style={{ textAlign: (t.aligns[c.i] ?? undefined) as "left" | "center" | "right" | undefined }}>
+                    <Segs segs={cell.segs} side={side} emoji={emoji} />
+                  </Tag>
+                );
+              })}
+            </tr>
+          ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** A side's image URL: a hosted one as is, a session file through the server at that side's commit. */
+export type ImageSrc = (ref: ImageRef, which: "a" | "b") => string;
+
+function ImageView({ block, side, src }: { block: BlockDiff; side: Side; src: ImageSrc }): ReactNode {
+  const { a, b } = block;
+  const img = (ref: ImageRef, which: "a" | "b", cls: string) => (
+    <img key={which} className={`tpv-image ${cls}`} src={src(ref, which)} alt={ref.alt} title={ref.alt} />
+  );
+  if (block.op === "same" && b) return img(b, "b", "");
+  return (
+    <div className="tvv-images">
+      {a && side !== "b" && img(a, "a", "tvv-img-del")}
+      {b && side !== "a" && img(b, "b", "tvv-img-ins")}
+    </div>
+  );
+}
+
+export interface RenderProps {
+  side: Side;
+  emoji?: EmojiMap;
+  src: ImageSrc;
+}
+
+export function BlockDiffView({ block, side, emoji, src }: RenderProps & { block: BlockDiff }): ReactNode {
+  if (!itemShows(block.op, side)) return null;
+  const cls = `tvv-block tvv-${block.kind} tvv-op-${block.op}`;
+  const change = block.op !== "same" || undefined;
+  switch (block.kind) {
+    case "para":
+    case "item":
+    case "heading":
+      return (
+        <div className={cls} data-change={change}>
+          <Segs segs={block.segs ?? []} side={side} emoji={emoji} />
+        </div>
+      );
+    case "quote":
+      return (
+        <blockquote className={cls} data-change={change}>
+          <Segs segs={block.segs ?? []} side={side} emoji={emoji} />
+        </blockquote>
+      );
+    case "code":
+      return (
+        <pre className={cls} data-change={change}>
+          {(block.lines ?? [])
+            .filter((l) => shows(l.op, side))
+            .map((l, i) => (
+              <span key={i} className={`tvv-code-line tvv-code-${l.op}`}>
+                {l.text}
+                {"\n"}
+              </span>
+            ))}
+        </pre>
+      );
+    case "table":
+      return (
+        <div className={cls} data-change={change}>
+          {block.table && <TableView t={block.table} side={side} emoji={emoji} />}
+        </div>
+      );
+    case "image":
+      return (
+        <div className={cls} data-change={change}>
+          <ImageView block={block} side={side} src={src} />
+        </div>
+      );
+    default:
+      return (
+        <div className={cls} data-change={change}>
+          {block.md}
+        </div>
+      );
+  }
+}
+
+function senderOn(sender: MessageDiff["sender"], side: Side): ReactNode {
+  if (!Array.isArray(sender)) return sender;
+  const [a, b] = sender;
+  if (side === "a") return a;
+  if (side === "b") return b;
+  return (
+    <>
+      <del className="tvv-del">{a ?? "default"}</del> <ins className="tvv-ins">{b ?? "default"}</ins>
+    </>
+  );
+}
+
+const OP_LABEL: Record<ItemOp, string> = { same: "", edit: "edited", ins: "added", del: "removed" };
+
+export function MessageView({
+  m,
+  label,
+  side,
+  emoji,
+  src,
+  onHistory,
+}: RenderProps & { m: MessageDiff & { moved?: boolean }; label: string; onHistory?: () => void }): ReactNode {
+  const sender = senderOn(m.sender, side);
+  const badge = side === "both" ? [OP_LABEL[m.op], m.moved ? "moved" : ""].filter(Boolean).join(", ") : "";
+  const icon = m.icon;
+  return (
+    <div className={`tpv-message tvv-message tvv-msg-${m.op}`} data-change={m.op !== "same" || m.moved || undefined}>
+      <div className="tvv-msg-head">
+        {icon !== null &&
+          (/^https?:\/\//.test(icon) ? <img className="tpv-avatar" src={icon} alt="" /> : <Emoji name={icon.replace(/^:|:$/g, "")} emoji={emoji} />)}
+        {sender !== null && <b className="tvv-sender">{sender}</b>}
+        <span className="tvv-msg-label">{label}</span>
+        {badge && <span className={`tvv-badge tvv-op-badge-${m.op}`}>{badge}</span>}
+        {onHistory && (
+          <button type="button" className="tpv-link tvv-history-btn" onClick={onHistory}>
+            history
+          </button>
+        )}
+      </div>
+      {m.blocks.map((b, i) => (
+        <BlockDiffView key={i} block={b} side={side} emoji={emoji} src={src} />
+      ))}
+    </div>
+  );
+}
+
+function eventText(e: ThreadEvent): string {
+  const v = (x: string | number | null) => (x === null ? "–" : typeof x === "number" ? String(x).padStart(2, "0") : x);
+  switch (e.type) {
+    case "rename":
+      return `renamed from ${v(e.from)}`;
+    case "renumber":
+      return `moved ${v(e.from)} → ${v(e.to)}`;
+    default:
+      return `${e.type} ${v(e.from)} → ${v(e.to)}`;
+  }
+}
+
+export function ThreadHead({ t }: { t: ThreadDiff }): ReactNode {
+  const side = t.op === "del" ? t.before : t.after;
+  const changed = t.op === "ins" || t.op === "del" || (t.events.length > 0 && t.messages.every((m) => m.op === "same" && !m.moved));
+  return (
+    <div className="tvv-thread-head" data-change={changed || undefined}>
+      <span className="tvv-file">{side.file}</span>
+      {t.op !== "same" && t.op !== "edit" && <span className={`tvv-badge tvv-op-badge-${t.op}`}>{OP_LABEL[t.op]}</span>}
+      {side.state && <span className={`tvv-badge tvv-state tvv-state-${side.state}`}>{side.state}</span>}
+      {side.target && <span className="tvv-target">→ {side.target}</span>}
+      {t.events.map((e, i) => (
+        <span key={i} className="tvv-event">
+          {eventText(e)}
+        </span>
+      ))}
+      {t.error && <span className="tvv-error-note">doesn't parse: {t.error}</span>}
+    </div>
+  );
+}
+
+/** The message's number on a side (1-based), for labels. */
+export const msgNumber = (m: AlignedMessage): number => (m.b ?? m.a ?? 0) + 1;

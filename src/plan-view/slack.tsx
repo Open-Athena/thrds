@@ -172,7 +172,7 @@ function Lines({ text, emoji }: { text: string; emoji?: EmojiMap }): ReactNode {
   );
 }
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const arr = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 const obj = (v: unknown): Json | undefined => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : undefined);
@@ -200,7 +200,8 @@ function Image({ b }: { b: Json }): ReactNode {
   return <img className="tpv-image" src={src} alt={alt} title={alt} />;
 }
 
-function RichInline({ e, emoji }: { e: Json; emoji?: EmojiMap }): ReactNode {
+/** One `rich_text` inline element: styled text, a link, an emoji, a mention, a broadcast or a date. */
+export function RichInline({ e, emoji }: { e: Json; emoji?: EmojiMap }): ReactNode {
   switch (e["type"]) {
     case "text": {
       const style = obj(e["style"]) ?? {};

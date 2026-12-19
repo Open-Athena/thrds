@@ -1,0 +1,503 @@
+/**
+ * The version viewer `slck versions` serves: a session's timeline on the left, the diff between two revisions in the
+ * main pane (`rendered`, `split` or `lines`), and one message's history on the right. All state is in the URL
+ * (`?a&b&t&m&mode&ws`); without `b` it follows `HEAD`, so the page keeps up while an agent commits. Bundled with its
+ * dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python package.
+ */
+import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "use-prms";
+import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
+import "use-kbd/styles.css";
+import type { EmojiMap } from "../plan-view/slack.js";
+import { itemShows, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
+import { VERSION_VIEW_CSS } from "./style.js";
+import {
+  MODES,
+  type AlignedMessage,
+  type HistoryVersion,
+  type LinesFile,
+  type Mode,
+  type Revision,
+  type Revisions,
+  type Side,
+  type SnapshotDiff,
+  type ThreadDiff,
+} from "./types.js";
+
+const { floor, max, min } = Math;
+
+const PARAMS = {
+  a: stringParam(),
+  b: stringParam(),
+  t: stringParam(),
+  m: optIntParam,
+  mode: enumParam<Mode>("rendered", MODES),
+  ws: boolParam,
+};
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  const body = await r.json();
+  if (!r.ok) throw new Error(body?.error ?? `${r.status} ${r.statusText}`);
+  return body as T;
+}
+
+const short = (sha: string) => sha.slice(0, 7);
+
+function ago(time: number): string {
+  const s = max(0, Date.now() / 1000 - time);
+  if (s < 60) return `${floor(s)}s ago`;
+  if (s < 3600) return `${floor(s / 60)}m ago`;
+  if (s < 86400) return `${floor(s / 3600)}h ago`;
+  return `${floor(s / 86400)}d ago`;
+}
+
+const when = (time: number) => new Date(time * 1000).toLocaleString();
+
+/** The first line of a commit message. */
+const subject = (message: string) => message.split("\n", 1)[0];
+
+function Rail({
+  revisions,
+  session,
+  b,
+  base,
+  filter,
+  setFilter,
+  filterRef,
+  onSelect,
+}: {
+  revisions: Revision[];
+  session: string;
+  b: string | undefined;
+  base: string | undefined;
+  filter: string;
+  setFilter: (f: string) => void;
+  filterRef: React.RefObject<HTMLInputElement | null>;
+  onSelect: (r: Revision, shift: boolean) => void;
+}): ReactNode {
+  const selected = useRef<HTMLLIElement | null>(null);
+  useEffect(() => selected.current?.scrollIntoView({ block: "nearest" }), [b]);
+  return (
+    <nav className="tvv-rail">
+      <div className="tvv-rail-head">
+        <div className="tvv-session">{session}</div>
+        <input
+          ref={filterRef}
+          className="tvv-filter"
+          placeholder="Filter revisions (/)"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") (e.target as HTMLInputElement).blur();
+          }}
+        />
+        <div className="tvv-hint">
+          click: compare with parent · shift-click: compare from · <kbd>?</kbd> keys
+        </div>
+      </div>
+      <ul className="tvv-revs" role="listbox">
+        {revisions.map((r) => (
+          <li
+            key={r.sha}
+            ref={r.sha === b ? selected : undefined}
+            className="tvv-rev"
+            role="option"
+            aria-selected={r.sha === b}
+            data-base={r.sha === base || undefined}
+            data-kind={r.kind}
+            onClick={(e: MouseEvent) => onSelect(r, e.shiftKey)}
+          >
+            <div className="tvv-rev-top">
+              <span className="tvv-sha">{short(r.sha)}</span>
+              <Tip tip={when(r.time)}>
+                <span>{ago(r.time)}</span>
+              </Tip>
+              <span className={`tvv-kind tvv-kind-${r.kind}`}>{r.kind}</span>
+              {r.refs.map((ref) => (
+                <span key={ref} className={`tvv-ref tvv-ref-${ref.replace(/[^\w-]/g, "_")}`}>
+                  {ref}
+                </span>
+              ))}
+            </div>
+            <div className="tvv-rev-msg">{subject(r.message)}</div>
+            <div className="tvv-rev-summary">{r.summary}</div>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+interface ViewProps {
+  d: SnapshotDiff;
+  emoji: EmojiMap;
+  src: ImageSrc;
+  onHistory: (slug: string, index: number) => void;
+}
+
+/** An unchanged thread shows its OP until expanded: the messages to show, and the toggle. */
+function useCollapsed(t: ThreadDiff): [AlignedMessage[], ReactNode] {
+  const [expanded, setExpanded] = useState(false);
+  const quiet = t.op === "same" && t.messages.every((m) => m.op === "same" && !m.moved);
+  const shown = quiet && !expanded ? t.messages.slice(0, 1) : t.messages;
+  const hidden = t.messages.length - shown.length;
+  const toggle = quiet && t.messages.length > 1 && (
+    <button type="button" className="tpv-link tvv-expand" onClick={() => setExpanded(!expanded)}>
+      {expanded ? "collapse" : `${hidden} more message${hidden === 1 ? "" : "s"}, unchanged`}
+    </button>
+  );
+  return [shown, toggle];
+}
+
+function RenderedThread({ t, emoji, src, onHistory }: Omit<ViewProps, "d"> & { t: ThreadDiff }): ReactNode {
+  const [shown, toggle] = useCollapsed(t);
+  return (
+    <section id={`thread-${t.slug}`} className={`tvv-thread tvv-thread-${t.op}`}>
+      <ThreadHead t={t} />
+      <div className="tvv-messages">
+        {shown.map((m, i) => (
+          <MessageView
+            key={i}
+            m={m}
+            label={`#${msgNumber(m)}`}
+            side="both"
+            emoji={emoji}
+            src={src}
+            onHistory={m.b === null ? undefined : () => onHistory(t.slug, m.b!)}
+          />
+        ))}
+        {toggle}
+      </div>
+    </section>
+  );
+}
+
+function Rendered({ d, ...rest }: ViewProps): ReactNode {
+  return (
+    <>
+      {d.threads.map((t) => (
+        <RenderedThread key={`${t.slug}:${d.a}:${d.b}`} t={t} {...rest} />
+      ))}
+    </>
+  );
+}
+
+function SplitCell({ m, side, ...rest }: Omit<ViewProps, "d" | "onHistory"> & { m: AlignedMessage; side: Side; onHistory?: () => void }): ReactNode {
+  const present = side === "a" ? m.a !== null : m.b !== null;
+  if (!present || !itemShows(m.op, side)) return <div className="tvv-split-cell tvv-split-empty" />;
+  const label = `#${(side === "a" ? m.a! : m.b!) + 1}${m.moved ? ", moved" : ""}`;
+  return (
+    <div className="tvv-split-cell">
+      <MessageView m={m} label={label} side={side} {...rest} />
+    </div>
+  );
+}
+
+function SplitThread({ d, t, onHistory, ...rest }: ViewProps & { t: ThreadDiff }): ReactNode {
+  const [shown, toggle] = useCollapsed(t);
+  return (
+    <section id={`thread-${t.slug}`} className={`tvv-thread tvv-thread-${t.op}`}>
+      <ThreadHead t={t} />
+      <div className="tvv-split-head">
+        <span>{short(d.a)} (before)</span>
+        <span>{short(d.b)} (after)</span>
+      </div>
+      <div className="tvv-split">
+        {shown.map((m, i) => (
+          <div key={i} className="tvv-split-row" data-change={m.op !== "same" || m.moved || undefined}>
+            <SplitCell m={m} side="a" {...rest} />
+            <SplitCell m={m} side="b" onHistory={m.b === null ? undefined : () => onHistory(t.slug, m.b!)} {...rest} />
+          </div>
+        ))}
+        {toggle}
+      </div>
+    </section>
+  );
+}
+
+function Split({ d, ...rest }: ViewProps): ReactNode {
+  return (
+    <>
+      {d.threads.map((t) => (
+        <SplitThread key={`${t.slug}:${d.a}:${d.b}`} d={d} t={t} {...rest} />
+      ))}
+    </>
+  );
+}
+
+function patchClass(line: string): string {
+  if (line.startsWith("@@")) return "tvv-p-hunk";
+  if (/^(diff |index |similarity |rename |new file|deleted file|--- |\+\+\+ )/.test(line)) return "tvv-p-meta";
+  if (line.startsWith("+")) return "tvv-p-add";
+  if (line.startsWith("-")) return "tvv-p-del";
+  return "";
+}
+
+function Lines({ a, b }: { a: string; b: string }): ReactNode {
+  const q = useQuery({
+    queryKey: ["lines", a, b],
+    queryFn: () => getJson<{ files: LinesFile[] }>(`/api/lines?a=${a}&b=${b}`),
+    staleTime: Infinity,
+  });
+  if (q.error) return <div className="tpv-error">{q.error.message}</div>;
+  if (!q.data) return <div className="tpv-muted">Loading…</div>;
+  if (q.data.files.length === 0) return <div className="tpv-empty">No file changes.</div>;
+  return (
+    <>
+      {q.data.files.map((f, i) => (
+        <section key={i} className="tvv-file-diff">
+          <div className="tvv-file-name">{f.a === f.b ? f.b : `${f.a ?? "/dev/null"} → ${f.b ?? "/dev/null"}`}</div>
+          <pre className="tvv-patch">
+            {f.patch
+              .replace(/\n$/, "")
+              .split("\n")
+              .map((line, j) => (
+                <span key={j} className={patchClass(line)}>
+                  {line || " "}
+                </span>
+              ))}
+          </pre>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function History({
+  b,
+  slug,
+  index,
+  emoji,
+  src,
+  onClose,
+  onSelect,
+}: {
+  b: string;
+  slug: string;
+  index: number;
+  emoji: EmojiMap;
+  src: (sha: string) => ImageSrc;
+  onClose: () => void;
+  onSelect: (v: HistoryVersion) => void;
+}): ReactNode {
+  const q = useQuery({
+    queryKey: ["history", b, slug, index],
+    queryFn: () => getJson<{ versions: HistoryVersion[] }>(`/api/history?sha=${b}&slug=${encodeURIComponent(slug)}&i=${index}`),
+    staleTime: Infinity,
+  });
+  return (
+    <aside className="tvv-history">
+      <div className="tvv-history-head">
+        <span>
+          {slug} #{index + 1}: history
+        </span>
+        <span className="tpv-spacer" />
+        <button type="button" className="tpv-btn" onClick={onClose}>
+          close
+        </button>
+      </div>
+      {q.error && <div className="tpv-error">{q.error.message}</div>}
+      {q.data &&
+        [...q.data.versions].reverse().map((v) => (
+          <div key={v.sha} className="tvv-version">
+            <div className="tvv-version-head">
+              <button type="button" className="tpv-link tvv-sha" onClick={() => onSelect(v)}>
+                {short(v.sha)}
+              </button>
+              <Tip tip={when(v.time)}>
+                <span>{ago(v.time)}</span>
+              </Tip>
+              <span className={`tvv-kind tvv-kind-${v.kind}`}>{v.kind}</span>
+              <span>{subject(v.message)}</span>
+            </div>
+            <MessageView m={v.diff} label={`${v.slug} #${v.index + 1}`} side="both" emoji={emoji} src={src(v.sha)} />
+          </div>
+        ))}
+    </aside>
+  );
+}
+
+const STOPS: Record<Mode, string> = {
+  rendered: ".tvv-message[data-change], .tvv-thread-head[data-change]",
+  split: ".tvv-split-row[data-change], .tvv-thread-head[data-change]",
+  lines: ".tvv-p-hunk",
+};
+
+function App(): ReactNode {
+  const { values, setValues } = useUrlStates(PARAMS);
+  const { a, b, t, m, mode, ws } = values;
+  const [filter, setFilter] = useState("");
+  const filterRef = useRef<HTMLInputElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const stop = useRef(-1);
+
+  const revs = useQuery({
+    queryKey: ["revisions"],
+    queryFn: () => getJson<Revisions>("/api/revisions"),
+    refetchInterval: 2000,
+  });
+  const revisions = revs.data?.revisions ?? [];
+  const session = revs.data?.session ?? "";
+  useEffect(() => {
+    if (session) document.title = `Versions: ${session}`;
+  }, [session]);
+
+  // Without `b`, follow HEAD.
+  const bSha = b ?? revisions[0]?.sha;
+  const diff = useQuery({
+    queryKey: ["diff", a ?? "", bSha, ws],
+    queryFn: () => getJson<SnapshotDiff>(`/api/diff?b=${bSha}${a ? `&a=${a}` : ""}${ws ? "&ws=1" : ""}`),
+    enabled: bSha !== undefined,
+    staleTime: Infinity,
+    placeholderData: (prev) => prev,
+  });
+  const d = diff.data;
+
+  const shown = useMemo(() => {
+    const f = filter.trim().toLowerCase();
+    if (!f) return revisions;
+    return revisions.filter((r) => [r.sha, r.message, r.summary, r.kind, ...r.refs].some((s) => s.toLowerCase().includes(f)));
+  }, [revisions, filter]);
+
+  const emoji = useMemo<EmojiMap>(
+    () => Object.fromEntries(Object.entries(d?.emoji ?? {}).map(([name, e]) => [name, `${location.origin}/api/blob/${e.sha}/${encodeURIComponent(e.file)}`])),
+    [d],
+  );
+  const srcAt =
+    (sha: string): ImageSrc =>
+    (ref) =>
+      /^https?:\/\//.test(ref.url) ? ref.url : `/api/blob/${sha}/${encodeURIComponent(ref.url)}`;
+  const src: ImageSrc = (ref, which) => srcAt(which === "a" ? (d?.a ?? "") : (d?.b ?? ""))(ref, which);
+
+  const select = (r: Revision, shift: boolean) => {
+    if (!shift || bSha === undefined) return setValues({ b: r.sha, a: undefined, m: null });
+    const idx = (sha: string) => revisions.findIndex((x) => x.sha === sha);
+    // Shift-click picks the other end; the older one is A.
+    if (idx(r.sha) > idx(bSha)) setValues({ a: r.sha, b: bSha });
+    else if (r.sha !== bSha) setValues({ a: bSha, b: r.sha });
+  };
+  const step = (by: number) => {
+    if (shown.length === 0) return;
+    const at = shown.findIndex((r) => r.sha === bSha);
+    const next = shown[min(shown.length - 1, max(0, at + by))];
+    if (next) setValues({ b: next.sha, a: undefined, m: null });
+  };
+  const change = (by: number) => {
+    const els = [...(mainRef.current?.querySelectorAll<HTMLElement>(STOPS[mode]) ?? [])];
+    if (els.length === 0) return;
+    els.forEach((el) => el.classList.remove("tvv-current"));
+    stop.current = (((stop.current + by) % els.length) + els.length) % els.length;
+    const el = els[stop.current];
+    if (!el) return;
+    el.classList.add("tvv-current");
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  useEffect(() => {
+    stop.current = -1;
+  }, [d, mode]);
+  // `t` alone scrolls to that thread.
+  useEffect(() => {
+    if (t && d) document.getElementById(`thread-${t}`)?.scrollIntoView({ block: "start" });
+  }, [t, d]);
+
+  useActions({
+    "rev:older": { label: "Older revision", group: "Revisions", defaultBindings: ["j", "down"], handler: () => step(1) },
+    "rev:newer": { label: "Newer revision", group: "Revisions", defaultBindings: ["k", "up"], handler: () => step(-1) },
+    "rev:filter": { label: "Filter revisions", group: "Revisions", defaultBindings: ["/"], handler: () => filterRef.current?.focus() },
+    "rev:head": { label: "Follow HEAD", group: "Revisions", defaultBindings: ["h"], handler: () => setValues({ a: undefined, b: undefined, m: null }) },
+    "change:next": { label: "Next change", group: "Diff", defaultBindings: ["n"], handler: () => change(1) },
+    "change:prev": { label: "Previous change", group: "Diff", defaultBindings: ["p"], handler: () => change(-1) },
+    "diff:ws": { label: "Toggle whitespace changes", group: "Diff", defaultBindings: ["w"], handler: () => setValues({ ws: !ws }) },
+    "mode:rendered": { label: "Rendered", group: "Mode", defaultBindings: ["1"], handler: () => setValues({ mode: "rendered" }) },
+    "mode:split": { label: "Side by side", group: "Mode", defaultBindings: ["2"], handler: () => setValues({ mode: "split" }) },
+    "mode:lines": { label: "Line diff", group: "Mode", defaultBindings: ["3"], handler: () => setValues({ mode: "lines" }) },
+    "history:close": { label: "Close message history", group: "Diff", defaultBindings: ["escape"], handler: () => setValues({ t: undefined, m: null }) },
+  });
+
+  const bRev = revisions.find((r) => r.sha === d?.b);
+  const history = t !== undefined && m !== null && bSha !== undefined;
+  const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }) };
+
+  return (
+    <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}`}>
+      <style>{VERSION_VIEW_CSS}</style>
+      <Rail
+        revisions={shown}
+        session={session}
+        b={bSha}
+        base={d?.a}
+        filter={filter}
+        setFilter={setFilter}
+        filterRef={filterRef}
+        onSelect={select}
+      />
+      <main ref={mainRef} className="tvv-main">
+        <div className="tvv-bar">
+          <span className="tvv-range">
+            {d ? (
+              <>
+                <code>{short(d.a)}</code>..<code>{short(d.b)}</code>
+                {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following HEAD</span>}
+                {bRev && <> {subject(bRev.message)}</>}
+              </>
+            ) : (
+              "…"
+            )}
+          </span>
+          <span className="tpv-spacer" />
+          <label className="tvv-hint">
+            <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
+          </label>
+          <span className="tvv-modes">
+            {MODES.map((x, i) => (
+              <Tip key={x} tip={`${i + 1}`}>
+                <button type="button" className="tvv-mode" aria-pressed={mode === x} onClick={() => setValues({ mode: x })}>
+                  {x}
+                </button>
+              </Tip>
+            ))}
+          </span>
+          {d && <span className="tvv-summary">{d.summary}</span>}
+        </div>
+        {revs.error && <div className="tpv-error">{revs.error.message}</div>}
+        {diff.error && <div className="tpv-error">{diff.error.message}</div>}
+        {!props ? (
+          <div className="tpv-muted">Loading…</div>
+        ) : mode === "lines" ? (
+          <Lines a={props.d.a} b={props.d.b} />
+        ) : mode === "split" ? (
+          <Split {...props} />
+        ) : (
+          <Rendered {...props} />
+        )}
+      </main>
+      {history && (
+        <History
+          b={bSha}
+          slug={t}
+          index={m}
+          emoji={emoji}
+          src={srcAt}
+          onClose={() => setValues({ t: undefined, m: null })}
+          onSelect={(v) => setValues({ b: v.sha, a: undefined, t: v.slug, m: v.index })}
+        />
+      )}
+    </div>
+  );
+}
+
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <HotkeysProvider config={{ storageKey: "thrds-versions-kbd" }}>
+        <App />
+        <ShortcutsModal />
+      </HotkeysProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

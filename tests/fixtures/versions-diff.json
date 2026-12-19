@@ -1,0 +1,400 @@
+{
+  "diff": {
+    "a": "1111111111111111111111111111111111111111",
+    "b": "2222222222222222222222222222222222222222",
+    "threads": [
+      {
+        "slug": "preamble",
+        "op": "same",
+        "events": [],
+        "messages": [
+          {
+            "op": "same",
+            "blocks": [
+              {
+                "op": "same",
+                "kind": "para",
+                "segs": [
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "Intro line."
+                  }
+                ]
+              }
+            ],
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "a": 0,
+            "b": 0,
+            "moved": false
+          }
+        ],
+        "before": {
+          "index": 0,
+          "file": "00-preamble.md",
+          "state": "draft",
+          "target": null
+        },
+        "after": {
+          "index": 0,
+          "file": "00-preamble.md",
+          "state": "draft",
+          "target": null
+        }
+      },
+      {
+        "slug": "alpha",
+        "op": "edit",
+        "events": [],
+        "messages": [
+          {
+            "op": "edit",
+            "blocks": [
+              {
+                "op": "edit",
+                "kind": "para",
+                "segs": [
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "Alpha OP with a "
+                  },
+                  {
+                    "op": "del",
+                    "type": "link",
+                    "url": "https://a.example/one",
+                    "text": "link"
+                  },
+                  {
+                    "op": "ins",
+                    "type": "link",
+                    "url": "https://a.example/two",
+                    "text": "link"
+                  },
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ],
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "a": 0,
+            "b": 0,
+            "moved": false
+          },
+          {
+            "op": "edit",
+            "blocks": [
+              {
+                "op": "edit",
+                "kind": "para",
+                "segs": [
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "Alpha reply one"
+                  },
+                  {
+                    "op": "ins",
+                    "type": "text",
+                    "text": ", revised"
+                  },
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ],
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "a": 1,
+            "b": 1,
+            "moved": false
+          }
+        ],
+        "before": {
+          "index": 1,
+          "file": "01-alpha.md",
+          "state": "draft",
+          "target": null
+        },
+        "after": {
+          "index": 1,
+          "file": "01-alpha.md",
+          "state": "draft",
+          "target": null
+        }
+      },
+      {
+        "slug": "beta",
+        "op": "edit",
+        "events": [],
+        "messages": [
+          {
+            "op": "same",
+            "blocks": [
+              {
+                "op": "same",
+                "kind": "para",
+                "segs": [
+                  {
+                    "op": "eq",
+                    "type": "text",
+                    "text": "Beta OP."
+                  }
+                ]
+              }
+            ],
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "a": 0,
+            "b": 0,
+            "moved": false
+          },
+          {
+            "op": "ins",
+            "blocks": [
+              {
+                "op": "ins",
+                "kind": "para",
+                "segs": [
+                  {
+                    "op": "ins",
+                    "type": "text",
+                    "text": "Beta reply."
+                  }
+                ]
+              }
+            ],
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "a": null,
+            "b": 1,
+            "moved": false
+          }
+        ],
+        "before": {
+          "index": 2,
+          "file": "02-beta.md",
+          "state": "draft",
+          "target": null
+        },
+        "after": {
+          "index": 2,
+          "file": "02-beta.md",
+          "state": "draft",
+          "target": null
+        }
+      }
+    ],
+    "emoji": {},
+    "summary": "alpha: 2 messages edited · beta: +1 message"
+  },
+  "table": {
+    "op": "edit",
+    "kind": "table",
+    "table": {
+      "cols": [
+        "same",
+        "same"
+      ],
+      "aligns": [
+        null,
+        null
+      ],
+      "rows": [
+        {
+          "op": "same",
+          "header": true,
+          "moved": false,
+          "cells": [
+            {
+              "op": "same",
+              "segs": [
+                {
+                  "op": "eq",
+                  "type": "text",
+                  "text": "name"
+                }
+              ]
+            },
+            {
+              "op": "same",
+              "segs": [
+                {
+                  "op": "eq",
+                  "type": "text",
+                  "text": "n"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "op": "same",
+          "header": false,
+          "moved": false,
+          "cells": [
+            {
+              "op": "same",
+              "segs": [
+                {
+                  "op": "eq",
+                  "type": "text",
+                  "text": "x"
+                }
+              ]
+            },
+            {
+              "op": "same",
+              "segs": [
+                {
+                  "op": "eq",
+                  "type": "text",
+                  "text": "1"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "op": "edit",
+          "header": false,
+          "moved": false,
+          "cells": [
+            {
+              "op": "same",
+              "segs": [
+                {
+                  "op": "eq",
+                  "type": "text",
+                  "text": "y"
+                }
+              ]
+            },
+            {
+              "op": "edit",
+              "segs": [
+                {
+                  "op": "del",
+                  "type": "text",
+                  "text": "2"
+                },
+                {
+                  "op": "ins",
+                  "type": "text",
+                  "text": "3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "op": "ins",
+          "header": false,
+          "moved": false,
+          "cells": [
+            {
+              "op": "ins",
+              "segs": [
+                {
+                  "op": "ins",
+                  "type": "text",
+                  "text": "z"
+                }
+              ]
+            },
+            {
+              "op": "ins",
+              "segs": [
+                {
+                  "op": "ins",
+                  "type": "text",
+                  "text": "4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "sha": "5555555555555555555555555555555555555555",
+      "parent": "4444444444444444444444444444444444444444",
+      "time": 1797000360,
+      "author": "Test",
+      "message": "rename alpha",
+      "kind": "edit",
+      "refs": [
+        "HEAD"
+      ],
+      "summary": "alpha → alpha2"
+    },
+    {
+      "sha": "4444444444444444444444444444444444444444",
+      "parent": "3333333333333333333333333333333333333333",
+      "time": 1797000300,
+      "author": "Test",
+      "message": "thrds: promote alpha",
+      "kind": "promote",
+      "refs": [],
+      "summary": "alpha: state draft → posted, target – → #general"
+    },
+    {
+      "sha": "3333333333333333333333333333333333333333",
+      "parent": "2222222222222222222222222222222222222222",
+      "time": 1797000240,
+      "author": "Test",
+      "message": "thrds: reorder",
+      "kind": "reorder",
+      "refs": [],
+      "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02"
+    },
+    {
+      "sha": "2222222222222222222222222222222222222222",
+      "parent": "1111111111111111111111111111111111111111",
+      "time": 1797000180,
+      "author": "Test",
+      "message": "v2: edit alpha, reply in beta",
+      "kind": "edit",
+      "refs": [
+        "upstream",
+        "staging"
+      ],
+      "summary": "alpha: 2 messages edited · beta: +1 message"
+    },
+    {
+      "sha": "1111111111111111111111111111111111111111",
+      "parent": "0000000000000000000000000000000000000000",
+      "time": 1797000120,
+      "author": "Test",
+      "message": "thrds: migrate demo.md → per-thread files",
+      "kind": "migrate",
+      "refs": [],
+      "summary": "split into per-thread files"
+    },
+    {
+      "sha": "0000000000000000000000000000000000000000",
+      "parent": null,
+      "time": 1797000060,
+      "author": "Test",
+      "message": "thrds: init demo",
+      "kind": "init",
+      "refs": [],
+      "summary": "3 threads: preamble, alpha, beta"
+    }
+  ]
+}
