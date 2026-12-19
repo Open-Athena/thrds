@@ -3490,6 +3490,13 @@ def mastodon_push(
     click.echo(client.permalink(op_id))
 
 
+from .versions_cli import versions_cli  # noqa: E402
+
+# Every session kind has a git history, so every platform group gets the viewer.
+for _group in (slack_cli, capture_cli, discord_cli, bsky_cli, mastodon_cli):
+    _group.add_command(versions_cli)
+
+
 def main():
     cli()
 

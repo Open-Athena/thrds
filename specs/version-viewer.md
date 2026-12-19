@@ -1,5 +1,17 @@
 # Version viewer: rendered history and semantic diffs for a session
 
+## Status
+
+- **Phase 1, Python half: done.** `thrds/versions.py` (revisions, snapshots, `diff`, `summary`, text rendering), `thrds/versions_view/` (the HTTP API), and `thrds/versions_cli.py`: `versions` (serve), `versions log`, `versions diff`. Registered on every platform group (`slck versions`, `thrds capture versions`, …).
+- **Phase 1, viewer: next.** `src/version-view/` on `ts`, vendored by `scripts/sync-versions-bundle`.
+- Decisions so far:
+  - The diff is computed in Python (decided 2026-12-19). The hosted viewer (Phase 2) needs the TS parser and diff anyway, and most of that port is the parser; the Python diff gives agents `slck versions diff` now.
+  - Message identity: the ids `thrds.yml` records per remote (`msg_ts`, paired with our messages in order when the counts match) where both sides have one; otherwise LCS, then pairing within each run of differences at `difflib` ratio ≥ 0.5 over words, then equal leftovers as moves. A pair is `moved` when it falls outside one longest run of pairs in the same order. No stable per-message ids are written.
+  - Blocks are what Slack shows: thrds sends headings, `---` and list markers as typed, so they render literally; only the trailing run of image lines becomes image blocks.
+  - Kinds add `reorder`; any other `thrds: …` commit is `thrds`, anything else `edit`.
+  - Snapshots read objects through one `git cat-file --batch` and cache parsed files by blob id: a 28-commit timeline went from 8.8 s to 0.3 s.
+  - `versions` serves on 3079 (preview 3077, `rewrite review` 3078); `-O/--no-open`.
+
 ## Motivation
 
 A session's git history (and its gist mirror) is the canonical record of how a post evolved. Today the only ways to read it are `git log -p` and the gist's revisions page, which both show line diffs of raw Markdown. That is the wrong unit for message composition:
