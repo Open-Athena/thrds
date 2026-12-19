@@ -1,0 +1,133 @@
+# Version viewer: rendered history and semantic diffs for a session
+
+## Motivation
+
+A session's git history (and its gist mirror) is the canonical record of how a post evolved. Today the only ways to read it are `git log -p` and the gist's revisions page, which both show line diffs of raw Markdown. That is the wrong unit for message composition:
+
+- A one-word change in a long paragraph shows as a whole-line replacement.
+- A table edit shows as a changed pipe row, not "cell (2, 3) went from X to Y".
+- A thread renumber (`reorder`) or a migrate looks like whole files deleted and re-added.
+- You can't see what a version looked like in Slack without pushing it.
+
+Motivating case (Dec 2026): a 4-thread board post (an intro plus three threads, each ending in a proposed motion). It was drafted by hand in a self-DM, then moved into a `--no-gist` session: v1 is the hand-drafted text, and each later version is an agent's edits made on request. The author wants every version kept, to ask "what did the agent change in the third thread?", and to read the answer as rendered Slack messages with the edits marked. Line diffs should still be one click away.
+
+## Goal
+
+A read-only web view of a session's history:
+
+- **Timeline**: every revision, with a one-line semantic summary (e.g. "w2: 2 messages edited · pto: +1 message"), its commit message, and badges for refs (`HEAD`, `staging`, `prod`, `upstream`).
+- **Rendered diff**: the session as Slack would show it, with changed messages highlighted and word-level insertions and deletions inline.
+- **Other diff modes**: side-by-side rendered (before | after), and raw line diffs per file (unified, GitHub-style).
+- **Compare any two revisions**, defaulting to parent..revision.
+- **Per-message history**: click a message to see just its versions ("this message went v2 → v3 → v5").
+
+## Data model
+
+**Revision**: one commit in the session repo. The gist's revisions are the same commits once pushed, so the gist mirror needs nothing new. Each revision has:
+
+- `sha`, time, message.
+- Refs pointing at it: `HEAD`, `refs/remotes/{staging,prod}`, `refs/heads/upstream`.
+- A *kind*, from the `thrds: <verb>` commit-message prefix: `init`, `migrate`, `push`, `pull`, `fetch`, `promote`, `adopt`, `drop`, `reopen`, `archive`, `capture`. Anything else is a hand or agent edit.
+  - `pull` commits carry changes made in Slack. The timeline should color them differently from local edits, because "someone edited it in Slack" and "I edited the file" are different events.
+
+**Snapshot**: the session parsed at one revision.
+
+```
+Snapshot
+  threads: [Thread]            # file order (NN- prefix), keyed by slug
+Thread
+  slug, file, state, target    # from thrds.yml: draft/ready/posted/dropped; {channel, thread_ts?}
+  messages: [Message]          # split on `+++` (sender from `+++ as <name>` / `op_sender`)
+Message
+  blocks: [Block]              # paragraph, list, quote, code, table, image, divider/heading
+  posted_ts?                   # when thrds.yml records one: a stable identity
+```
+
+The Python side already parses all of this (`threadfile`, `doc`, `state`, and the table read-back's canonical form), so in Phase 1 the server emits snapshots as JSON. The front end doesn't re-implement parsing until the hosted mode needs it (Phase 2).
+
+**Pre-migrate history.** Revisions before `migrate` hold one whole doc with `=== slug` separators. The snapshot parser has to read both layouts, so history across a migrate shows "split into per-thread files" and not "everything deleted and re-added". `replay` already proves the two round-trip.
+
+## Semantic diff
+
+Computed between two snapshots A and B:
+
+1. **Threads**, aligned by slug.
+   - A file renumber (`reorder`) is an event, not a content change.
+   - A slug rename shows as a rename when git's rename detection or `thrds.yml` ties the two together.
+   - Added and dropped threads show whole.
+   - `thrds.yml` changes to a thread are events: state, target, sender.
+2. **Messages within a thread.**
+   - Align by `posted_ts` where both sides have one.
+   - Otherwise use an LCS over messages, pairing an unmatched deletion and insertion as *edited* when their similarity is above a threshold (e.g. `difflib` ratio ≥ 0.5).
+   - Below the threshold they show as removed plus added.
+   - A moved message shows as a move.
+3. **Blocks within a message**: the same alignment, then:
+   - Prose (paragraphs, list items, quotes): word-level diff, shown inline on the rendered message (`<ins>` / `<del>`).
+   - Links: a changed URL counts as a change even when the link text is the same, and the href is shown on hover.
+   - Tables: cell-level diff (changed cells highlighted, rows and columns added or removed). The comparison uses the canonical form, so re-padding a table isn't a change.
+   - Code: line diff inside the block.
+4. **Noise**: compare canonical forms, so whitespace and table padding never show. A "show whitespace" toggle reveals what was suppressed.
+
+The diff is pure data (`SnapshotDiff`), separate from rendering. It's unit-tested on fixture snapshots with exact-equality assertions on the diff structure.
+
+## Views
+
+- **Left rail**: the timeline, newest first. Each row has a short sha, a relative time, the kind or commit message, the summary line, and ref badges. Selecting a row compares it with its parent; shift-select picks an arbitrary A..B.
+- **Main pane**, in three modes:
+  - `rendered`: B rendered as Slack would show it, with A→B changes marked inline. Unchanged threads are collapsed to their OP and expand on click.
+  - `split`: A and B side by side, both rendered, scrolling together, aligned by message.
+  - `lines`: per-file unified diffs of the raw Markdown and of `thrds.yml`.
+- **Message history**: a popover or panel listing one message's distinct versions across the whole timeline, each rendered, with the diff to the previous one.
+- **URL state** (`use-prms`): `?a=<sha>&b=<sha>&t=<slug>&m=<msg index>&mode=rendered|split|lines`. Any view can be linked.
+- **Keys** (`use-kbd`):
+  - `j` / `k`: move through revisions.
+  - `n` / `p`: next / previous change within the current diff.
+  - `1` / `2` / `3`: switch modes.
+  - `/`: filter revisions.
+  - `?`: show the shortcuts.
+- Tooltips use `@floating-ui/react`; data fetching uses TanStack Query.
+
+**Rendering** reuses the TS branch's `plan-view` components: `SlackMessage`, `BlockView`, `Mrkdwn` and `Emoji` already render a message "as Slack would", and `lineDiff` already exists. The new view should live beside it (`src/version-view/`) and share `style.ts`, so a rewrite plan and a version diff look the same.
+
+## Phases
+
+### Phase 1: local server (`slck versions`)
+
+- `thrds <platform> versions [-p PORT] [-O/--no-open]`, plus a `slck versions` alias. It works in every session kind: Slack, Discord, capture, and `--no-gist`.
+  - Local-only sessions are a main use case. Drafts that discuss pay, personnel or anything else not meant for a gist still get the viewer.
+- It's served the same way as `rewrite review` and the Discord `preview`: a small Python HTTP server on `127.0.0.1`, with a vendored bundle built from the `ts` branch (`pnpm build:versions`, recorded in `BUNDLE_PROVENANCE`). Pick its own default port, not one of the existing ones.
+- API, all read-only and computed from the local repo:
+  - `GET /api/revisions`: the timeline (sha, time, message, kind, refs, summary).
+  - `GET /api/snapshot/<sha>`: the snapshot JSON.
+  - `GET /api/diff?a=<sha>&b=<sha>`: the `SnapshotDiff` JSON. Computed in Python so one implementation serves CLI and web; see the open questions.
+  - Snapshots are content-addressed by sha, so the server can cache them forever, and the front end can mark them `staleTime: Infinity`.
+- The view updates live as new commits land (poll `/api/revisions`, or use SSE), so an author can keep the page open while an agent iterates.
+
+### Phase 2: hosted viewer for gist-mirrored sessions
+
+- A static site (Cloudflare Workers + Assets) at e.g. `/g/<gist_id>`. It reads the gist's revisions client-side through the GitHub API (`GET /gists/{id}/commits`, `GET /gists/{id}/{sha}`), and nothing is stored server-side.
+- Unauthenticated GitHub API calls are limited to 60 an hour. Options:
+  - a token the user pastes, kept in `localStorage`;
+  - and/or a Worker proxy that caches revisions by sha (immutable, so it can cache forever).
+- Needs snapshot parsing and the diff in TS, by porting `threadfile` / `doc` splitting and the diff from Phase 1. Fixture snapshots shared between the Python and TS test suites keep the two in step.
+- `slck open` gains `--viewer`, which opens the hosted URL for the session's gist.
+- Secret gists are readable by anyone with the id, so the viewer adds no exposure beyond the gist itself. It should say so on the page.
+
+### Phase 3: other session kinds
+
+- `ghpr` / `thrds github` clones (PR and issue bodies and comments) have the same shape: one "thread" per item, a message per comment.
+- Discord, Bluesky and Mastodon sessions render through their own message components once those exist (see `specs/done/discord-preview.md`).
+
+## Non-goals (for now)
+
+- Editing in the viewer. The Discord `preview` already has edit-and-write-back.
+  - A later "restore this version" action (write B's files, commit `thrds: restore <sha>`) is natural but out of scope here.
+- Showing Slack's own edit history. Slack doesn't expose it; the `pull` commits are the closest record.
+- Multi-session dashboards.
+
+## Open questions
+
+- **Where the diff is computed.** Computing it in Python for Phase 1 means porting it to TS for Phase 2. Writing it in TS from the start, with Phase 1's server shipping only snapshots, avoids the port but keeps the CLI from printing semantic diffs. A `slck diff --semantic` would want the Python one.
+- **Message identity.** Messages that haven't been posted have no id, so a reorder plus an edit within one revision is ambiguous. Is similarity-based pairing good enough, or should thrds write a stable per-message id (an HTML comment, like the `<!-- table: … -->` style comments) at `push`?
+- **Refs in the gist.** Should `push` and `fetch` also push the remote-tracking refs (`staging`, `prod`, `upstream`) to the gist, so the hosted viewer can show "live in staging / prod"? Gists are plain git repos, but whether extra refs survive there needs a probe.
+- **Hosting.** The domain for Phase 2, and whether an OG image of a rendered revision is worth adding.
