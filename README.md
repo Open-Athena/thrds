@@ -267,6 +267,26 @@ thrds capture open               # browse the gist
 
 Capture gists hold **only the doc**: `thrds.yml` is a local, git-excluded file (and, like every fresh `thrds.yml`, holds only non-default fields — ~4 lines).
 
+### History — `slck versions`
+
+Every session is a git repo, so its history is the record of how a post evolved: hand edits, an agent's revisions, `pull`s of edits made in Slack. `versions` reads that history as messages rather than lines. It works in every session kind (`slck versions`, `thrds capture versions`, `thrds discord versions`, …), with or without a gist:
+
+```bash
+slck versions                 # serve the viewer on 127.0.0.1:3079 (-p PORT, -O/--no-open)
+slck versions log -n 5        # the timeline: sha, date, kind, a summary per revision
+slck versions diff            # the last commit, as a semantic diff (HEAD^..HEAD)
+slck versions diff A..B -f    # any two revisions; -f shows unchanged parts, -w whitespace, -j JSON
+```
+
+```
+e41d0c2  2026-12-19 14:05  edit     alpha → alpha2  (HEAD)
+9b07a53  2026-12-19 14:04  promote  alpha: state draft → posted, target – → #general
+51c8e6f  2026-12-19 14:03  reorder  beta: moved 02 → 01 · alpha: moved 01 → 02
+6f2d9b1  2026-12-19 14:02  edit     alpha: 2 messages edited · beta: +1 message
+```
+
+Threads are aligned by slug, so a renumber or a `migrate` is an event and not a delete-and-re-add. Messages are aligned by the `msg_ts` `thrds.yml` records once posted, otherwise by similarity: an edit, a rewrite (removed + added) and a move each read as what they are. Within a message, prose diffs by word (a link's URL counts even when its text is unchanged), tables by cell, code by line. The viewer renders the session as Slack shows it, with the changes inline or side by side, and one message's versions in a side panel. Its URL holds the view (`?a&b&mode&t&m`), and without `b` it follows `HEAD`, so it can stay open while an agent iterates.
+
 ### `THRDS_NO_PUSH`
 
 Every state-mutating verb auto-commits **and pushes** to the session's gist. `THRDS_NO_PUSH=1` keeps the local commits and skips every push (announced on stderr, never silent) — useful when exercising a real session's code paths without writing to its gist, including from a *copy* of a session dir, which carries `.git` and its remotes along and so is not by itself an isolated sandbox.

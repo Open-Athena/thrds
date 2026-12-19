@@ -3,7 +3,12 @@
 ## Status
 
 - **Phase 1, Python half: done.** `thrds/versions.py` (revisions, snapshots, `diff`, `summary`, text rendering), `thrds/versions_view/` (the HTTP API), and `thrds/versions_cli.py`: `versions` (serve), `versions log`, `versions diff`. Registered on every platform group (`slck versions`, `thrds capture versions`, …).
-- **Phase 1, viewer: next.** `src/version-view/` on `ts`, vendored by `scripts/sync-versions-bundle`.
+- **Phase 1, viewer: done.** `src/version-view/` on `ts` (`a31fb52`): rail, `rendered` / `split` / `lines`, message history panel, URL state, keys. `scripts/sync-versions-bundle` vendors it into `thrds/versions_view/dist/` and regenerates the TS tests' fixture (`tests/fixtures/versions-diff.json`) from `scripts/versions_ts_fixtures.py`, so both suites test the same diff JSON. Checked in Chrome against a real session (rendered, split, lines, shift-click range, history panel, custom emoji images).
+  - Unchanged threads collapse to their OP in `split` too, not only `rendered`.
+  - `n` / `p` step through changed messages (rows in `split`, hunks in `lines`), and thread-level events where no message changed.
+  - Extra keys: `h` (follow `HEAD` again), `w` (whitespace), `escape` (close the history panel).
+  - With Vimium, keys need insert mode (`i`) or an exclusion for the viewer's host: Vimium's normal mode takes `j`, `k`, `n`, digits.
+  - `lines` names files from `git diff --raw -z`: a binary file (a custom emoji's PNG) has no `---`/`+++` header to read a name from.
 - Decisions so far:
   - The diff is computed in Python (decided 2026-12-19). The hosted viewer (Phase 2) needs the TS parser and diff anyway, and most of that port is the parser; the Python diff gives agents `slck versions diff` now.
   - Message identity: the ids `thrds.yml` records per remote (`msg_ts`, paired with our messages in order when the counts match) where both sides have one; otherwise LCS, then pairing within each run of differences at `difflib` ratio ≥ 0.5 over words, then equal leftovers as moves. A pair is `moved` when it falls outside one longest run of pairs in the same order. No stable per-message ids are written.

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Vendor the version viewer (built from the `ts` branch) into `thrds/versions_view/dist/`, and write the TS-side
+# fixture of real diff JSON into that checkout, so the viewer is tested against what `thrds.versions` emits.
+#
+#   scripts/sync-versions-bundle [<ts-checkout>]
+#
+# Default source: wt/ts. Builds `pnpm build:versions` there, replaces `thrds/versions_view/dist/` wholesale, and
+# writes `thrds/versions_view/BUNDLE_PROVENANCE` (source, commit + dirty flag, build date). Then regenerates the
+# checkout's `tests/fixtures/versions-diff.json` (`scripts/versions_ts_fixtures.py`); a diff there means the diff
+# format moved and the viewer may need to follow.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+src="${1:-$root/wt/ts}"
+
+[ -f "$src/src/version-view/main.tsx" ] || { echo "no viewer at $src/src/version-view/main.tsx" >&2; exit 1; }
+
+echo "building the viewer bundle in $src" >&2
+(cd "$src" && pnpm build:versions >&2)
+
+dist="$src/dist/versions"
+[ -f "$dist/index.html" ] || { echo "build produced no $dist/index.html" >&2; exit 1; }
+
+rm -rf "$root/thrds/versions_view/dist"
+cp -R "$dist" "$root/thrds/versions_view/dist"
+
+sha="$(git -C "$src" rev-parse HEAD)"
+dirty=""
+[ -n "$(git -C "$src" status --porcelain -- src)" ] && dirty=" (dirty)"
+{
+  echo "source: thrds \`ts\` branch (src/version-view/main.tsx, \`pnpm build:versions\`)"
+  echo "commit: $sha$dirty"
+  echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "$root/thrds/versions_view/BUNDLE_PROVENANCE"
+
+(cd "$root" && python scripts/versions_ts_fixtures.py "$src/tests/fixtures")
+git -C "$src" status --short -- tests/fixtures >&2

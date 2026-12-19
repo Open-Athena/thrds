@@ -76,7 +76,7 @@ def versions_cli(ctx: click.Context, no_open: bool, port: int | None):
         raise click.ClickException(
             f'port {port} unavailable ({e.strerror}): another server running? `kill-port {port}` or pass -p.'
         )
-    url = f'http://localhost:{httpd.server_address[1]}/'
+    url = f'http://127.0.0.1:{httpd.server_address[1]}/'
     err(f'Serving {name} history at {url} (ctrl-c to stop)')
     if not no_open:
         webbrowser.open(url)

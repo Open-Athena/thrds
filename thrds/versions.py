@@ -1132,20 +1132,26 @@ class Session:
         """Per-file unified diffs of the raw files, ``a`` → ``b`` (renames detected)."""
         if a is None:
             a = self.parent(b)
-        out = _git(
-            self.repo, 'diff', '-M', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', a, b,
-        )
-        files = []
-        for chunk in re.split(r'^(?=diff --git )', out, flags=re.M):
-            if not chunk.startswith('diff --git '):
-                continue
-            m_old = re.search(r'^--- (?:a/(.*)|/dev/null)$', chunk, re.M)
-            m_new = re.search(r'^\+\+\+ (?:b/(.*)|/dev/null)$', chunk, re.M)
-            m_ren = re.search(r'^rename from (.*)\nrename to (.*)$', chunk, re.M)
-            old = m_ren.group(1) if m_ren else (m_old.group(1) if m_old else None)
-            new = m_ren.group(2) if m_ren else (m_new.group(1) if m_new else None)
-            files.append({'a': old, 'b': new, 'patch': chunk})
-        return files
+        diff = ('diff', '-M', '--no-color', '--no-ext-diff')
+        # Names from `--raw -z`, in the same order as the patches: a patch's own headers can't name a binary or
+        # mode-only change, and quote unusual names.
+        raw = _git(self.repo, *diff, '--raw', '-z', a, b).split('\0')
+        names: list[tuple[str | None, str | None]] = []
+        k = 0
+        while k < len(raw) - 1:
+            status = raw[k].split()[-1]
+            if status[0] in 'RC':
+                names.append((raw[k + 1], raw[k + 2]))
+                k += 3
+            else:
+                path = raw[k + 1]
+                names.append((None if status == 'A' else path, None if status == 'D' else path))
+                k += 2
+        out = _git(self.repo, *diff, '--src-prefix=a/', '--dst-prefix=b/', a, b)
+        patches = [c for c in re.split(r'^(?=diff --git )', out, flags=re.M) if c.startswith('diff --git ')]
+        if len(patches) != len(names):
+            raise VersionsError(f'{len(patches)} patches for {len(names)} changed files')
+        return [{'a': old, 'b': new, 'patch': patch} for (old, new), patch in zip(names, patches)]
 
     def history(self, sha: str, slug: str, index: int) -> list[dict]:
         """Message ``index`` of thread ``slug`` at ``sha``, followed back and forward along the first-parent chain

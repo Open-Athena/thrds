@@ -261,6 +261,23 @@ def test_lines(repo, session):
 # --- blocks ---
 
 
+
+def test_lines_names_binary_and_mode_only_changes(tmp_path):
+    r = Repo(tmp_path)
+    r.commit('init', {'01-a.md': 'A\n'})
+    (tmp_path / 'e.png').write_bytes(b'\x89PNG\r\n\x1a\n\x00\x00')
+    _git(tmp_path, 'add', 'e.png')
+    _git(tmp_path, 'update-index', '--chmod=+x', '01-a.md')
+    r.commit('emoji, mode', {})
+    _git(tmp_path, 'rm', '-q', 'e.png')
+    r.commit('drop emoji', {})
+    s = Session(tmp_path)
+    try:
+        names = [[(f['a'], f['b']) for f in s.lines(None, sha)] for sha in r.shas[1:]]
+    finally:
+        s.close()
+    assert names == [[('01-a.md', '01-a.md'), (None, 'e.png')], [('e.png', None)]]
+
 def test_parse_blocks():
     md = '\n'.join([
         '# Title',
