@@ -15,6 +15,7 @@ from thrds.versions import (
     Session,
     SnapThread,
     align,
+    _similarity,
     block_diff,
     commit_kind,
     message_diff,
@@ -369,6 +370,59 @@ def test_similar_message_is_an_edit_and_a_rewrite_is_remove_plus_add():
     assert [(m['op'], m['a'], m['b']) for m in d['messages']] == [('edit', 0, 0), ('del', 1, None), ('ins', None, 1)]
 
 
+# A reply that kept its opening, reworded a little and grew a lot (24 → 82 words, 20 kept): `difflib`'s ratio is 0.38,
+# but 0.83 of the shorter side survives.
+LENGTHENED = (
+    'The garden committee met on Tuesday to review the spring plan. We agreed to order seeds next week and ask the '
+    'volunteers for help.',
+    'The garden committee met on Tuesday to review the spring plan. We decided to order seeds this week, and to ask the '
+    'volunteers for help with planting. The order covers tomatoes, peppers, beans and squash, plus compost for the two '
+    'new raised beds near the fence. Planting starts on the first Saturday in April, weather permitting, and should '
+    'take most of the morning. Anyone who wants a plot this year should sign up at the library desk by the end of '
+    'March.',
+)
+# A reply rewritten from scratch on the same topic (39 → 75 words, 4 kept).
+REWRITTEN = (
+    'Quick update on the garden: the committee still needs to settle the spring plan, and nobody has ordered seeds '
+    'yet. If you can help on a weekend in April, please tell me soon so we can plan around it.',
+    'Planting day is set for the first Saturday in April. Bring gloves, a trowel and water; we will supply seedlings, '
+    'compost and tools for anyone who needs them. The committee picked tomatoes, peppers, beans and squash this year, '
+    'and the two new raised beds by the fence are reserved for the school group. Plots are first come, first served, '
+    'so sign up at the library desk before the end of March if you want one.',
+)
+
+
+def test_lengthened_message_is_an_edit_and_a_same_topic_rewrite_is_remove_plus_add():
+    lengthened = thread_diff(_thread(LENGTHENED[0]), _thread(LENGTHENED[1]))
+    rewritten = thread_diff(_thread(REWRITTEN[0]), _thread(REWRITTEN[1]))
+    assert [(m['op'], m['a'], m['b']) for m in lengthened['messages']] == [('edit', 0, 0)]
+    assert [(m['op'], m['a'], m['b']) for m in rewritten['messages']] == [('del', 0, None), ('ins', None, 0)]
+
+
+def _words(n: int, start: int = 0) -> str:
+    return ' '.join(f'w{k}' for k in range(start, start + n))
+
+
+@pytest.mark.parametrize('a, b, score', [
+    # ratio 0.5 clears the bar (4 words is under the containment floor, so only ratio can pair these)
+    (_words(4), _words(4) + ' ' + _words(8, 100), 0.5),
+    # all 5 of the shorter side's words survive: ratio 0.22, but containment 1.0 pairs them
+    (_words(5), _words(40), 0.22),
+    # all 4 survive, but 4 words is under the containment floor
+    (_words(4), _words(40), None),
+    # 7 of 10 survive: containment 0.7 clears the bar
+    (_words(10), _words(7) + ' ' + _words(33, 100), 0.28),
+    # 6 of 10: containment 0.6 doesn't, nor does ratio 0.24
+    (_words(10), _words(6) + ' ' + _words(34, 100), None),
+    # nothing shared; both empty is equal
+    (_words(5), _words(5, 100), None),
+    ('', '', 1.0),
+])
+def test_similarity(a: str, b: str, score: float | None):
+    s = _similarity(a, b)
+    assert (s if s is None else round(s, 2)) == score
+
+
 def test_reordered_message_is_a_move():
     d = thread_diff(_thread('One.', 'Two.', 'Three.'), _thread('Two.', 'One.', 'Three.'))
     assert [(m['op'], m['a'], m['b'], m['moved']) for m in d['messages']] == [
@@ -387,7 +441,7 @@ def test_posted_ids_pair_a_reorder_plus_rewrite():
 
 
 def test_align_places_removed_items_after_their_predecessor():
-    assert align(['a', 'b', 'c'], ['a', 'c'], lambda i, j: 0.0) == [Pair(0, 0), Pair(1, None), Pair(2, 1)]
+    assert align(['a', 'b', 'c'], ['a', 'c'], lambda i, j: None) == [Pair(0, 0), Pair(1, None), Pair(2, 1)]
 
 
 def test_sender_change():

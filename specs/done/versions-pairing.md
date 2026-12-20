@@ -30,3 +30,15 @@ The first row is obviously an edit: 19 of its 22 words survive. The second is re
 - Unit: the two rows above as fixture strings, with neutral text of the same shape (22 → 69 words keeping 19; 41 → 78 keeping 12). Assert that `thread_diff` gives `edit` for the first and `del` + `ins` for the second, as exact lists of `(op, a, b)`.
 - The floor: two 3-word messages sharing 2 words stay `del` + `ins`.
 - The existing fixtures keep their current diffs. Regenerate `tests/fixtures/versions-diff.json` on `ts`, and check it's unchanged or changes only where intended.
+
+## Status: done
+
+Implemented in `thrds/versions.py` as proposed, with these changes:
+
+- **`_similarity` replaces `_ratio`.** It returns `difflib`'s ratio over words when the two texts pair, and `None` when they don't. `_pairs(matched, la, lb)` holds the rule: ratio ≥ `SIMILARITY` (0.5), or containment ≥ `CONTAINMENT` (0.7) with the shorter side at least `MIN_CONTAINED_WORDS` (5). Its early exit applies the same rule to the words both sides share regardless of order (what `quick_ratio` counts), an upper bound on the matched count, so no scaled score is reported.
+- **`align` takes `None` for "don't pair"** instead of a `threshold`; among the A items that do pair with a B item, it picks the highest score. Messages, blocks (`_block_sim`, `None` across block kinds), table columns and table rows all use `_similarity`.
+- **Candidates rank by ratio, not by the larger of the two scores.** Containment is never below ratio, so "the larger" always means containment, and it would rank a short message wholly contained in a long one above a near-identical long one. Ratio still prefers the candidate sharing more words relative to both sizes.
+- **The floor test was wrong as written:** two 3-word messages sharing 2 words have ratio 0.67, so they already pair by ratio. `test_similarity` instead covers the floor with a 4-word message wholly contained in 40 words (stays apart) next to a 5-word one (pairs), plus 7 of 10 words surviving (pairs, containment 0.7) and 6 of 10 (stays apart).
+- **Tests:** `test_lengthened_message_is_an_edit_and_a_same_topic_rewrite_is_remove_plus_add` (garden-committee text: 24 → 82 words keeping 20, ratio 0.38, containment 0.83; and 39 → 75 keeping 4) and the parametrized `test_similarity`. The first failed before the fix (`del` + `ins`).
+- **The TS fixture** (`tests/fixtures/versions-diff.json` on `ts`) regenerates byte-identical, so the `ts` branch and the vendored bundle don't change.
+- **On the private session that prompted this:** the lengthened reply is now one edited message, and the reply rewritten from scratch is still removed plus added.

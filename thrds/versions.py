@@ -22,6 +22,7 @@ import json
 import re
 import subprocess
 import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import lru_cache
@@ -48,9 +49,12 @@ TOOL_VERBS = (
     'reorder',
 )
 
-# Two messages (or blocks) that aren't equal pair up as one edited item at or above this similarity (`difflib`'s
-# ratio over words); below it they show as removed plus added.
+# Two messages (or blocks, or table rows) that aren't equal pair up as one edited item when, counting words, `difflib`'s
+# ratio is at least SIMILARITY, or at least CONTAINMENT of the shorter one's words survive in the longer and it has at
+# least MIN_CONTAINED_WORDS (so a message that grew a lot still pairs); otherwise they show as removed plus added.
 SIMILARITY = 0.5
+CONTAINMENT = 0.7
+MIN_CONTAINED_WORDS = 5
 
 # A custom emoji in a doc: `![:name:](file)`.
 _EMOJI_IMG_RE = re.compile(r'!\[:([a-z0-9_+\-]+):\]\(([^)\s]+)\)')
@@ -591,17 +595,16 @@ def _lis(seq: list[int]) -> set[int]:
 def align(
     a_keys: Sequence[str],
     b_keys: Sequence[str],
-    sim: Callable[[int, int], float],
+    sim: Callable[[int, int], float | None],
     *,
     a_ids: Sequence[Sequence[str]] | None = None,
     b_ids: Sequence[Sequence[str]] | None = None,
-    threshold: float = SIMILARITY,
 ) -> list[Pair]:
     """Pair up two sequences, in B's order with A-only items placed after their A-side predecessor.
 
     1. Items sharing an id pair first (each id must be unique on its side).
     2. The rest by longest common subsequence of keys; inside each run of differing items, items pair in order
-       when ``sim`` is at least ``threshold``.
+       when ``sim`` gives a score (``None``: they don't pair), each B item with its highest-scoring A item.
     3. Still-unpaired items with equal keys pair as moves.
 
     A pair is ``moved`` when it's outside one longest run of pairs whose A order matches B order.
@@ -634,10 +637,11 @@ def align(
         elif tag == 'replace':
             lo = i1
             for jj in range(j1, j2):
-                best, best_i = threshold, None
+                best: float | None = None
+                best_i = None
                 for ii in range(lo, i2):
                     s = sim(ra[ii], rb[jj])
-                    if s >= best and (best_i is None or s > best):
+                    if s is not None and (best is None or s > best):
                         best, best_i = s, ii
                 if best_i is not None:
                     b_of[ra[best_i]] = rb[jj]
@@ -668,14 +672,24 @@ def align(
     return rows
 
 
-def _ratio(a: str, b: str) -> float:
+def _pairs(matched: int, la: int, lb: int) -> bool:
+    """Whether two texts of ``la`` and ``lb`` words sharing ``matched`` are one edited item (see ``SIMILARITY``)."""
+    short = min(la, lb)
+    return 2 * matched >= SIMILARITY * (la + lb) or (short >= MIN_CONTAINED_WORDS and matched >= CONTAINMENT * short)
+
+
+def _similarity(a: str, b: str) -> float | None:
+    """``difflib``'s ratio over words when ``a`` and ``b`` pair as one edited item, else ``None``."""
     wa, wb = a.split(), b.split()
     if not wa and not wb:
         return 1.0
-    sm = SequenceMatcher(None, wa, wb, autojunk=False)
-    if sm.real_quick_ratio() < SIMILARITY or sm.quick_ratio() < SIMILARITY:
-        return sm.quick_ratio() * 0.5
-    return sm.ratio()
+    # The words both sides have, ignoring order: an upper bound on the matched count, cheaper than matching.
+    if not _pairs(sum((Counter(wa) & Counter(wb)).values()), len(wa), len(wb)):
+        return None
+    matched = sum(m.size for m in SequenceMatcher(None, wa, wb, autojunk=False).get_matching_blocks())
+    if not _pairs(matched, len(wa), len(wb)):
+        return None
+    return 2 * matched / (len(wa) + len(wb))
 
 
 # --- inline (word) diffs ---------------------------------------------------------------------------------------------
@@ -762,7 +776,7 @@ def _table_diff(a: Block | None, b: Block | None, ws: bool) -> dict:
     b_w = len(b_rows[0]) if b_rows else 0
     if a_rows and b_rows:
         ah, bh = a_rows[0], b_rows[0]
-        cols = align(ah, bh, lambda i, j: _ratio(ah[i], bh[j]))
+        cols = align(ah, bh, lambda i, j: _similarity(ah[i], bh[j]))
         if any(c.a is None or c.b is None for c in cols) and a_w == b_w:
             cols = [Pair(a=k, b=k) for k in range(b_w)]
     else:
@@ -781,7 +795,7 @@ def _table_diff(a: Block | None, b: Block | None, ws: bool) -> dict:
         Pair(a=None if p.a is None else p.a + 1, b=None if p.b is None else p.b + 1, moved=p.moved)
         for p in align(
             [row_key(r) for r in a_body], [row_key(r) for r in b_body],
-            lambda i, j: _ratio(' '.join(a_body[i]), ' '.join(b_body[j])),
+            lambda i, j: _similarity(' '.join(a_body[i]), ' '.join(b_body[j])),
         )
     ]
     rows = []
@@ -851,8 +865,8 @@ def block_diff(a: Block | None, b: Block | None, ws: bool = False) -> dict:
     return out
 
 
-def _block_sim(a: list[Block], b: list[Block]) -> Callable[[int, int], float]:
-    return lambda i, j: _ratio(a[i].plain(), b[j].plain()) if a[i].kind == b[j].kind else 0.0
+def _block_sim(a: list[Block], b: list[Block]) -> Callable[[int, int], float | None]:
+    return lambda i, j: _similarity(a[i].plain(), b[j].plain()) if a[i].kind == b[j].kind else None
 
 
 def message_diff(a: Message | None, b: Message | None, ws: bool = False) -> dict:
@@ -892,7 +906,7 @@ def thread_diff(a: SnapThread | None, b: SnapThread | None, ws: bool = False) ->
     bm = b.messages if b is not None else []
     pairs = align(
         [m.key(ws) for m in am], [m.key(ws) for m in bm],
-        lambda i, j: _ratio(am[i].plain(), bm[j].plain()),
+        lambda i, j: _similarity(am[i].plain(), bm[j].plain()),
         a_ids=[m.ids for m in am], b_ids=[m.ids for m in bm],
     )
     messages = []
