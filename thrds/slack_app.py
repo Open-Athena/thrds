@@ -305,14 +305,6 @@ def problems(e: SlackApiError) -> list[Problem]:
     return [Problem(p.get("pointer", ""), p.get("message", "")) for p in errors]
 
 
-@dataclass(frozen=True)
-class Created:
-    """What `apps.manifest.create` returns that we keep: not its ``credentials`` (client and signing secrets), which
-    a bot that only posts doesn't need, and which stay visible under Basic Information."""
-    app_id: str
-    oauth_authorize_url: str
-
-
 class AppClient:
     """The `apps.manifest.*` calls, with a configuration access token (`fresh_token`). Each sends the manifest as a
     JSON string in a form field, as the methods take it."""
@@ -345,9 +337,18 @@ class AppClient:
         r = self._call("apps.manifest.update", {"app_id": app_id, "manifest": json.dumps(manifest)})
         return bool(r.get("permissions_updated"))
 
-    def create(self, manifest: dict) -> Created:
+    def create(self, manifest: dict) -> str:
+        """The new app's ID. Not the response's ``credentials`` (client and signing secrets), which an app installed
+        from its settings page doesn't need, and which stay visible under Basic Information; nor its
+        ``oauth_authorize_url``, a flow that needs a redirect URL."""
         r = self._call("apps.manifest.create", {"manifest": json.dumps(manifest)})
-        return Created(r["app_id"], r["oauth_authorize_url"])
+        return r["app_id"]
+
+
+def token_names(manifest: dict) -> list[str]:
+    """The tokens installing ``manifest``'s app makes, as its OAuth & Permissions page labels them."""
+    scopes = (manifest.get("oauth_config") or {}).get("scopes") or {}
+    return [name for kind, name in (("user", "User OAuth Token"), ("bot", "Bot User OAuth Token")) if scopes.get(kind)]
 
 
 def app_page(app_id: str, page: str) -> str:

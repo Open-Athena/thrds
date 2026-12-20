@@ -31,6 +31,7 @@ from .slack_app import (
     pick_team,
     problems,
     read_header,
+    token_names,
     with_header,
 )
 
@@ -244,17 +245,20 @@ def app_create(team: str | None, manifest: str | None):
         )
     client, team_id = _client(team)
     try:
-        created = client.create(mf.manifest)
+        app_id = client.create(mf.manifest)
     except SlackApiError as e:
         if e.code != "invalid_manifest":
             raise
         _print_problems(problems(e))
         sys.exit(1)
-    click.echo(f"created app {created.app_id} in {team_id}")
-    mf.path.write_text(with_header(mf.text, Header(created.app_id, team_id)))
+    click.echo(f"created app {app_id} in {team_id}")
+    mf.path.write_text(with_header(mf.text, Header(app_id, team_id)))
+    steps = [f"Install it, with the Install button on OAuth & Permissions: {app_page(app_id, 'oauth')}"]
+    names = token_names(mf.manifest)
+    if names:
+        steps.append(f"Copy {' and '.join(f'the {n}' for n in names)} from that page")
+    steps.append(f"Upload the icon (manifests have none) under Display Information: {app_page(app_id, 'general')}")
     click.echo("\n".join([
         f"wrote the header line to {mf.path}. Next, by hand (no API for these):",
-        f"  1. Install it: {created.oauth_authorize_url}",
-        f"  2. Copy the Bot User OAuth Token, there after installing: {app_page(created.app_id, 'oauth')}",
-        f"  3. Upload the icon (manifests have none) under Display Information: {app_page(created.app_id, 'general')}",
+        *(f"  {k}. {step}" for k, step in enumerate(steps, 1)),
     ]))

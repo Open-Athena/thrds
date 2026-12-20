@@ -168,7 +168,7 @@ slck app apply [-n] [-y]  # validate, show the diff, confirm, update the app
 slck app create           # new app from the file; prints the install URL and the steps with no API
 ```
 
-The manifest API takes an app configuration token. It belongs to you and a workspace, not to one app, and lasts 12 hours. Generate one under "Your App Configuration Tokens" at <https://api.slack.com/apps> and give `login` the refresh token. thrds keeps the pair in `~/.config/thrds/slack-app-tokens.json` (mode 600) and rotates it when it's about to expire. The file's first line, `# thrds-slack-app: APP_ID TEAM_ID`, is a YAML comment, so the file still pastes into the web UI. Icons, installs and copying the bot token stay manual. See [`specs/done/slack-app-manifests.md`](specs/done/slack-app-manifests.md).
+The manifest API takes an app configuration token. It belongs to you and a workspace, not to one app, and lasts 12 hours. Generate one under "Your App Configuration Tokens" at <https://api.slack.com/apps> and give `login` the refresh token. thrds keeps the pair in `~/.config/thrds/slack-app-tokens.json` (mode 600) and rotates it when it's about to expire. The file's first line, `# thrds-slack-app: APP_ID TEAM_ID`, is a YAML comment, so the file still pastes into the web UI. Icons, installs and copying the tokens stay manual; `create` prints where to do each. See [`specs/done/slack-app-manifests.md`](specs/done/slack-app-manifests.md).
 
 ### GitHub — `thrds github` / `ghpr`
 

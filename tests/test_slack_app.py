@@ -448,19 +448,28 @@ CREATED = {
 }
 
 
-def test_create_writes_the_header_and_prints_no_credentials(env, monkeypatch):
+# `LOCAL` with user scopes too, as a thrds app has: installing it makes a user token as well as the bot's.
+LOCAL_USER = LOCAL.replace("    bot:\n", "    user:\n      - chat:write\n    bot:\n")
+
+
+@pytest.mark.parametrize("text, tokens", [
+    (LOCAL, "the Bot User OAuth Token"),
+    (LOCAL_USER, "the User OAuth Token and the Bot User OAuth Token"),
+], ids=["bot", "user-and-bot"])
+def test_create_writes_the_header_and_prints_no_credentials(env, monkeypatch, text: str, tokens: str):
     seed()
-    path = write_local(header=False)
+    path = write_local(header=False, text=text)
     slack = fake(monkeypatch, {"apps.manifest.create": CREATED})
     r = run("create")
+    # Not the response's `oauth_authorize_url`: that flow needs a redirect URL, which these manifests don't have.
     assert (r.exit_code, r.stdout.splitlines()) == (0, [
         f"created app {APP} in {TEAM}",
         "wrote the header line to slack-manifest.yml. Next, by hand (no API for these):",
-        "  1. Install it: https://slack.com/oauth/v2/authorize?client_id=1.2&scope=chat:write",
-        f"  2. Copy the Bot User OAuth Token, there after installing: https://api.slack.com/apps/{APP}/oauth",
+        f"  1. Install it, with the Install button on OAuth & Permissions: https://api.slack.com/apps/{APP}/oauth",
+        f"  2. Copy {tokens} from that page",
         f"  3. Upload the icon (manifests have none) under Display Information: https://api.slack.com/apps/{APP}/general",
     ])
-    assert path.read_text() == f"# thrds-slack-app: {APP} {TEAM}\n{LOCAL}"
+    assert path.read_text() == f"# thrds-slack-app: {APP} {TEAM}\n{text}"
     assert slack.endpoints == ["apps.manifest.create"]
 
 

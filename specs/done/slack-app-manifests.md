@@ -103,8 +103,8 @@ Some steps have no API. Print them, with URLs under `https://api.slack.com/apps/
 
 - `apply`, when the response has `permissions_updated: true`: the scopes changed, and the installed token doesn't have the new ones until someone reinstalls. Print the install page URL, and say to check afterwards that the deployed `SLACK_BOT_TOKEN` still matches the token on the OAuth & Permissions page.
 - `create`:
-  - Print the response's `oauth_authorize_url`, to install the app.
-  - Print the OAuth & Permissions page, where the bot token shows up after install.
+  - Print the OAuth & Permissions page: install with its Install button, then copy the tokens shown there. The step names the tokens from the manifest's scopes: the User OAuth Token for user scopes, the Bot User OAuth Token for bot scopes.
+    - This first printed the response's `oauth_authorize_url`, and always named the bot token. Creating an app for thrds itself (user scopes for `slck`, one bot scope for `promote`'s DM) showed both were wrong: that OAuth flow needs a redirect URL, which these manifests don't have, and thrds needs the user token.
   - Print the Basic Information page, to upload the icon. Manifests have no icon field and there's no icon API.
   - Don't print the response's `credentials` (client secret, signing secret, verification token). A bot that only posts doesn't need them, and they stay visible under Basic Information.
 
