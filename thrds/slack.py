@@ -675,6 +675,9 @@ class SlackClient:
         self._skip_op: bool = False
         self._bot_ids: tuple[str, str | None] | None = None
         self._user_name_cache: dict[str, str] = {}
+        # Every message's reactions as last read (ts → Slack's `reactions`), for `pull` to record others' (§2 of
+        # `specs/reactions.md`); reads fill it, nothing writes state from here.
+        self.observed_reactions: dict[str, list[dict]] = {}
         self._channels_by_name_cache: dict[str, str] | None = None
         # Lazy-upload de-dup (`specs/slack-lazy-image-upload.md`), reset per
         # `sync`: `sha → file_id`, so one image uploads once per push. The path
@@ -918,6 +921,7 @@ class SlackClient:
 
     def list_messages(self, thread_id: str) -> list[Message]:
         raw = self.list_thread_raw(self.channel, thread_id)
+        self._observe_reactions(raw)
         user_id, bot_id = self.bot_ids
         messages = [
             Message(
@@ -950,6 +954,34 @@ class SlackClient:
         if self._skip_op and messages:
             messages = messages[1:]
         return messages
+
+    def _observe_reactions(self, raw: list[dict]) -> None:
+        for m in raw:
+            self.observed_reactions[m["ts"]] = m.get("reactions") or []
+
+    def others_reactions(self, ts: str) -> dict[str, list[str]] | None:
+        """Others' reactions on message ``ts`` as last read (emoji name → usernames, in Slack's order), or ``None``
+        if it wasn't read. A user whose name can't be resolved shows as their id. Slack lists only some of a
+        popular reaction's users; the rest show as ``+N``."""
+        if ts not in self.observed_reactions:
+            return None
+        user_id, _ = self.bot_ids
+        out: dict[str, list[str]] = {}
+        for r in self.observed_reactions[ts]:
+            users = [u for u in r.get("users") or [] if u != user_id]
+            names = [self._user_name_or_id(u) for u in users]
+            listed = len(r.get("users") or [])
+            if (count := r.get("count", listed)) > listed:
+                names.append(f"+{count - listed}")
+            if names:
+                out[r["name"]] = names
+        return out
+
+    def _user_name_or_id(self, user_id: str) -> str:
+        try:
+            return self._resolve_user_name(user_id)
+        except SlackApiError:
+            return user_id
 
     def _own_reactions(self, raw: dict) -> tuple[str, ...]:
         """The names of the reactions this identity has on a raw message, in Slack's order."""
@@ -2894,6 +2926,7 @@ class SlackClient:
             "channel": self.channel,
             "ts": thread_ts,
         }, method="GET")
+        self._observe_reactions(result.get("messages", []))
         return [self._raw_to_doc_message(m) for m in result.get("messages", [])]
 
     def _reverse_cross_refs(

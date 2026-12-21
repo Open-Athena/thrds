@@ -10,7 +10,8 @@ thrds currently treats reactions only as a repost guard (`SenderChangePolicy.los
   - **Read-back writes the line**, in Slack's spelling (`+1` for a `thumbsup` added), after a blank line. Spellings of one emoji compare equal, so that's not a change to push.
   - Only our own messages carry a line. Our reactions on others' replies aren't managed yet.
   - Plan lines read `react [i] +one -eyes`.
-- **§2, §3**: not started.
+- **§2 built** (2026-12-21): `pull` records others' reactions on a posted thread's messages in its prod pointer (`thrds.yml`: `threads.<slug>.remotes.prod.reactions`, message ts → emoji name → usernames), from the messages it read anyway; a reaction with more users than Slack lists ends in `+N`. A thread this pull didn't read keeps its record. `status` gains a fifth column (`👍 alice, bob · 👀 dan; [1] ✅ carol`). Only prod is recorded: staging is the session's own channel or self-DM. Tests: `test_others_reactions_names_who_reacted`, `test_pull_records_others_reactions_in_the_prod_pointer`, `test_pull_records_others_reactions_on_the_posted_thread`, `test_status_shows_others_reactions_on_the_posted_messages`.
+- **§3**: not started.
 
 ## 1. Own reactions = desired state (push/promote converges them)
 

@@ -34,6 +34,11 @@ class SyncSpy:
         self.pull_calls = []
         self.pull_returns = []
         self.prod_returns = []
+        self.reactions: dict[str, dict[str, list[str]]] = {}
+
+    def others_reactions(self, ts: str) -> dict[str, list[str]] | None:
+        """Others' reactions on what the prod read returned (`reactions`, by ts); `None` for anything unread."""
+        return self.reactions.get(ts)
 
     def list_channels_by_name(self) -> dict[str, str]:
         return {}
@@ -215,6 +220,22 @@ def test_pull_promoted_thread_takes_prod_state_over_staging(session, spy):
     assert result.exit_code == 0, result.output
     assert (session / '01-alpha.md').read_text() == 'Prod copy, hand-edited.\n'
     assert (session / '02-beta.md').read_text() == 'B.\n'
+
+
+def test_pull_records_others_reactions_on_the_posted_thread(session, spy):
+    state = SessionState.load(session)
+    entry = state.thread('alpha')
+    entry.state = 'posted'
+    entry.target = ThreadTarget(channel='C0PROD')
+    entry.posted_ts = '7.7'
+    entry.posted_msg_ts = ['7.7']
+    state.save(session)
+    spy.pull_returns = _threads(('alpha', ['A.']), ('beta', ['B.']))
+    spy.prod_returns = _threads(('alpha', ['A.']))
+    spy.reactions = {'7.7': {'+1': ['alice']}}
+    result = _run('pull')
+    assert result.exit_code == 0, result.output
+    assert SessionState.load(session).threads['alpha'].remotes['prod'].reactions == {'7.7': {'+1': ['alice']}}
 
 
 def test_pull_prod_rejected_on_per_thread_session(session, spy):

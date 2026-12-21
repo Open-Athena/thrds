@@ -178,7 +178,9 @@ class RemotePointer:
     and every path that sets ``ts`` already holds one; persisting it keeps
     later readers (chrome, ``status``) offline. ``adopted`` marks a thread
     that existed before the session took it on (`slck adopt --staging`), which
-    `archive` leaves alone unless told otherwise.
+    `archive` leaves alone unless told otherwise. ``reactions`` is what others
+    reacted to our messages there with, as ``pull`` last saw it (message ts →
+    emoji name → usernames): a record, never pushed (`specs/reactions.md` §2).
     """
     ts: str | None = None
     msg_ts: list[str] | None = None
@@ -186,6 +188,7 @@ class RemotePointer:
     thread_ts: str | None = None
     url: str | None = None
     adopted: bool | None = None
+    reactions: dict[str, dict[str, list[str]]] | None = None
 
     def __post_init__(self) -> None:
         _require_ts_str('ts', self.ts)

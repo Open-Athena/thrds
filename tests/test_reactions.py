@@ -256,3 +256,63 @@ def test_pull_of_a_promoted_thread_keeps_its_reactions_line(monkeypatch):
     state = _chrome_state(threads={'a': ThreadEntry(target=ThreadTarget(channel='C0P'), state='posted', posted_ts='9.9', posted_msg_ts=['9.9'])})
     [thread] = client.pull_thread_states(remotes.resolve(state)['prod'], state)
     assert [m.content for m in thread.messages] == ['Body.\n\n<!-- reactions: one -->']
+
+
+# --- §2: others' reactions, recorded on pull ---
+
+
+def _reading_client(monkeypatch, messages: list[dict], names: dict[str, str]):
+    """A client that has read ``messages`` (one thread) and resolves user ids through ``names``."""
+    from thrds.slack import SlackApiError
+    client = _chrome_client()
+    monkeypatch.setattr(SlackClient, 'bot_ids', property(lambda self: ('U0ME', None)))
+
+    def fake_request(endpoint, data=None, **kw):
+        if endpoint == 'users.info':
+            if data['user'] not in names:
+                raise SlackApiError('users.info', 'user_not_found')
+            return {'user': {'name': names[data['user']]}}
+        return {'messages': messages}
+
+    monkeypatch.setattr(client, '_request', fake_request)
+    client.list_messages('9.9')
+    return client
+
+
+_READ = [
+    {'ts': '9.9', 'text': 'OP', 'user': 'U0ME', 'reactions': [
+        {'name': '+1', 'users': ['U0ALICE', 'U0ME', 'U0GONE'], 'count': 5},
+        {'name': 'one', 'users': ['U0ME'], 'count': 1},
+    ]},
+    {'ts': '9.10', 'text': 'Reply', 'user': 'U0ME'},
+]
+
+
+def test_others_reactions_names_who_reacted(monkeypatch):
+    """Not the identity's own; an unresolvable user as their id; users Slack didn't list as `+N`."""
+    client = _reading_client(monkeypatch, _READ, {'U0ALICE': 'alice'})
+    assert [client.others_reactions(ts) for ts in ('9.9', '9.10', '1.1')] == [{'+1': ['alice', 'U0GONE', '+2']}, {}, None]
+
+
+def test_pull_records_others_reactions_in_the_prod_pointer(monkeypatch):
+    from thrds.cli import _record_others_reactions
+    client = _reading_client(monkeypatch, _READ, {'U0ALICE': 'alice', 'U0GONE': 'gone'})
+    state = _chrome_state(threads={
+        'a': ThreadEntry(target=ThreadTarget(channel='C0P'), state='posted', posted_ts='9.9', posted_msg_ts=['9.9', '9.10']),
+        'b': ThreadEntry(target=ThreadTarget(channel='C0P'), state='posted', posted_ts='8.8', posted_msg_ts=['8.8']),
+    })
+    state.threads['b'].remotes['prod'].reactions = {'8.8': {'tada': ['carol']}}
+    _record_others_reactions(client, state, 'prod')
+    assert [state.threads[s].remotes['prod'].reactions for s in ('a', 'b')] == [
+        {'9.9': {'+1': ['alice', 'gone', '+2']}},
+        {'8.8': {'tada': ['carol']}},
+    ]
+
+
+def test_recorded_reactions_round_trip_through_thrds_yml(tmp_path):
+    from thrds import SessionState
+    state = SessionState.new(doc_path=None)
+    state.threads['a'] = ThreadEntry(target=ThreadTarget(channel='C0P'), state='posted', posted_ts='9.9', posted_msg_ts=['9.9'])
+    state.threads['a'].remotes['prod'].reactions = {'9.9': {'+1': ['alice', '+2']}}
+    state.save(tmp_path)
+    assert SessionState.load(tmp_path).threads['a'].remotes['prod'].reactions == {'9.9': {'+1': ['alice', '+2']}}

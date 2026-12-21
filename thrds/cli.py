@@ -90,6 +90,7 @@ from importlib import import_module
 from pathlib import Path
 
 import click
+import emoji
 
 from . import mirror
 from .core import ActionType
@@ -1553,6 +1554,8 @@ def slack_pull(channel: str | None, mode: str | None, dry_run: bool, prod: bool,
         for t in prod_threads:
             by_slug[t.slug] = t
             err(f"pulled prod state for {t.slug} (posted)")
+        if write:
+            _record_others_reactions(client, state, rmts[tracking.PROD].name)
 
         # The same fetched content feeds the refs and the reconcile — one
         # round of API reads, never two views of a moving target.
@@ -1650,6 +1653,33 @@ def slack_pull(channel: str | None, mode: str | None, dry_run: bool, prod: bool,
         _autocommit(session_dir, [path, str(STATE_PATH), *emoji_paths], f'thrds: pull {mode} → {path}')
     else:
         click.echo(text, nl=False)
+
+
+def _record_others_reactions(client, state: SessionState, remote: str) -> None:
+    """Record others' reactions on our messages at ``remote``, as this pull read them, in each thread's pointer there
+    (`specs/reactions.md` §2): a record of who approved what, kept if the message is later deleted. Threads this
+    pull didn't read keep what they had."""
+    for entry in state.threads.values():
+        p = entry.remotes.get(remote)
+        if p is None:
+            continue
+        seen = {ts: r for ts in (p.msg_ts or ([p.ts] if p.ts else [])) if (r := client.others_reactions(ts)) is not None}
+        if seen:
+            p.reactions = {ts: r for ts, r in seen.items() if r} or None
+
+
+def _reactions_summary(p) -> str:
+    """``👍 alice, bob; [2] ✅ carol``: others' reactions on a thread's messages, per message (``[i]`` for a reply,
+    numbered as `push` numbers them)."""
+    if p is None or not p.reactions:
+        return ''
+    order = p.msg_ts or ([p.ts] if p.ts else [])
+    parts = []
+    for ts, by_name in sorted(p.reactions.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)):
+        i = order.index(ts) if ts in order else None
+        rs = ' · '.join(f"{emoji.emojize(f':{n}:', language='alias')} {', '.join(users)}" for n, users in by_name.items())
+        parts.append(rs if i == 0 else f'[{i if i is not None else ts}] {rs}')
+    return '; '.join(parts)
 
 
 def _thread_slug_arg(arg: str) -> str:
@@ -2561,10 +2591,12 @@ def slack_reopen(to_state: str, slug: str):
 
 @slack_cli.command("status")
 def slack_status():
-    """List this session's threads: file, state, destination, posted permalink.
+    """List this session's threads: file, state, destination, posted permalink, others' reactions.
 
-    Four tab-separated columns, always — the last is empty for anything not
-    posted, so `cut -f4` stays honest.
+    Five tab-separated columns, always: the permalink is empty for anything not
+    posted, so `cut -f4` stays honest, and the reactions (`specs/reactions.md`
+    §2, as the last `pull` saw them on the posted messages) are empty without
+    any.
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
@@ -2583,7 +2615,8 @@ def slack_status():
         else:
             dest = target.channel
         url = entry.posted_url if entry is not None and entry.posted_url else ''
-        click.echo(f'{tf.name}\t{st}\t{dest}\t{url}')
+        reactions = _reactions_summary(entry.remotes.get(tracking.PROD) if entry is not None else None)
+        click.echo(f'{tf.name}\t{st}\t{dest}\t{url}\t{reactions}')
 
 
 @slack_cli.command("migrate")
