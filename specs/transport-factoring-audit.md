@@ -11,7 +11,8 @@ Written from the mgu session, prompted by Ryan: "I'd think python code would use
   - Tests: `tests/test_transport.py` drives `urlopen` (`tests/http_fakes.py`) instead of `subprocess.run`.
 - Mastodon's `_request` (`thrds/mastodon.py`) still has its own urllib loop; folding it in is small and wasn't in this audit.
 - **Item 5(c) done (2026-12-21):** `discord push` refuses a `[text](#slug)` cross-ref (exit 2, naming each message and slug) instead of posting it as a dead link. A Discord session is one thread, so there's nothing to resolve a ref to; validating against the doc's slugs, as Slack does, would reject every ref anyway. Test: `test_discord_push_refuses_cross_refs`.
-- Items 2–4, 5(a), 5(b) and 6 open.
+- **Item 5(b) done (2026-12-21):** the `:name:` → `<:name:id>` rewrite is `DiscordClient.with_app_emoji(messages)` (was `cli._rewrite_app_emoji` plus the CLI's own shortcode scan); it fetches the app's emoji only when a message has a `:name:`. `discord push` still decides *whether* to call it (a user-supplied webhook strips the refs). Tests: `test_with_app_emoji_*`.
+- Items 2–4, 5(a) and 6 open.
 
 ## 1. HTTP transport per platform
 

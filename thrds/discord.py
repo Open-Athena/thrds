@@ -11,12 +11,13 @@ import time
 import uuid
 from collections.abc import Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import _http
-from .core import EditRateLimited, Image, Message, SyncOptions, SyncResult, Thread, sync
+from .core import EditRateLimited, Image, Message, Msg, SyncOptions, SyncResult, Thread, sync
 from .linked import (
     LinkedSyncResult,
     LinkedThread,
@@ -26,6 +27,8 @@ from .linked import (
 )
 
 DISCORD_API = "https://discord.com/api/v10"
+# A `:name:` shortcode; an app emoji's name is `[A-Za-z0-9_]{2,32}`.
+_SHORTCODE = re.compile(r":([A-Za-z0-9_]{2,32}):")
 
 
 def _version() -> str:
@@ -452,6 +455,21 @@ class DiscordClient(_DiscordHTTP):
         resp = self._call("GET", f"/applications/{self.application_id}/emojis")
         items = resp.get("items", resp) if isinstance(resp, dict) else resp
         return {e["name"]: str(e["id"]) for e in (items or [])}
+
+    def with_app_emoji(self, messages: list[str | Msg]) -> list[str | Msg]:
+        """``messages`` with each ``:name:`` of this app's emoji as its ``<:name:id>`` ref, which the bot and an
+        app-owned webhook post as the emoji. Other ``:name:`` (standard emoji, colons that aren't emoji) pass through.
+        Fetches the app's emoji only when some message has a ``:name:``."""
+        if not any(_SHORTCODE.search(m.content if isinstance(m, Msg) else m) for m in messages):
+            return messages
+        ids = self.app_emojis()
+        if not ids:
+            return messages
+
+        def sub(text: str) -> str:
+            return _SHORTCODE.sub(lambda m: f"<:{m[1]}:{ids[m[1]]}>" if m[1] in ids else m[0], text)
+
+        return [replace(m, content=sub(m.content)) if isinstance(m, Msg) else sub(m) for m in messages]
 
     def upload_app_emoji(self, name: str, png: Path | str) -> str:
         """Upload ``png`` as application emoji ``name``; return its id (`POST

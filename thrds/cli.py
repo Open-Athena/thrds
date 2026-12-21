@@ -3336,31 +3336,6 @@ def _discord_client(
     return DiscordClient(token=token, channel_id=channel_id, guild_id=guild_id)
 
 
-# `:name:` shortcode — an app-emoji name is `[A-Za-z0-9_]{2,32}`.
-_EMOJI_SHORTCODE_RE = re.compile(r':([A-Za-z0-9_]{2,32}):')
-
-
-def _rewrite_app_emoji(messages: 'list', emoji_map: dict) -> 'list':
-    """Rewrite ``:name:`` → ``<:name:id>`` for names in ``emoji_map`` (Discord's
-    custom-emoji ref). Unknown ``:name:`` (standard emoji, non-emoji colons) pass
-    through unchanged, so this only touches the app's own custom emoji."""
-    from dataclasses import replace as _replace
-
-    from .core import Msg
-
-    def sub(text: str) -> str:
-        return _EMOJI_SHORTCODE_RE.sub(
-            lambda m: f'<:{m.group(1)}:{emoji_map[m.group(1)]}>'
-            if m.group(1) in emoji_map else m.group(0),
-            text,
-        )
-
-    return [
-        _replace(m, content=sub(m.content)) if isinstance(m, Msg) else sub(m)
-        for m in messages
-    ]
-
-
 @discord_cli.command("push")
 @click.option('-c', '--channel', help=f'Discord channel id (overrides {DISCORD_CHANNEL_ENV} / session).')
 @click.option('-g', '--guild', help=f'Discord guild id, for permalinks (overrides {DISCORD_GUILD_ENV} / session).')
@@ -3459,11 +3434,7 @@ def discord_push(
     # transport safety: a bot-only push, or a webhook we auto-created (app-owned).
     emoji_safe = not needs_webhook or webhook_auto_created
     if require_creds and emoji_safe:
-        combined = "\n".join(m.content if isinstance(m, Msg) else m for m in messages)
-        if _EMOJI_SHORTCODE_RE.search(combined):
-            emoji_map = bot.app_emojis()
-            if emoji_map:
-                messages = _rewrite_app_emoji(messages, emoji_map)
+        messages = bot.with_app_emoji(messages)
 
     # Reconcile target: fresh push creates the thread; a re-push points `sync`
     # at where the OP/replies already live so its positional diff aligns.

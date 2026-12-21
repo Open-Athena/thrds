@@ -97,6 +97,21 @@ def test_app_emojis_maps_name_to_id(monkeypatch):
     ]
 
 
+def test_with_app_emoji_refs_the_apps_own_emoji(monkeypatch):
+    """`:up:` is the app's, so it becomes its ref; `:tada:` (standard) and `a:b:c` (not an emoji) pass through."""
+    from thrds import Msg
+    rec = _Rec(emojis=[{"name": "up", "id": 111}])
+    client = _client(monkeypatch, rec)
+    out = client.with_app_emoji(["Ship it :up: :tada:", Msg("ratio a:b:c :up:", username="bot")])
+    assert out == ["Ship it <:up:111> :tada:", Msg("ratio a:b:c <:up:111>", username="bot")]
+
+
+def test_with_app_emoji_fetches_nothing_without_a_shortcode(monkeypatch):
+    rec = _Rec(emojis=[{"name": "up", "id": 111}])
+    client = _client(monkeypatch, rec)
+    assert (client.with_app_emoji(["No emoji here."]), rec.calls) == (["No emoji here."], [])
+
+
 def test_upload_app_emoji_posts_data_uri(monkeypatch, tmp_path):
     png = tmp_path / "up.png"
     png.write_bytes(b"\x89PNGbytes")
