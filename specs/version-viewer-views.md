@@ -5,7 +5,8 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 ## Status
 
 - **Done**: `-H/--host` (below), and the revision-switch crash (`ts` `e294609`, bundle vendored on `py`; checked in Chrome 159 on a demo session: switching revisions keeps the page, no console errors).
-- **Not started**: the Slack-like view, the other ways to draw a revision, and intra-line highlights (below).
+- **Done**: GitHub-style highlights (below; `ts` `3b83038`, bundle vendored on `py`).
+- **Not started**: the Slack-like view, and the other ways to draw a revision.
 
 - **`slck versions -H/--host`** (default `127.0.0.1`) binds another address, e.g. the laptop's tailnet IP, so a phone on the tailnet can open the viewer. Test: `test_serve_binds_the_host_given`.
 - `versions_cli.err` is now a plain function. The old `partial(print, file=sys.stderr)` captured stderr at import, so CliRunner's `r.stderr` never saw it: the trap `cli.err`'s docstring describes.
@@ -17,6 +18,16 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 - **Fix**: give the effect a block body. It's the only expression-bodied `useEffect` in `src/` on `ts`. TypeScript can't catch this, because `lib.dom` still types `scrollIntoView` as `void`. A lint rule against expression-bodied effect callbacks would catch it.
 - **Test (TFFP)**: render the rail with `scrollIntoView` stubbed to return a Promise. Change `b`, and assert the rail re-renders without throwing.
 - **Workaround until fixed**: reload after selecting. The URL already holds `b`, and a fresh load runs the effect only once.
+
+## GitHub-style highlights (done)
+
+Asked for after the viewer showed a rewritten list item as a fully struck-out red line plus a fully green one: highlight like GitHub, the whole changed line in a subtle red or green, and only the words that changed in a brighter one.
+
+- **Toggle**: a "GitHub-style" checkbox, `g`, `?gh` in the URL. Off by default; with it off nothing changes.
+- **Edited prose block** (paragraph, item, heading, quote): its old line (subtle red, removed words bright red) above its new line (subtle green, added words bright green). No strikethrough. In split mode each side shows its own line.
+- **Removed or added block**: `thrds.versions` pairs neighbors in a run of removed and added blocks for word highlights at a lower bar than pairing as an edit (`WORD_SIMILARITY = 0.2`, the word ratio without the list marker; same kind; in order, maximizing the summed ratio). Both get `words`, their inline diff, which the line shows. A block with no counterpart shows no word highlights, since all of it changed.
+- Tables, code, and images draw as before.
+- Tests: `test_rewritten_items_pair_for_word_highlights` (Python), "GitHub-style highlights" in `tests/version-view.test.tsx`. Checked in Chrome on a demo session, rendered and split, dark mode.
 
 ## A Slack-like view (optional)
 

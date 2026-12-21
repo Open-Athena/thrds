@@ -56,6 +56,11 @@ SIMILARITY = 0.5
 CONTAINMENT = 0.7
 MIN_CONTAINED_WORDS = 5
 
+# Removed and added prose blocks of the same kind next to each other (a list item rewritten past pairing as an edit)
+# still pair for word highlights when `difflib`'s word ratio is at least WORD_SIMILARITY: both get ``words``, the inline
+# diff between them, so the viewer can mark what changed in each (`_word_pairs`).
+WORD_SIMILARITY = 0.2
+
 # A custom emoji in a doc: `![:name:](file)`.
 _EMOJI_IMG_RE = re.compile(r'!\[:([a-z0-9_+\-]+):\]\(([^)\s]+)\)')
 
@@ -886,6 +891,67 @@ def _block_sim(a: list[Block], b: list[Block]) -> Callable[[int, int], float | N
     return lambda i, j: _similarity(a[i].plain(), b[j].plain()) if a[i].kind == b[j].kind else None
 
 
+def _word_ratio(a: str, b: str) -> float:
+    """``difflib``'s ratio over the words of ``a`` and ``b``."""
+    wa, wb = a.split(), b.split()
+    if not wa or not wb:
+        return 0.0
+    matched = sum(m.size for m in SequenceMatcher(None, wa, wb, autojunk=False).get_matching_blocks())
+    return 2 * matched / (len(wa) + len(wb))
+
+
+def _body(b: Block) -> str:
+    """A prose block's text without its marker, so two items don't share a word for their ``-``."""
+    return ''.join(_el_plain(e) for e in b.els)
+
+
+def _word_pairs(dels: list[Block], inss: list[Block]) -> list[tuple[int, int]]:
+    """Index pairs ``(i, j)`` of a run's removed and added blocks that pair for word highlights: same prose kind, word
+    ratio at least `WORD_SIMILARITY`, in order on both sides, maximizing the summed ratio."""
+    n, m = len(dels), len(inss)
+    sim = [[
+        r if dels[i].kind == inss[j].kind and dels[i].kind in PROSE_KINDS
+        and (r := _word_ratio(_body(dels[i]), _body(inss[j]))) >= WORD_SIMILARITY else None
+        for j in range(m)
+    ] for i in range(n)]
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            r = sim[i][j]
+            best[i][j] = max(best[i + 1][j], best[i][j + 1], best[i + 1][j + 1] + r if r is not None else 0.0)
+    out: list[tuple[int, int]] = []
+    i = j = 0
+    while i < n and j < m:
+        r = sim[i][j]
+        if r is not None and best[i][j] == best[i + 1][j + 1] + r:
+            out.append((i, j))
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i + 1][j]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def _attach_words(pairs: list[Pair], ab: list[Block], bb: list[Block], blocks: list[dict], ws: bool) -> None:
+    """Give each run of removed and added blocks' word pairs (`_word_pairs`) ``words``: the inline diff of the two."""
+    k = 0
+    while k < len(pairs):
+        end = k
+        while end < len(pairs) and (pairs[end].a is None) != (pairs[end].b is None):
+            end += 1
+        if end == k:
+            k += 1
+            continue
+        dels = [x for x in range(k, end) if pairs[x].b is None]
+        inss = [x for x in range(k, end) if pairs[x].a is None]
+        for i, j in _word_pairs([ab[pairs[x].a] for x in dels], [bb[pairs[x].b] for x in inss]):
+            a, b = ab[pairs[dels[i]].a], bb[pairs[inss[j]].b]
+            words = inline_diff(_tokens(a.els, a.prefix, ws), _tokens(b.els, b.prefix, ws))
+            blocks[dels[i]]['words'] = blocks[inss[j]]['words'] = words
+        k = end
+
+
 def message_diff(a: Message | None, b: Message | None, ws: bool = False) -> dict:
     """One message's change, block by block; ``sender`` is ``[before, after]`` when it changed, else the sender."""
     if a is None and b is None:
@@ -894,6 +960,7 @@ def message_diff(a: Message | None, b: Message | None, ws: bool = False) -> dict
     bb = b.blocks if b is not None else []
     pairs = align([x.key(ws) for x in ab], [x.key(ws) for x in bb], _block_sim(ab, bb))
     blocks = [block_diff(ab[p.a] if p.a is not None else None, bb[p.b] if p.b is not None else None, ws) for p in pairs]
+    _attach_words(pairs, ab, bb, blocks, ws)
     if a is None:
         op = 'ins'
     elif b is None:

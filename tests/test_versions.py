@@ -470,3 +470,31 @@ def test_sender_change():
     b = Message(md='Hi.', blocks=parse_blocks('Hi.'), sender='@alice')
     d = message_diff(a, b)
     assert (d['op'], d['sender']) == ('edit', ['bot', '@alice'])
+
+
+def _marked(segs: list[dict]) -> str:
+    """Segments as one string: removals ``[-…-]``, additions ``{+…+}``."""
+    return ''.join(s['text'] if s['op'] == 'eq' else f"[-{s['text']}-]" if s['op'] == 'del' else f"{{+{s['text']}+}}" for s in segs)
+
+
+def test_rewritten_items_pair_for_word_highlights():
+    """Items rewritten past pairing as an edit still show as removed plus added, but neighbors sharing enough words
+    (`WORD_SIMILARITY`, counted without the marker) both get ``words``: what changed between them. Pairs keep their
+    order, so a removed item with no counterpart (the sub-point) gets none, nor does an unrelated item."""
+    a = ('- Keep this item\n'
+         '- **Rate** nets out similarly for him as the rate we agreed on.\n'
+         '    - It adds up to more overhead for us over the contract.\n'
+         '- Unrelated old point')
+    b = ('- Keep this item\n'
+         '- **Rate** splits the difference: it costs us more than the rate we agreed on, and nets him less after taxes.\n'
+         '- Something new entirely')
+    d = message_diff(Message(md=a, blocks=parse_blocks(a), sender=None), Message(md=b, blocks=parse_blocks(b), sender=None))
+    rate = '- Rate [-nets out similarly for him as -]{+splits the difference: it costs us more than +}the rate we agreed on{+, and nets him less after taxes+}.'
+    assert [(blk['op'], _marked(blk['words']) if 'words' in blk else None) for blk in d['blocks']] == [
+        ('same', None),
+        ('del', rate),
+        ('del', None),
+        ('del', None),
+        ('ins', rate),
+        ('ins', None),
+    ]
