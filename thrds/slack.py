@@ -655,7 +655,7 @@ class SlackClient:
 
         ``rich_lists``: a message with a Markdown list sends its prose as ``rich_text`` blocks (`thrds.richblocks`), so
         Slack shows real bullets; ``section`` mrkdwn shows ``- item`` as a literal hyphen. ``None`` (the default) reads
-        `thrds.richblocks.RICH_LISTS_ENV` (on unless it's ``0``). See `specs/slack-rich-text-lists.md`.
+        `thrds.richblocks.RICH_LISTS_ENV` (on unless it's ``0``). See `specs/done/slack-rich-text-lists.md`.
         """
         self.token = token
         self.channel = channel
@@ -1603,7 +1603,7 @@ class SlackClient:
         (`section_blocks`), or with ``rich`` as one ``rich_text`` block per segment (`thrds.richblocks.block`), each
         table as a ``table`` block (`thrds.tableblock.to_block`, ``wrap`` its default wrapping), then trailing
         ``image`` blocks. ``text`` is ``wire`` (mrkdwn, tables as pipe lines), capped by `fallback_text`. See
-        `specs/done/slack-tables.md` and `specs/slack-rich-text-lists.md`.
+        `specs/done/slack-tables.md` and `specs/done/slack-rich-text-lists.md`.
 
         Staging chrome lands where `_attach_chrome` and `_lift_image_blocks` put it: a finalized thread's footer is a
         ``context`` block after everything; a draft's is folded into the last ``section`` (or a section of its own
@@ -1963,7 +1963,7 @@ class SlackClient:
         ``im:write``, the DM in ``users.conversations`` whose ``user`` is theirs (``im:read``).
 
         Where many people draft a post, and a staging channel that needs no setup (`slck init -s dm`,
-        `specs/self-dm-staging.md`). A bot has no self-DM, so this needs a user token; reading the DM back needs
+        `specs/done/self-dm-staging.md`). A bot has no self-DM, so this needs a user token; reading the DM back needs
         ``im:history``.
         """
         user_id, bot_id = self.bot_ids

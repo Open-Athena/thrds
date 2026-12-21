@@ -1,4 +1,4 @@
-"""Markdown → a Slack ``rich_text`` block, for messages with lists (`specs/slack-rich-text-lists.md`).
+"""Markdown → a Slack ``rich_text`` block, for messages with lists (`specs/done/slack-rich-text-lists.md`).
 
 Slack shows a ``- item`` line in a ``section``'s mrkdwn as a literal hyphen. Real bullets (``•``, then ``◦`` nested)
 come only from ``rich_text_list`` elements, which is what Slack's composer sends. So a message with a Markdown list

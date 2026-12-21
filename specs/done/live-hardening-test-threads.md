@@ -2,7 +2,7 @@
 
 ## Why
 
-The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-lists.md` hit two bugs that the unit tests and live probes had missed. The draft was a 4-message thread with a table and nested lists, staged in the author's self-DM and adopted with `adopt -s`. The viewer also blanks when you switch revisions (`specs/version-viewer-views.md`). The author doesn't want real drafts to be the test bed, and the real draft waits to be promoted until these checks pass. So iterate on throwaway threads until the whole flow is boring.
+The first real use of `specs/done/self-dm-staging.md` and `specs/done/slack-rich-text-lists.md` hit two bugs that the unit tests and live probes had missed. The draft was a 4-message thread with a table and nested lists, staged in the author's self-DM and adopted with `adopt -s`. The viewer also blanks when you switch revisions (`specs/version-viewer-views.md`). The author doesn't want real drafts to be the test bed, and the real draft waits to be promoted until these checks pass. So iterate on throwaway threads until the whole flow is boring.
 
 ## Status
 
@@ -28,7 +28,7 @@ The session that found the bugs made these changes. The full suite passed (1973)
   - `test_richblocks.py`: the `starts-nested` and `starts-two-deep` identities.
   - `test_self_dm_staging.py`: the push summary lines.
   - `test_versions_view.py`: the host option.
-- **Spec**: Status bullets in `specs/slack-rich-text-lists.md`.
+- **Spec**: Status bullets in `specs/done/slack-rich-text-lists.md`.
 
 ## Scenarios to run live
 

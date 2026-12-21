@@ -360,7 +360,7 @@ class SessionState:
     channel thrds created (the default; `archive` archives it), ``'dm'`` for
     the token owner's self-DM (`slck init -s dm`), ``'channel'`` for an
     existing channel a staging thread was adopted from. Staging thrds didn't
-    create is never archived (`specs/self-dm-staging.md`).
+    create is never archived (`specs/done/self-dm-staging.md`).
 
     ``platform`` is set implicitly by the ``init`` subcommand used
     (``thrds slack init`` → ``"slack"``, ``thrds capture init`` → ``"capture"``,

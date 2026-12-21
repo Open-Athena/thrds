@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented and unit-tested end to end against an in-memory workspace. The live probe (under Tests) is pending.
+Done (2026-12-21): implemented, unit-tested end to end against an in-memory workspace, and checked live in a self-DM (`specs/done/live-hardening-test-threads.md`).
 
 - **Where staging lives** is a new `SessionState.staging_kind`. `None` (the default) means a private channel thrds created. `'dm'` means a DM. `'channel'` means an existing channel a thread was adopted from. `staging_label` names it in messages ("staging DM D…").
 - **`slck init -s dm`** (alias `-s self`; `-s pc` is the default) resolves the self-DM with `SlackClient.self_dm()`, which is `conversations.open` with the token owner's id. A bot token is refused, since a bot has no self-DM. The session is a one-doc session like any `init`.
@@ -33,9 +33,9 @@ Implemented and unit-tested end to end against an in-memory workspace. The live 
   - `tests/test_self_dm_staging.py` runs the CLI against `tests/fake_workspace.py`, a `SlackClient` over an in-memory workspace that records every write. It covers init `-s dm` / `-f`, every adopt refusal, push edits / appends / confirmed and declined deletes / drift, pull of a Slack edit, `thread -m`, and archive with and without `-a`.
   - `tests/test_doc_sync.py::test_prod_sync_never_archives_a_staging_dm`.
 
-Found along the way, not fixed (it predates this spec): the push gate names a thread whose file was deleted `<slug>.md` (`remotes.observe`), which the base's `NN-slug.md` doesn't match. So deleting a thread's file makes `push` refuse as if Slack had changed it, and `-f` is the way through.
+Found along the way, and fixed during the live checks: the push gate named a thread whose file was deleted `<slug>.md` (`remotes.observe`), which the base's `NN-slug.md` didn't match, so `push` refused as if Slack had changed it. It now takes the name from the remote's tracking ref. The live checks also found that `pull` auto-adopted other sessions' threads from the shared self-DM (auto-adopt now runs only in staging thrds created), and that a composer's trailing space made every `push` re-edit a message (read-back now strips bodies).
 
-Pending (live probe in a self-DM): everything under Tests' "Live probe" below, plus whether `conversations.open` with your own id returns the self-DM for a user token as documented.
+The live probe below passed (scenarios 1, 4, 5, 6 and 8 of the hardening spec). Not checked: `conversations.open` with your own id, since the token had no `im:write`; the `im:read` fallback is what ran.
 
 ## Problem
 
@@ -87,4 +87,4 @@ What remains true: a DM can't be archived, and a session's threads sit among the
   - pull a hand edit made in Slack;
   - `archive` deletes only the session's own staging messages.
 
-Pairs with `specs/slack-rich-text-lists.md`. Without it, pushing a hand draft that has bullets turns them into hyphens.
+Pairs with `specs/done/slack-rich-text-lists.md`. Without it, pushing a hand draft that has bullets turns them into hyphens.

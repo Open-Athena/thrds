@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live probes for `specs/slack-rich-text-lists.md`: post messages with Markdown lists through `SlackClient` to the token
+"""Live probes for `specs/done/slack-rich-text-lists.md`: post messages with Markdown lists through `SlackClient` to the token
 owner's self-DM, read each back, and record the request, the response and the stored message as `<name>.json` beside
 this script.
 

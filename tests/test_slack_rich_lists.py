@@ -1,7 +1,11 @@
-"""Messages with Markdown lists through `SlackClient` (`specs/slack-rich-text-lists.md`): `post` / `edit` send
+"""Messages with Markdown lists through `SlackClient` (`specs/done/slack-rich-text-lists.md`): `post` / `edit` send
 their prose as ``rich_text`` blocks (real bullets), `_message_markdown` reads them back exactly, and `core.sync`
 converges on `SlackClient.canonical`."""
 from __future__ import annotations
+
+import json
+from copy import deepcopy
+from pathlib import Path
 
 from thrds.core import ActionType, Thread, sync
 from thrds.slack import SlackClient
@@ -13,6 +17,25 @@ CARD = 'https://example.com/card.png'
 IMAGE = {'type': 'image', 'image_url': CARD, 'alt_text': 'card'}
 LIST = 'Plan:\n- **one**\n    - two, [link](https://example.com/2)\n- three'
 WIRE = 'Plan:\n- *one*\n    - two, <https://example.com/2|link>\n- three'
+
+
+COMPOSER = Path(__file__).parent / 'fixtures' / 'slack-rich-lists' / 'c01-composer-nested.json'
+
+
+def test_composer_nested_list_round_trips():
+    """A nested list typed in Slack's composer (`c01-composer-nested`, captured live; the custom emoji renamed):
+    read-back gives the Markdown a thread file holds, and sending that Markdown (the emoji as a session writes it)
+    gives the composer's blocks, apart from the defaults it spells out (`indent: 0`, `border: 0`) and the trailing
+    space it left, which a file can't hold."""
+    stored = json.loads(COMPOSER.read_text())['steps'][0]['stored']
+    assert SlackClient._message_markdown(stored) == 'test reply 1\n\n- test **bold**\n    - *l2* :custom:'
+    expected = deepcopy(stored['blocks'][0]['elements'])
+    for e in expected[1:]:
+        del e['border']
+    del expected[1]['indent']
+    assert expected[2]['elements'][0]['elements'].pop() == {'type': 'text', 'text': ' '}
+    md = 'test reply 1\n\n- test **bold**\n    - *l2* ![:custom:](emoji-custom.png)'
+    assert block(md)['elements'] == expected
 
 
 def read_back(client: _FakeSlackClient, ts: str) -> str:

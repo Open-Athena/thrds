@@ -1,4 +1,4 @@
-"""Markdown → ``rich_text`` for messages with lists (`thrds.richblocks`, `specs/slack-rich-text-lists.md`).
+"""Markdown → ``rich_text`` for messages with lists (`thrds.richblocks`, `specs/done/slack-rich-text-lists.md`).
 
 The round trip (`canonical`: the block read back by `thrds.richtext.render_elements`) is the identity on the local
 dialect, and other spellings converge to it in one step.

@@ -1,4 +1,4 @@
-"""Self-DM threads as staging (`specs/self-dm-staging.md`): `slck init -s dm`, `slck init --from <link>`,
+"""Self-DM threads as staging (`specs/done/self-dm-staging.md`): `slck init -s dm`, `slck init --from <link>`,
 `slck adopt --staging`, `slck thread -m`, and how `push` and `archive` treat staging thrds didn't create.
 
 Runs the verbs end to end against `FakeWorkspace`, an in-memory Slack behind a real `SlackClient`, so each test can

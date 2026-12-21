@@ -809,7 +809,7 @@ def slack_init(from_link: str | None, no_gist: bool, prefix: str | None, staging
     `-f PERMALINK` starts from a thread you drafted by hand (in your self-DM,
     or any channel where every message in it is yours): DOC_PATH names the
     session and its one thread, which is read into `01-<slug>.md`, and later
-    pushes edit that thread in place. See `specs/self-dm-staging.md`.
+    pushes edit that thread in place. See `specs/done/self-dm-staging.md`.
 
     Auto-resume: if the target dir already exists and holds a valid
     ``thrds.yml`` (matching platform) with ``gist_id: null``, finishes
@@ -2381,7 +2381,7 @@ def slack_adopt(channel: str, pull: bool, staging: bool, ts: str, in_thread: str
     had no staging yet. When SLUG has no file, or with `-p`, the thread is
     read into one, as `pull` would write it. Later pushes edit the thread in
     place, and `archive` leaves it alone unless asked. See
-    `specs/self-dm-staging.md`.
+    `specs/done/self-dm-staging.md`.
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)

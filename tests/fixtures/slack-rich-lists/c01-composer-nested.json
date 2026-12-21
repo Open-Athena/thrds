@@ -1,0 +1,94 @@
+{
+  "name": "c01-composer-nested",
+  "steps": [
+    {
+      "method": "capture",
+      "stored": {
+        "user": "U0ID1",
+        "type": "message",
+        "ts": "1797866218.347279",
+        "edited": {
+          "user": "U0ID1",
+          "ts": "1797866526.000000"
+        },
+        "text": "test reply 1\n\n• test *bold*\n    ◦ _l2_ :custom: ",
+        "team": "T0ID2",
+        "thread_ts": "1797866215.203809",
+        "parent_user_id": "U0ID1",
+        "blocks": [
+          {
+            "type": "rich_text",
+            "block_id": "yoxTT",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "test reply 1\n\n"
+                  }
+                ]
+              },
+              {
+                "type": "rich_text_list",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "test "
+                      },
+                      {
+                        "type": "text",
+                        "text": "bold",
+                        "style": {
+                          "bold": true
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "style": "bullet",
+                "indent": 0,
+                "border": 0
+              },
+              {
+                "type": "rich_text_list",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "l2",
+                        "style": {
+                          "italic": true
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " "
+                      },
+                      {
+                        "type": "emoji",
+                        "name": "custom"
+                      },
+                      {
+                        "type": "text",
+                        "text": " "
+                      }
+                    ]
+                  }
+                ],
+                "style": "bullet",
+                "indent": 1,
+                "border": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented, unit-tested, and checked live (below), apart from the composer fixture.
+Done (2026-12-21): implemented, unit-tested, and checked live (below), including the composer's own JSON.
 
 - `thrds/richblocks.py` turns a prose segment into one `rich_text` block: list runs → `rich_text_list` siblings (`indent`, `style`, `offset`), `>` quotes → `rich_text_quote`, fences → `rich_text_preformatted` (with `language`, as Slack's own `markdown` translation stores it), paragraphs → `rich_text_section`. Inline Markdown goes through `tableblock.inline_elements` (new `br=False`: `<br>` stays text in prose).
   - Nesting: 2 or more columns past the enclosing item's marker nests a level, so 2- and 4-space docs both work.
@@ -31,7 +31,7 @@ Live probe (2026-12-21, in a self-DM; records in `tests/fixtures/slack-rich-list
 - The web client draws them as its own lists (`p-rich_text_list`, the composer's markup), nested by `data-indent`. It folds sibling lists into one nested tree, so an ordered list continued after a nested one counts on (3) whether it was sent with `offset` (`l01`) or without (`l04`): `offset` doesn't double the count. A list starting at 3 (`l02`) renders as `<ol start=3>`.
 - A message whose only block is `rich_text` (`l03`) still has Edit message in its menu.
 
-Pending: the composer's own JSON for a nested list (`probe.py capture`), and how the mobile clients number a continued list.
+The composer's own JSON for a nested list is `c01-composer-nested.json`, from a reply typed and edited by hand during `specs/done/live-hardening-test-threads.md` (written from a saved read rather than `probe.py capture`, since the thread was deleted afterwards; the custom emoji renamed `custom`). `test_composer_nested_list_round_trips` pins it: read-back gives the file's Markdown, and thrds sends the same blocks except that the composer spells out `indent: 0` and `border: 0`, and left a trailing space after the emoji (read-back strips it, since a file can't hold it). Not checked: how the mobile clients number a continued list.
 
 ## Problem
 
