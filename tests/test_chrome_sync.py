@@ -650,13 +650,16 @@ def test_resolve_channel_names_skips_what_is_already_cached(monkeypatch):
     assert calls == []
 
 
-def test_resolve_channel_names_ignores_unposted_threads(monkeypatch):
-    """Only the condensed footer names its channel in text; a draft's
-    `<#C…>` mention lets Slack do the naming, for free."""
+def test_resolve_channel_names_names_a_drafts_target(monkeypatch):
+    """The version viewer labels a draft's target `#name`, offline, from this
+    cache; the draft's footer keeps its `<#C…>` mention."""
     state = _state(threads={'a': ThreadEntry(target=ThreadTarget(channel='C0T'))})
     client, calls = _naming_client(monkeypatch, {'C0T': 'marin-alerts'})
     client._resolve_channel_names(state, ['a'])
-    assert (state.channel_names, calls) == ({}, [])
+    assert (state.channel_names, calls) == ({'C0T': 'marin-alerts'}, ['C0T'])
+    assert SlackClient._chrome_line(state, 'a', '01-a.md') == (
+        '→ <#C0T> · <https://gist.github.com/abc123#file-01-a-md|01-a.md>'
+    )
 
 
 def test_resolve_channel_names_swallows_failures(monkeypatch):

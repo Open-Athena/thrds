@@ -2388,23 +2388,22 @@ class SlackClient:
         return urls
 
     def _resolve_channel_names(self, state: SessionState, slugs: list[str]) -> None:
-        """Cache ``channel id → name`` for each posted thread's target.
+        """Cache ``channel id → name`` for each thread's target.
 
-        Only posted threads need one: their condensed footer names the channel
-        in link text, where a draft's ``<#C…>`` mention lets Slack do the
-        naming. One `conversations.info` per channel — versus paginating
+        A posted thread's condensed footer names the channel in link text (a
+        draft's ``<#C…>`` mention lets Slack do the naming), and the version
+        viewer labels every thread's target with it, offline. One
+        `conversations.info` per channel — versus paginating
         `conversations.list` over the whole workspace for a display string —
         and it persists in `thrds.yml`, so a session pays at most once.
 
         Failures are swallowed like `_target_urls`': a name we can't resolve
-        means the footer renders its longer form, not that the push fails.
+        means the footer renders its longer form and the viewer shows the id,
+        not that the push fails.
         """
         for slug in slugs:
-            entry = state.threads.get(slug)
             target = state.target_for(slug)
-            if entry is None or entry.posted_url is None or target is None:
-                continue
-            if target.channel in state.channel_names:
+            if target is None or target.channel in state.channel_names:
                 continue
             try:
                 # GET, not JSON POST — same constraint as `list_channels_by_name`:
@@ -2429,7 +2428,6 @@ class SlackClient:
             return {}
         slugs = [t.slug for t in threads]
         target_urls = self._target_urls(state, slugs)
-        self._resolve_channel_names(state, slugs)
         by_slug: dict[str, str] = {}
         for thread in threads:
             line = self._chrome_line(
@@ -2520,6 +2518,7 @@ class SlackClient:
 
         prev_channel = self.channel
         self.channel = channel
+        self._resolve_channel_names(state, [t.slug for t in phase2_doc.threads])
         # Chrome is staging-only by construction: it's attached here and
         # nowhere in `promote_thread`, so a prod post can't carry it.
         self._chrome_by_slug = self._chrome_for_threads(
