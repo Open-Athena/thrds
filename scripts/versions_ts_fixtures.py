@@ -26,7 +26,7 @@ TABLE_B = '| name | n |\n|---|---|\n| x | 1 |\n| y | 3 |\n| z | 4 |'
 # and another person's reply.
 RICH = (
     'Plan :tada: for the week\n\n+++\n\nSteps:\n- one ![:custom:](emoji-custom.png)\n    - nested\n- two\n\n'
-    f'{TABLE_A}\n\n+++ @alice\n\nLooks good.\n\n+++\n\nThanks!\n'
+    f'{TABLE_A}\n\n+++ @alice\n\nLooks good.\n\n+++\n\nThanks!\n\n<!-- reactions: +1 custom -->\n'
 )
 
 

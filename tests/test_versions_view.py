@@ -87,7 +87,7 @@ def test_snapshot_renders_every_block_unchanged(repo, server):
 
 def _msg(md: str, wire: str | None = None, ids: list[str] | None = None) -> dict:
     payload = {'text': wire or md, 'unfurl_links': False, 'unfurl_media': False}
-    return {'md': md, 'sender': None, 'icon': None, 'ids': ids or [], 'payload': payload}
+    return {'md': md, 'sender': None, 'icon': None, 'ids': ids or [], 'reactions': [], 'payload': payload}
 
 
 def test_messages_carry_markdown_and_the_slack_payload(repo, server):
@@ -120,7 +120,20 @@ def test_messages_name_the_emoji_a_payload_uses(tmp_path):
         body = messages_json(session, sha)
     payload = {'text': 'Plan :tada:\n- one :custom:', 'unfurl_links': False, 'unfurl_media': False, 'blocks': [block(md)]}
     assert (body['emoji'], body['unicode'], body['threads'][0]['messages']) == (
-        {'custom': 'emoji-custom.png'}, {'tada': '🎉'}, [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'payload': payload}],
+        {'custom': 'emoji-custom.png'}, {'tada': '🎉'}, [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'reactions': [], 'payload': payload}],
+    )
+
+
+def test_a_reactions_line_is_listed_not_sent(tmp_path):
+    """The `slack` view draws a message's reactions line as reactions: the payload leaves it out, as `push` does."""
+    r = Repo(tmp_path)
+    md = 'Pick one\n\n<!-- reactions: one +1 custom -->'
+    sha = r.commit('thrds: init', {'thrds.yml': _threads({'poll': {'state': 'draft'}}), '01-poll.md': f'{md}\n'})
+    with closing(Session(r.d)) as session:
+        body = messages_json(session, sha)
+    assert (body['unicode'], body['threads'][0]['messages']) == (
+        {'+1': '👍', 'one': '1️⃣'},
+        [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'reactions': ['one', '+1', 'custom'], 'payload': {'text': 'Pick one', 'unfurl_links': False, 'unfurl_media': False}}],
     )
 
 

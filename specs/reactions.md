@@ -2,6 +2,16 @@
 
 thrds currently treats reactions only as a repost guard (`SenderChangePolicy.lose_reactions_ok`). They deserve first-class treatment, split by what the API permits:
 
+## Status
+
+- **§1 built** (2026-12-21), not yet checked live. `thrds/reactions.py` parses the line; `core.sync` converges after the content (`SyncOptions.reactions`, a `REACT` action); `SlackClient` reads its own reactions in `list_messages`, adds and removes them (`add_reaction`, `remove_reaction`), strips the line before anything is keyed by content (metadata, chrome, the chrome reconcile, promote's footer guard), and writes it back on read-back. Other platforms drop the line (`md.resolve_messages`). The version viewer's `slack` view draws the reactions as pills. Tests: `tests/test_reactions.py`, `test_a_reactions_line_is_listed_not_sent`, the "reactions line" case in `tests/version-view.test.tsx`.
+- Differences from the proposal below:
+  - **A message without the line keeps its reactions.** Only a line, even an empty one (`<!-- reactions: -->`), makes the set exact. Otherwise the first push after this landed would remove every reaction a user had tapped on their own messages, since no file listed them yet. `pull` writes the line for reactions tapped in Slack, so the file catches up.
+  - **Read-back writes the line**, in Slack's spelling (`+1` for a `thumbsup` added), after a blank line. Spellings of one emoji compare equal, so that's not a change to push.
+  - Only our own messages carry a line. Our reactions on others' replies aren't managed yet.
+  - Plan lines read `react [i] +one -eyes`.
+- **§2, §3**: not started.
+
 ## 1. Own reactions = desired state (push/promote converges them)
 
 `reactions.add`/`reactions.remove` are self-scoped — you can only manage your own. That is exactly the reaction-poll use case: seed `1️⃣…9️⃣` on a poll message, iterate on the set while drafting, and have push/promote apply it automatically instead of hand-tapping nine emoji after every repost.

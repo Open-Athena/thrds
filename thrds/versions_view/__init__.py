@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import emoji as emoji_lib
 
+from ..reactions import split as split_reactions
 from ..slack import SlackClient
 from ..versions import Session, VersionsError, diff, resolve
 
@@ -67,6 +68,16 @@ def _emoji_names(o: object) -> set[str]:
     return set(_EMOJI_NAME.findall(o)) if isinstance(o, str) else set()
 
 
+def _split_reactions(md: str) -> tuple[str, list[str]]:
+    """``md`` without its reactions line (`thrds.reactions`), and the reactions it lists. A line naming something
+    that isn't an emoji stays in the body, as `push` would refuse it."""
+    try:
+        body, names = split_reactions(md)
+    except ValueError:
+        return md, []
+    return body, list(names or ())
+
+
 def _git_user(repo: Path) -> str | None:
     r = subprocess.run(['git', 'config', 'user.name'], cwd=repo, capture_output=True, text=True)
     return r.stdout.strip() or None
@@ -75,8 +86,9 @@ def _git_user(repo: Path) -> str | None:
 def messages_json(session: Session, sha: str) -> dict:
     """The session at ``sha`` message by message, for the viewer's `slack`, `source` and `blocks` views.
 
-    Each message has its Markdown (``md``), ``sender`` and ``icon`` (as in the diff), ``ids`` (``<remote>:<ts>``), and,
-    on a Slack session, ``payload``: the body `SlackClient.post` would send for it (`message_payload`), built offline.
+    Each message has its Markdown (``md``), ``sender`` and ``icon`` (as in the diff), ``ids`` (``<remote>:<ts>``),
+    ``reactions`` (its reactions line's, `thrds.reactions`), and, on a Slack session, ``payload``: the body
+    `SlackClient.post` would send for it (`message_payload`, without the reactions line), built offline.
     Others' replies get one too, though thrds never sends them, so they draw the same way. ``me`` is the session repo's
     git ``user.name``, which the `slack` view shows on the session's own messages. ``emoji`` maps a custom emoji to its
     file; ``unicode`` maps each standard emoji a payload names to its character, since Slack's payloads carry only
@@ -86,18 +98,20 @@ def messages_json(session: Session, sha: str) -> dict:
     client = SlackClient(token='', channel='') if platform == 'slack' else None
     threads = []
     for t in snap.threads:
-        messages = [
-            {
+        messages = []
+        for m in t.messages:
+            body, reactions = _split_reactions(m.md)
+            messages.append({
                 'md': m.md,
                 'sender': m.sender,
                 'icon': m.icon,
                 'ids': list(m.ids),
-                'payload': client.message_payload(m.md) if client is not None and t.error is None else None,
-            }
-            for m in t.messages
-        ]
+                'reactions': reactions,
+                'payload': client.message_payload(body) if client is not None and t.error is None else None,
+            })
         threads.append({'slug': t.slug, 'file': t.file, 'state': t.state, 'target': t.target, 'messages': messages})
     names = _emoji_names([m['payload'] for t in threads for m in t['messages']])
+    names |= {r.split('::')[0] for t in threads for m in t['messages'] for r in m['reactions']}
     unicode = {
         n: c for n in sorted(names - set(snap.emoji))
         if (c := emoji_lib.emojize(f':{n}:', language='alias')) != f':{n}:'

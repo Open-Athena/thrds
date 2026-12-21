@@ -45,6 +45,7 @@ from urllib.parse import urlsplit
 from .core import Image, Msg
 from .doc import Doc, DocMessage, DocThread, Frontmatter, SenderProfile
 from .imageblock import split_trailing_images
+from .reactions import split as split_reactions
 
 
 _HEADER_RE = re.compile(r'^===(?:[ \t]+([a-zA-Z0-9_-]+))?[ \t]*$')
@@ -181,7 +182,10 @@ def resolve_messages(
     out: list[str | Msg] = []
     for i, m in enumerate(messages):
         ref = frontmatter.op_sender if i == 0 else m.sender
-        content, images = _lift_doc_images(m.content, base_dir) if lift_images else (m.content, [])
+        # A reactions line is never sent: Slack's push strips it first and converges reactions; other platforms
+        # don't manage reactions (`thrds.reactions`).
+        body, _ = split_reactions(m.content)
+        content, images = _lift_doc_images(body, base_dir) if lift_images else (body, [])
         # Pass `images` only when non-empty, so an image-free message keeps the
         # `Msg` default `()` (and a sender-and-image-free one stays a bare str).
         img_kw = {'images': images} if images else {}

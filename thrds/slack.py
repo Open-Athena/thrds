@@ -77,6 +77,7 @@ from .tableblock import (
 )
 from .tracking import STAGING
 from .md import resolve_messages
+from .reactions import join as join_reactions, strip as strip_reactions
 from .threadfile import (
     SLUG_RE,
     dedupe_thread_filename,
@@ -941,6 +942,7 @@ class SlackClient:
                 sender_username=m.get("username"),
                 sender_icon_url=_slack_icon_url(m),
                 reshape=self._stale_list(m, content),
+                reactions=self._own_reactions(m),
             )
             for m in raw
         ]
@@ -948,6 +950,31 @@ class SlackClient:
         if self._skip_op and messages:
             messages = messages[1:]
         return messages
+
+    def _own_reactions(self, raw: dict) -> tuple[str, ...]:
+        """The names of the reactions this identity has on a raw message, in Slack's order."""
+        user_id, _ = self.bot_ids
+        return tuple(r["name"] for r in raw.get("reactions") or [] if user_id in (r.get("users") or []))
+
+    def add_reaction(self, message_id: str, name: str) -> None:
+        """React to ``message_id`` with ``name`` (``reactions:write``); already reacted is fine."""
+        self._react("reactions.add", message_id, name, ok="already_reacted")
+
+    def remove_reaction(self, message_id: str, name: str) -> None:
+        """Remove this identity's ``name`` reaction from ``message_id``; already gone is fine."""
+        self._react("reactions.remove", message_id, name, ok="no_reaction")
+
+    def _react(self, endpoint: str, message_id: str, name: str, ok: str) -> None:
+        try:
+            self._request(endpoint, {"channel": self.channel, "timestamp": message_id, "name": name})
+        except SlackApiError as e:
+            if e.code == ok:
+                return
+            if e.code == "invalid_name":
+                raise SlackApiError(endpoint, e.code, f"{endpoint}: no emoji named {name!r} in this workspace") from e
+            if e.code == "missing_scope":
+                raise SlackApiError(endpoint, e.code, f"{endpoint}: the token needs the `reactions:write` scope") from e
+            raise
 
     def get_reactions(self, message_id: str) -> list[dict]:
         """Return the list of reactions on ``message_id`` (empty if none).
@@ -1680,6 +1707,7 @@ class SlackClient:
         suppress_unfurls: bool = True,
         metadata: dict[str, dict] | None = None,
         only_ts: set[str] | None = None,
+        reactions: Sequence[Sequence[str] | None] | None = None,
     ) -> SyncResult:
         """Sync a thread to the desired state.
 
@@ -1699,6 +1727,9 @@ class SlackClient:
                 else in the thread — including our own token's messages — is
                 preserved in place like a foreign message. See
                 ``SyncOptions.only_ids``.
+            reactions: This identity's own reactions each message should
+                have, converged after the content; see
+                ``SyncOptions.reactions`` and `thrds.reactions`.
         """
         self._suppress_unfurls = suppress_unfurls
         self._metadata_by_content = metadata
@@ -1725,6 +1756,7 @@ class SlackClient:
                     jitter=jitter,
                     suppress_unfurls=suppress_unfurls,
                     only_ids=only_ts,
+                    reactions=reactions,
                 ),
             )
         finally:
@@ -2090,7 +2122,7 @@ class SlackClient:
         sender-free thread yields the same bare-string `Thread` as before).
         Returns ``(op_ts, sync_result)``.
         """
-        ours = [m for m in thread.messages if m.author is None]
+        ours, wanted = strip_reactions([m for m in thread.messages if m.author is None])
         if not ours:
             raise ValueError(
                 f"Thread {thread.slug!r}: no ours messages to sync — every "
@@ -2111,6 +2143,7 @@ class SlackClient:
             jitter=jitter,
             suppress_unfurls=suppress_unfurls,
             metadata=metadata,
+            reactions=wanted,
         )
         return result.thread_id, result
 
@@ -2462,7 +2495,7 @@ class SlackClient:
             line = self._chrome_by_slug.get(thread.slug)
             if line is None:
                 continue
-            ours = [m for m in thread.messages if m.author is None]
+            ours, _ = strip_reactions([m for m in thread.messages if m.author is None])
             if ours and thread.slug in self._finalized_slugs:
                 self._finalized_content.add(ours[0].content)
             if ours:
@@ -2573,7 +2606,7 @@ class SlackClient:
                     # The OP's body may have been SKIPped (unchanged) while its
                     # chrome drifted — e.g. the thread got promoted since the
                     # last push, so a `✓ posted` link is now due.
-                    ours = [m for m in thread.messages if m.author is None]
+                    ours, _ = strip_reactions([m for m in thread.messages if m.author is None])
                     if ours:
                         self._reconcile_chrome(op_ts, ours[0].content, pace, jitter)
                 thread_ts_by_slug[thread.slug] = op_ts
@@ -2640,7 +2673,7 @@ class SlackClient:
         the session are still live drafts. Archiving is its own verb, gated on
         every thread reaching a terminal state.
         """
-        ours = [m for m in thread.messages if m.author is None]
+        ours, wanted = strip_reactions([m for m in thread.messages if m.author is None])
         if not ours:
             raise ValueError(
                 f"Thread {slug!r}: no messages of ours to post."
@@ -2693,6 +2726,7 @@ class SlackClient:
                 suppress_unfurls=suppress_unfurls,
                 metadata=metadata,
                 only_ts=only_ts,
+                reactions=wanted,
             )
             if not dry_run:
                 # Record OUR messages: `posted_ts` is the first of ours (the
@@ -2851,7 +2885,7 @@ class SlackClient:
         ours = raw.get("user") == user_id or (bot_id is not None and raw.get("bot_id") == bot_id)
         content = self._message_markdown(raw, self.table_wrap)
         if ours:
-            return DocMessage(content=content, author=None)
+            return DocMessage(content=join_reactions(content, self._own_reactions(raw) or None), author=None)
         return DocMessage(content=content, author=self._resolve_user_name(raw["user"]))
 
     def _pull_thread_docmessages(self, thread_ts: str) -> list[DocMessage]:
@@ -3346,7 +3380,7 @@ class SlackClient:
                     continue
                 out.append(DocThread(
                     slug=slug,
-                    messages=[DocMessage(content=m.content) for m in msgs],
+                    messages=[DocMessage(content=join_reactions(m.content, m.reactions or None)) for m in msgs],
                 ))
             doc = Doc(threads=out)
         if session_dir is not None:

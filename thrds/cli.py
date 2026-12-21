@@ -69,6 +69,9 @@ Scopes** for a user token, **Bot Token Scopes** for a bot token):
 - ``reactions:read`` — `SenderChangePolicy` pre-flight (`sync` aborts a
   sender-change repost if a target has reactions and
   ``lose_reactions_ok=False``); library-level, not used by any CLI verb.
+- ``reactions:write`` — a message's ``<!-- reactions: … -->`` line, which
+  ``push`` / ``promote`` converge your own reactions to
+  (`thrds.reactions`). Only needed once a session uses one.
 
 Metadata visibility is app-scoped (Slack only returns your app's
 metadata to your app); no extra scope required for ``slack recover``.
@@ -92,6 +95,7 @@ from . import mirror
 from .core import ActionType
 from .doc import Doc
 from .chrome import split as split_chrome, ts_from_permalink
+from .reactions import join as join_reactions, split as split_reactions
 from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
@@ -259,10 +263,11 @@ def _absorb_file_chrome(
         ours = [m for m in thread.messages if m.author is None]
         if not ours:
             continue
-        body, chrome = split_chrome(ours[0].content)
+        body, names = split_reactions(ours[0].content)
+        body, chrome = split_chrome(body)
         if chrome is None:
             continue
-        ours[0].content = body
+        ours[0].content = join_reactions(body, names)
         resolved = client._resolve_chrome_channel(chrome)
         if resolved is not None:
             target = ThreadTarget(channel=resolved, thread_ts=chrome.thread_ts)
@@ -287,7 +292,9 @@ def _print_sync_summary(kind: str, result) -> None:
         err(f"  {slug}: {ts}")
         thread = result.thread_results.get(slug)
         for a in thread.actions if thread is not None else []:
-            if a.type is not ActionType.SKIP:
+            if a.type is ActionType.REACT:
+                err(f"    react [{a.index}] {a.reaction_changes()}")
+            elif a.type is not ActionType.SKIP:
                 err(f"    {a.type.value} [{a.index}]")
     if result.deleted_slugs:
         err(f"  deleted (terraform): {result.deleted_slugs}")

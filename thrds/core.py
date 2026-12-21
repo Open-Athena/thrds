@@ -8,6 +8,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .reactions import plan as plan_reactions
+
 if TYPE_CHECKING:
     from .protocol import ThreadClient
 
@@ -52,15 +54,24 @@ class ActionType(Enum):
     EDIT = "edit"
     POST = "post"
     DELETE = "delete"
+    REACT = "react"
 
 
 @dataclass
 class Action:
+    """One step of a sync. A REACT changes the identity's own reactions on a message: ``add`` then ``remove``, by
+    name (`thrds.reactions`)."""
     type: ActionType
     index: int
     message_id: str | None = None
     content: str | None = None
     prior_content: str | None = None
+    add: tuple[str, ...] = ()
+    remove: tuple[str, ...] = ()
+
+    def reaction_changes(self) -> str:
+        """``+one +two -eyes``: a REACT's changes."""
+        return " ".join([f"+{n}" for n in self.add] + [f"-{n}" for n in self.remove])
 
     def format(self, color: bool = True) -> str:
         """Render a human-readable preview line for this action.
@@ -85,6 +96,8 @@ class Action:
             return f"{header}\n{prefix_lines(self.prior_content or '', '-', RED)}"
         if self.type is ActionType.SKIP:
             return f"{header} (unchanged)"
+        if self.type is ActionType.REACT:
+            return f"{header} {self.reaction_changes()}"
         raise ValueError(f"Unknown action type: {self.type}")
 
 
@@ -350,11 +363,14 @@ class Message:
     ``reshape`` marks a message the client stores in a form it no longer sends for this content, though it reads back
     the same: Slack text with literal ``- `` items, from before lists went out as ``rich_text``
     (`SlackClient.list_messages`). ``sync`` edits it even when its content matches.
+
+    ``reactions`` are the client identity's own reactions on it, by name (``None``: the client doesn't read them).
     """
     id: str
     content: str
     editable: bool = True
     reshape: bool = False
+    reactions: tuple[str, ...] | None = None
     sender_username: str | None = None
     sender_icon_url: str | None = None
     sender_icon_emoji: str | None = None
@@ -409,6 +425,10 @@ class SyncOptions:
     # are ours to Slack but not ours to converge (see
     # specs/done/promote-shared-thread-safety.md). None = no restriction.
     only_ids: set[str] | None = None
+    # The identity's own reactions each desired message should have (`thrds.reactions`), converged after the
+    # content; an entry of None leaves that message's alone. None = reactions aren't managed (no reads, no writes).
+    # The client needs `add_reaction` / `remove_reaction`, and `Message.reactions` on what it lists.
+    reactions: Sequence[Sequence[str] | None] | None = None
 
 
 def sync(
@@ -417,8 +437,55 @@ def sync(
     thread_id: str | None = None,
     options: SyncOptions | None = None,
 ) -> SyncResult:
-    """Sync a thread to the desired state using minimal API calls."""
+    """Sync a thread to the desired state using minimal API calls: its content, then (with ``options.reactions``)
+    the identity's own reactions on each message."""
     opts = options or SyncOptions()
+    live = client.list_messages(thread_id) if thread_id is not None else []
+    result = _sync_content(client, desired, thread_id, opts, live)
+    if opts.reactions is not None:
+        _sync_reactions(client, result, {m.id: m for m in live}, opts)
+    return result
+
+
+def _sync_reactions(client, result: SyncResult, live: dict[str, Message], opts: SyncOptions) -> None:
+    """Converge each message's own reactions on ``opts.reactions``, appending a REACT action for each message that
+    changes. ``result.message_ids`` are the desired messages' ids after the content sync: a message it posted has
+    no reactions yet, and one it edited keeps its own (Slack's ``chat.update`` leaves them)."""
+    for i, want in enumerate(opts.reactions or ()):
+        if want is None or i >= len(result.message_ids):
+            continue
+        mid = result.message_ids[i]
+        msg = live.get(mid)
+        have = () if msg is None else msg.reactions
+        if have is None:
+            raise ValueError(f"{type(client).__name__} doesn't read reactions; can't converge message {i}'s")
+        add, remove = plan_reactions(want, have)
+        if not add and not remove:
+            continue
+        result.actions.append(Action(type=ActionType.REACT, index=i, message_id=mid, add=add, remove=remove))
+        if opts.dry_run:
+            continue
+        for name in add:
+            _pause(opts)
+            client.add_reaction(mid, name)
+        for name in remove:
+            _pause(opts)
+            client.remove_reaction(mid, name)
+
+
+def _pause(opts: SyncOptions) -> None:
+    if opts.pace > 0:
+        time.sleep(opts.pace + random.uniform(0, opts.jitter))
+
+
+def _sync_content(
+    client: ThreadClient,
+    desired: Thread,
+    thread_id: str | None,
+    opts: SyncOptions,
+    all_existing: list[Message],
+) -> SyncResult:
+    """`sync`'s content pass, over the thread's messages as listed (``all_existing``)."""
     actions: list[Action] = []
     message_ids: list[str] = []
     mutated = False
@@ -434,10 +501,6 @@ def sync(
     # messages — e.g. a human interjecting in a bot-managed thread — are
     # filtered out of the reconcile. They stay in place: never edited,
     # never deleted, and not counted against the desired message slots.
-    if thread_id is not None:
-        all_existing = client.list_messages(thread_id)
-    else:
-        all_existing = []
     if opts.only_ids is not None:
         # Demote out-of-scope messages to foreign for EVERY downstream check
         # (reconcile list, sender-cascade crossing guard), not just this filter.

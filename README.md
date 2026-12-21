@@ -104,6 +104,8 @@ thrds slack permalink #foo 1783.1        # get workspace permalink URL
 
 **Lists.** Slack's mrkdwn has no lists: it shows a `- item` line with a literal hyphen. So a message with a Markdown list sends its prose as `rich_text` blocks, which Slack shows as real bullets (`•`, `◦`, `▪` by depth) and numbers. Tables and images stay `table` and `image` blocks between them, and `text` keeps the mrkdwn for notifications. Nest with 4 spaces (2 or more columns past the parent's marker nests a level); an ordered list numbers from its first item. Read-back writes lists in one form (`- ` markers, 4 spaces a level, numbers in sequence), and `sync` compares against that form, so `*` markers, 2-space nesting or a blank line between items converge on the first push. `SlackClient(rich_lists=False)`, or `THRDS_RICH_LISTS=0`, sends lists as mrkdwn text again. A staging draft's chrome line goes in a `section` block after them, so, like a draft with a table, it shows no Edit button in Slack. See [`specs/done/slack-rich-text-lists.md`](specs/done/slack-rich-text-lists.md).
 
+**Reactions.** A message's last line can list the reactions you want on it: `<!-- reactions: one two three -->` (Slack names, with or without colons, or the emoji themselves). `push` and `promote` converge your own reactions to that list after the content: they add what's missing in the listed order (so a poll's `1️⃣…9️⃣` show in order) and remove your others; `<!-- reactions: -->` removes them all. A message without the line keeps whatever reactions you tapped by hand, and `pull` writes the line for them. Others' reactions are never touched (Slack allows no one to). The line is an HTML comment, so gists don't show it, and it's never sent. `push -n` lists the changes (`react [0] +one -eyes`). Needs `reactions:write`. See [`specs/reactions.md`](specs/reactions.md).
+
 **Links Slack adds.** Slack makes some bare domains into links on its own, even inside a code span (`x.io`, `SlackClient.post`; `README.md` and `setup.py` stayed text in testing), and does the same to an email address or a bare URL. Read-back writes each one back as its plain text, and `sync` compares `[x.io](http://x.io)`, `[a@b.co](mailto:a@b.co)` and `<https://x.io/a>` as their plain text too, so a message containing one doesn't re-edit on every run. Slack still shows them as links.
 
 **Headings, dividers and task lists.** Slack stores a Markdown heading (from a `markdown` block, or rich text pasted into its composer) as a `header` block with a `level`, and `---` as a `divider` block, splitting the rest into several `rich_text` blocks. Read-back takes every block in order: a `header` as a `#` heading of its level, a `divider` as `---`, a checklist as `- [ ]` / `- [x]`, and a code block with its language. Sending them is not done yet: a doc's `#` heading or `---` still goes out as literal mrkdwn text.
@@ -157,6 +159,7 @@ Add scopes under **OAuth & Permissions** (User Token Scopes vs. Bot Token Scopes
 | `emoji:read` | Download custom workspace emoji on `pull` | ✓ (`pull`) | — |
 | `chat:write.customize` | Per-message `username` / `icon_*` (bot token only — `post` errors under a user token) | If used | If used |
 | `reactions:read` | `SenderChangePolicy` pre-flight (library) | — | If using aggressive-mode `sync` |
+| `reactions:write` | Converge your own reactions to a message's `<!-- reactions: … -->` line | If used | If used |
 
 Metadata visibility is app-scoped, so `recover` needs no additional scope.
 
@@ -483,6 +486,7 @@ CLI: `slck rewrite plan -c CHANNEL [-t TS | -i TS… | -a/-b bounds -w] (-s OLD=
 - **Unfurl/embed suppression**: Slack link previews and Discord embeds suppressed via options
 - **Editable image blocks (Slack)**: trailing `![alt](url)` → Block Kit `image` block whose URL swaps on `chat.update`; `{bust}` for cache-busting (see [above](#slack--thrds-slack--slck))
 - **Native tables (Slack)**: Markdown pipe tables → Block Kit `table` blocks, read back as canonical Markdown tables; `<!-- table: wrap=… -->` per table (see [above](#slack--thrds-slack--slck))
+- **Own reactions as desired state (Slack)**: a message's `<!-- reactions: … -->` line; `push` / `promote` converge your reactions to it, `pull` reads them back (see [above](#slack--thrds-slack--slck))
 - **Real bullets (Slack)**: a message with a Markdown list goes out as `rich_text`, so its items show as bullets and numbers rather than literal hyphens (see [above](#slack--thrds-slack--slck))
 - **Sender-override guard**: `username`/`icon_*` customization only works on bot tokens; `post` fails closed under a user (`xoxp-`) token instead of letting Slack silently drop the fields
 - **Discord niceties**: system messages filtered from `list_messages`; `Bot ` token prefix auto-prepended
