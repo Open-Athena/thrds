@@ -173,6 +173,26 @@ def test_push_dry_run_lists_what_it_would_change(drafted, ws):
     assert ws.writes() == []
 
 
+def test_push_after_adopting_a_composer_list_plans_nothing(ws, tmp_path, monkeypatch):
+    """The composer can leave a trailing space (here after the last item's text); the file can't hold one (message
+    bodies are stripped), so read-back must drop it too, or every `push` re-edits the message."""
+    root = ws.add(SELF_DM, 'OP')
+    reply = ws.add(SELF_DM, 'Intro\n\n• one\n    ◦ two ', thread_ts=root)
+    ws.channels[SELF_DM][reply]['blocks'] = [{'type': 'rich_text', 'elements': [
+        {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'Intro\n\n'}]},
+        {'type': 'rich_text_list', 'style': 'bullet', 'indent': 0, 'border': 0, 'elements': [
+            {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'one'}]},
+        ]},
+        {'type': 'rich_text_list', 'style': 'bullet', 'indent': 1, 'border': 0, 'elements': [
+            {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'two'}, {'type': 'text', 'text': ' '}]},
+        ]},
+    ]}]
+    _run('init', '-G', '-f', _link(SELF_DM, root), 'launch')
+    monkeypatch.chdir(tmp_path / 'slck' / 'launch')
+    assert Path('01-launch.md').read_text() == 'OP\n\n+++\n\nIntro\n\n- one\n    - two\n'
+    assert _lines(_run('push', '-n')) == ['pushed to staging (dry-run): channel=D0SELF', f'  launch: {root}']
+
+
 def test_push_posts_an_added_reply(drafted, ws):
     root, _, _ = drafted
     Path('01-launch.md').write_text(DRAFT_FILE + '\n+++\n\nReply three\n')

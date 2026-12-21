@@ -7,7 +7,7 @@ The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-list
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
-- Scenarios 1, 3, 5 and 6 passed (2026-12-21), below. 7 is fixed. 4 found a bug, now fixed, and a spurious `edit` after pulling a hand edit (open). 8 comes last.
+- Scenarios 1, 3, 4, 5 and 6 passed (2026-12-21), below; 4 found two bugs, both fixed. 7 is fixed. 8 (cleanup) is left.
 - The viewer crash is fixed (`specs/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
@@ -56,7 +56,8 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
    - Then make a local edit to another message and `push`: the hand edit survives.
    - Run 2026-12-21: a reply edited by hand to add a bullet with bold, a nested bullet with italics and a custom emoji. `pull` brought it back as nested Markdown (emoji downloaded).
    - **Bug, fixed**: that `pull` also adopted a different thread in the same self-DM, a real draft whose OP carries a chrome line, as a new file. `adopt_new_staging_threads` adopted any of the user's top-level staging messages with a chrome line, which is right in a channel thrds created and wrong in a self-DM every `-s dm` session shares. The entry also lacked the `adopted` mark, so `archive` would have deleted that thread. Auto-adopt now runs only when thrds created staging (`staging_kind` unset); tests `test_adopt_skips_staging_thrds_didnt_create`, `test_pull_leaves_another_sessions_thread_alone` (chrome before and after `promote`). The scratch session was deleted; nothing changed in Slack.
-   - **Open**: right after that `pull`, `push -n` planned `edit [1]` for the hand-edited reply. A push straight after a pull should plan nothing.
+   - **Bug, fixed**: right after that `pull` (and right after `init -f`), `push -n` planned `edit [1]` for the hand-edited reply. The composer had left a trailing space after the emoji ending the last item; read-back kept it, while a thread file's message bodies are stripped, so they never matched and every `push` would re-edit the message. `_message_markdown` now strips the body too. Test: `test_push_after_adopting_a_composer_list_plans_nothing` (the composer's block shape, sanitized).
+   - **Passed** after the fix: `push -n` planned nothing; a local edit to reply 2 then pushed as `edit [2]` only; reply 1's blocks were unchanged (the composer's, with `border: 0`); `push -n` and `diff` clean afterwards.
 5. **Promote to a throwaway PEC.**
    - The promoted blocks equal staging's, ignoring `ts`s.
    - Staging is untouched.

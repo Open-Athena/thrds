@@ -908,6 +908,9 @@ class SlackClient:
                     )
             if body is None:
                 body = _slack_to_md(split_chrome(raw)[0])
+        # A thread file's message bodies are stripped (`thrds.md`), so read-back is too: the composer can leave a
+        # trailing space (e.g. after an emoji ending a list item), which would otherwise never match the file.
+        body = body.strip() if body else body
         if image_lines:
             return '\n\n'.join(([body] if body else []) + image_lines)
         return body
