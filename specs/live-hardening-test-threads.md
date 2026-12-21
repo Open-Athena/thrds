@@ -4,7 +4,13 @@
 
 The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-lists.md` hit two bugs that the unit tests and live probes had missed. The draft was a 4-message thread with a table and nested lists, staged in the author's self-DM and adopted with `adopt -s`. The viewer also blanks when you switch revisions (`specs/version-viewer-views.md`). The author doesn't want real drafts to be the test bed, and the real draft waits to be promoted until these checks pass. So iterate on throwaway threads until the whole flow is boring.
 
-## Uncommitted on `py`: review, then commit
+## Status
+
+- The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
+- Scenario 5 passed (2026-12-21), below. The rest are pending.
+- The viewer crash is fixed (`specs/version-viewer-views.md`).
+
+## Committed on `py` (were uncommitted)
 
 The session that found the bugs made these changes. The full suite passed (1973) before `-H` was added; the viewer tests pass (17) after.
 
@@ -50,6 +56,13 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
    - The promoted blocks equal staging's, ignoring `ts`s.
    - Staging is untouched.
    - After a local edit, a re-promote makes scoped edits only.
+   - **Passed** (2026-12-21), promoting to a second thread in the self-DM (`promote -c <self-DM>`) rather than a PEC, which exercises the same path without creating a channel. The thread had the real draft's shapes: prose OP; a reply with a list with an indented sub-item, a table between items, a note continuing nested after the table, then a top-level item; a prose reply with bold, code and a link.
+     - Staging push: `post [0..2]`, `diff` clean; the post-table note at `indent: 1`.
+     - Promoted blocks equal staging's for all 3 messages, ignoring `ts` and `block_id` (Slack regenerates `block_id`s of messages sent without blocks on every read); `text` equal too.
+     - Staging was untouched by the promote itself. The next push gave the staging OP its posted chrome (`→ <channel> · posted`, a finalized `section` + `context`), by design.
+     - Local edit to reply 1, push (`edit [1]`), re-promote: plan `SKIP [0]`, `EDIT [1]`, `SKIP [2]`; afterwards only prod's reply 1 has `edited`; blocks equal again; `diff` clean.
+     - CIC (DOM): both threads draw `p-rich_text_list` lists at the expected `data-indent`, one table, no literal `- ` lines.
+     - Cosmetic: re-promote prints "→ new thread in <channel>" for a thread it syncs in place (the next line says so).
 6. **`archive` keeps an adopted thread.** It must not delete messages the author typed by hand.
 7. **Known bug**: `push` refuses after a thread's file is deleted. `push -f` works around it.
 8. **Cleanup**: delete the earlier probes from the self-DM: 4 list probes and a 3-message probe thread.
