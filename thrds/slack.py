@@ -3422,8 +3422,12 @@ class SlackClient:
 
         Oldest first, so several new drafts get indices in the order they were
         written. ``state`` gains an entry for each; the caller writes the files.
+
+        Only in staging thrds created: a self-DM or adopted channel (``staging_kind``) is shared with every other
+        session staged there, and a chrome line in it may be one of theirs. Adopting it would also leave it without
+        the ``adopted`` mark, so `archive` would delete it. There, adoption is explicit (`adopt -s`, `init -f`).
         """
-        if state.staging_channel is None:
+        if state.staging_channel is None or state.staging_kind is not None:
             return []
         known = {e.staging_ts for e in state.threads.values() if e.staging_ts is not None}
         user_id, bot_id = self.bot_ids

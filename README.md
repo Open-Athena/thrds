@@ -74,7 +74,7 @@ It's also an *input*: edit the line in Slack and the next `pull` acts on it —
 | `→ <paste a message link>` | aim it *into* that thread |
 | `→ #chan · 04-idea.md` | rename/renumber the thread's file |
 
-You can even start a thread by writing one in the staging channel: a top-level message with a chrome line is adopted on the next `pull` (file created, target recorded); one without stays a note to self. Chrome is configured in `thrds.yml` (`staging_chrome`), appended after md→mrkdwn conversion and stripped before the reverse, and `promote` refuses to post a body still carrying one — publishing a secret-gist URL to a real channel is worth failing closed over.
+You can even start a thread by writing one in the staging channel: a top-level message with a chrome line is adopted on the next `pull` (file created, target recorded); one without stays a note to self. That's only in a staging channel thrds created: a self-DM is shared by every session staged there, so a thread in it joins a session only when asked (`adopt -s`, `init -f`). Chrome is configured in `thrds.yml` (`staging_chrome`), appended after md→mrkdwn conversion and stripped before the reverse, and `promote` refuses to post a body still carrying one — publishing a secret-gist URL to a real channel is worth failing closed over.
 
 **Finalizing.** Once a thread is `posted` or `dropped`, its staged copy re-renders with chrome in a `context` block — Slack strips the Edit affordance from messages carrying blocks, so the staged copy visibly locks. `reopen` moves it back to `draft` (keeping `posted_ts`, so a later `promote` syncs the existing message rather than double-posting). `finalize_terminal: false` disables.
 

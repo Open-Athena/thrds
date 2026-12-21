@@ -133,6 +133,15 @@ def test_adopt_strips_the_chrome_from_the_body(tmp_path, monkeypatch):
     assert [m.content for m in adopted[0].thread.messages] == ['Draft body.']
 
 
+@pytest.mark.parametrize('kind', ['dm', 'channel'])
+def test_adopt_skips_staging_thrds_didnt_create(tmp_path, monkeypatch, kind):
+    """A self-DM (or adopted channel) is shared with other sessions and with the user's own drafts: a chrome line
+    there may be another session's thread, so nothing is adopted without being asked (`adopt -s`, `init -f`)."""
+    client = _adopt_client(monkeypatch, [_msg('5.5', 'Another session\'s draft.\n\n→ <#C0T>')])
+    state = SessionState.new(session_slug='s', staging_channel='C0S', staging_kind=kind)
+    assert (client.adopt_new_staging_threads(state, tmp_path), state.threads) == ([], {})
+
+
 def test_adopt_skips_a_message_with_no_chrome(tmp_path, monkeypatch):
     """What separates "a new draft" from "a note to self in the scratchpad"."""
     client = _adopt_client(monkeypatch, [_msg('5.5', 'Just thinking out loud.')])

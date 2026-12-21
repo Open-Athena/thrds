@@ -7,7 +7,7 @@ The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-list
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
-- Scenarios 3, 5 and 6 passed (2026-12-21), below. 7 is fixed. 1 and 4 need a thread typed and edited by hand in Slack; 8 comes last.
+- Scenarios 1, 3, 5 and 6 passed (2026-12-21), below. 7 is fixed. 4 found a bug, now fixed, and a spurious `edit` after pulling a hand edit (open). 8 comes last.
 - The viewer crash is fixed (`specs/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
@@ -42,6 +42,7 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
    - Draft it in Slack's composer: paragraphs, bullets 2–3 deep, a numbered list.
    - Adopt it with `init -f <link>`, and again with `adopt -s`.
    - `diff` should be clean right after adopting: read-back round-trips.
+   - **Passed** (2026-12-21) with `init -f` on a 3-message thread typed by hand (plain text and a custom emoji): `diff` clean, `push -n` plans nothing.
 2. **Local edits, then push.**
    - Add nested items.
    - Add a table between list items, followed by an indented item that continues the list. This is the case that broke.
@@ -53,6 +54,9 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
 4. **Hand edits in Slack.**
    - Edit a message in Slack, then `pull`: it arrives.
    - Then make a local edit to another message and `push`: the hand edit survives.
+   - Run 2026-12-21: a reply edited by hand to add a bullet with bold, a nested bullet with italics and a custom emoji. `pull` brought it back as nested Markdown (emoji downloaded).
+   - **Bug, fixed**: that `pull` also adopted a different thread in the same self-DM, a real draft whose OP carries a chrome line, as a new file. `adopt_new_staging_threads` adopted any of the user's top-level staging messages with a chrome line, which is right in a channel thrds created and wrong in a self-DM every `-s dm` session shares. The entry also lacked the `adopted` mark, so `archive` would have deleted that thread. Auto-adopt now runs only when thrds created staging (`staging_kind` unset); tests `test_adopt_skips_staging_thrds_didnt_create`, `test_pull_leaves_another_sessions_thread_alone` (chrome before and after `promote`). The scratch session was deleted; nothing changed in Slack.
+   - **Open**: right after that `pull`, `push -n` planned `edit [1]` for the hand-edited reply. A push straight after a pull should plan nothing.
 5. **Promote to a throwaway PEC.**
    - The promoted blocks equal staging's, ignoring `ts`s.
    - Staging is untouched.

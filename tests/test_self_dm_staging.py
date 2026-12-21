@@ -254,6 +254,20 @@ def test_pull_brings_back_an_edit_made_in_slack(drafted, ws):
     assert (_git(Path.cwd(), 'log', '-1', '--format=%s'), ws.writes()) == ('thrds: pull staging', [])
 
 
+@pytest.mark.parametrize('chrome', [
+    '→ <#C0BOARD>',
+    '→ <#C0BOARD> · <https://ex.slack.com/archives/C0BOARD/p1000000000000100|posted>',
+])
+def test_pull_leaves_another_sessions_thread_alone(drafted, ws, chrome):
+    """Every `-s dm` session stages in the same self-DM, so another one's thread (its OP's chrome line naming a
+    target, before or after `promote`) must not be adopted by this one's `pull`."""
+    other = ws.add(SELF_DM, f'Another session\'s draft\n\n{chrome}')
+    _run('pull')
+    state = SessionState.load(Path.cwd())
+    assert (sorted(p.name for p in Path.cwd().glob('*.md')), list(state.threads)) == (['01-launch.md'], ['launch'])
+    assert other in ws.channels[SELF_DM]
+
+
 # --- adopt --staging ---
 
 
