@@ -79,7 +79,9 @@ function Rail({
   onSelect: (r: Revision, shift: boolean) => void;
 }): ReactNode {
   const selected = useRef<HTMLLIElement | null>(null);
-  useEffect(() => selected.current?.scrollIntoView({ block: "nearest" }), [b]);
+  useEffect(() => {
+    selected.current?.scrollIntoView({ block: "nearest" });
+  }, [b]);
   return (
     <nav className="tvv-rail">
       <div className="tvv-rail-head">
