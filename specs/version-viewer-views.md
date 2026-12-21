@@ -4,12 +4,13 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 
 ## Status
 
-Not started, except `-H/--host` (below), which is uncommitted on `py`.
+- **Done**: `-H/--host` (below), and the revision-switch crash (`ts` `e294609`, bundle vendored on `py`; checked in Chrome 159 on a demo session: switching revisions keeps the page, no console errors).
+- **Not started**: the Slack-like view, the other ways to draw a revision, and intra-line highlights (below).
 
 - **`slck versions -H/--host`** (default `127.0.0.1`) binds another address, e.g. the laptop's tailnet IP, so a phone on the tailnet can open the viewer. Test: `test_serve_binds_the_host_given`.
 - `versions_cli.err` is now a plain function. The old `partial(print, file=sys.stderr)` captured stderr at import, so CliRunner's `r.stderr` never saw it: the trap `cli.err`'s docstring describes.
 
-## Bug: selecting a revision blanks the page
+## Bug: selecting a revision blanks the page (fixed)
 
 - **Repro**: `slck versions` in Chrome 159, then click any rail row other than the selected one. The page goes blank. The console shows `TypeError: c is not a function`, thrown from React's effect cleanup (`commitHookEffectListUnmount`).
 - **Root cause**: `src/version-view/main.tsx:82` is `useEffect(() => selected.current?.scrollIntoView({ block: "nearest" }), [b])`. The arrow returns `scrollIntoView`'s result. Chrome 159's `scrollIntoView` returns a Promise: in the page, `Object.prototype.toString.call(document.body.scrollIntoView())` gives `[object Promise]`. React keeps that as the effect's cleanup, then calls it when `b` changes.
