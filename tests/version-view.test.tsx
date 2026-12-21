@@ -5,8 +5,8 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BlockDiffView, itemShows, MessageView, shows, type ImageSrc } from "../src/version-view/render";
-import type { BlockDiff, ItemOp, Op, Side, SnapshotDiff } from "../src/version-view/types";
+import { BlockDiffView, GitHubStyle, itemShows, MessageView, shows, type ImageSrc } from "../src/version-view/render";
+import type { BlockDiff, ItemOp, Op, Seg, Side, SnapshotDiff } from "../src/version-view/types";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -174,3 +174,47 @@ describe("the fixture", () => {
     ]);
   });
 });
+
+describe("GitHub-style highlights", () => {
+  const seg = (op: Op, text: string, prefix?: true): Seg => ({ op, type: "text", text, ...(prefix ? { prefix } : {}) });
+  const gh = (block: BlockDiff, side: Side = "both") =>
+    html(
+      <GitHubStyle.Provider value={true}>
+        <BlockDiffView block={block} side={side} src={src} />
+      </GitHubStyle.Provider>,
+    );
+  /** Each line's GitHub-style color, and its text with changed words marked `[-…-]` / `{+…+}`. */
+  const lines = (markup: string): [string, string][] =>
+    [...markup.matchAll(/<div class="tvv-block[^"]* tvv-gh tvv-gh-(del|ins)"[^>]*>(.*?)<\/div>/g)].map((m) => [
+      m[1]!,
+      m[2]!.replace(/<del class="tvv-del">(.*?)<\/del>/g, "[-$1-]").replace(/<ins class="tvv-ins">(.*?)<\/ins>/g, "{+$1+}").replace(/<[^>]+>/g, ""),
+    ]);
+  const words: Seg[] = [seg("eq", "- ", true), seg("eq", "Rate "), seg("del", "nets out"), seg("ins", "splits the difference"), seg("eq", ".")];
+
+  it("an edited item shows its old line, then its new one, each marking only its own changed words", () => {
+    const block: BlockDiff = { op: "edit", kind: "item", level: 0, segs: words };
+    expect(lines(gh(block))).toEqual([
+      ["del", "•Rate [-nets out-]."],
+      ["ins", "•Rate {+splits the difference+}."],
+    ]);
+    expect([lines(gh(block, "a")), lines(gh(block, "b"))]).toEqual([[["del", "•Rate [-nets out-]."]], [["ins", "•Rate {+splits the difference+}."]]]);
+  });
+
+  it("removed and added items mark the words that differ from the neighbor they pair with, else none", () => {
+    const paired = (op: "del" | "ins"): BlockDiff => ({ op, kind: "item", level: 0, segs: [seg(op, "- ", true), seg(op, "whole item")], words });
+    const alone: BlockDiff = { op: "del", kind: "item", level: 1, segs: [seg("del", "    - ", true), seg("del", "no counterpart")] };
+    expect([lines(gh(paired("del"))), lines(gh(paired("ins"))), lines(gh(alone))]).toEqual([
+      [["del", "•Rate [-nets out-]."]],
+      [["ins", "•Rate {+splits the difference+}."]],
+      [["del", "◦no counterpart"]],
+    ]);
+  });
+
+  it("is off by default: an edited item stays one line with both sides' words", () => {
+    expect(marks(html(<BlockDiffView block={{ op: "edit", kind: "item", level: 0, segs: words }} side="both" src={src} />))).toEqual([
+      ["del", "nets out"],
+      ["ins", "splits the difference"],
+    ]);
+  });
+});
+

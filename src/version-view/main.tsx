@@ -11,7 +11,7 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
-import { itemShows, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
+import { GitHubStyle, itemShows, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import {
   MODES,
@@ -35,6 +35,7 @@ const PARAMS = {
   m: optIntParam,
   mode: enumParam<Mode>("rendered", MODES),
   ws: boolParam,
+  gh: boolParam,
 };
 
 async function getJson<T>(url: string): Promise<T> {
@@ -330,7 +331,7 @@ const STOPS: Record<Mode, string> = {
 
 function App(): ReactNode {
   const { values, setValues } = useUrlStates(PARAMS);
-  const { a, b, t, m, mode, ws } = values;
+  const { a, b, t, m, mode, ws, gh } = values;
   const [filter, setFilter] = useState("");
   const filterRef = useRef<HTMLInputElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -413,6 +414,7 @@ function App(): ReactNode {
     "change:next": { label: "Next change", group: "Diff", defaultBindings: ["n"], handler: () => change(1) },
     "change:prev": { label: "Previous change", group: "Diff", defaultBindings: ["p"], handler: () => change(-1) },
     "diff:ws": { label: "Toggle whitespace changes", group: "Diff", defaultBindings: ["w"], handler: () => setValues({ ws: !ws }) },
+    "diff:gh": { label: "Toggle GitHub-style highlights", group: "Diff", defaultBindings: ["g"], handler: () => setValues({ gh: !gh }) },
     "mode:rendered": { label: "Rendered", group: "Mode", defaultBindings: ["1"], handler: () => setValues({ mode: "rendered" }) },
     "mode:split": { label: "Side by side", group: "Mode", defaultBindings: ["2"], handler: () => setValues({ mode: "split" }) },
     "mode:lines": { label: "Line diff", group: "Mode", defaultBindings: ["3"], handler: () => setValues({ mode: "lines" }) },
@@ -424,70 +426,77 @@ function App(): ReactNode {
   const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }) };
 
   return (
-    <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}`}>
-      <style>{VERSION_VIEW_CSS}</style>
-      <Rail
-        revisions={shown}
-        session={session}
-        b={bSha}
-        base={d?.a}
-        filter={filter}
-        setFilter={setFilter}
-        filterRef={filterRef}
-        onSelect={select}
-      />
-      <main ref={mainRef} className="tvv-main">
-        <div className="tvv-bar">
-          <span className="tvv-range">
-            {d ? (
-              <>
-                <code>{short(d.a)}</code>..<code>{short(d.b)}</code>
-                {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following HEAD</span>}
-                {bRev && <> {subject(bRev.message)}</>}
-              </>
-            ) : (
-              "…"
-            )}
-          </span>
-          <span className="tpv-spacer" />
-          <label className="tvv-hint">
-            <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
-          </label>
-          <span className="tvv-modes">
-            {MODES.map((x, i) => (
-              <Tip key={x} tip={`${i + 1}`}>
-                <button type="button" className="tvv-mode" aria-pressed={mode === x} onClick={() => setValues({ mode: x })}>
-                  {x}
-                </button>
-              </Tip>
-            ))}
-          </span>
-          {d && <span className="tvv-summary">{d.summary}</span>}
-        </div>
-        {revs.error && <div className="tpv-error">{revs.error.message}</div>}
-        {diff.error && <div className="tpv-error">{diff.error.message}</div>}
-        {!props ? (
-          <div className="tpv-muted">Loading…</div>
-        ) : mode === "lines" ? (
-          <Lines a={props.d.a} b={props.d.b} />
-        ) : mode === "split" ? (
-          <Split {...props} />
-        ) : (
-          <Rendered {...props} />
-        )}
-      </main>
-      {history && (
-        <History
+    <GitHubStyle.Provider value={gh}>
+      <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}`}>
+        <style>{VERSION_VIEW_CSS}</style>
+        <Rail
+          revisions={shown}
+          session={session}
           b={bSha}
-          slug={t}
-          index={m}
-          emoji={emoji}
-          src={srcAt}
-          onClose={() => setValues({ t: undefined, m: null })}
-          onSelect={(v) => setValues({ b: v.sha, a: undefined, t: v.slug, m: v.index })}
+          base={d?.a}
+          filter={filter}
+          setFilter={setFilter}
+          filterRef={filterRef}
+          onSelect={select}
         />
-      )}
-    </div>
+        <main ref={mainRef} className="tvv-main">
+          <div className="tvv-bar">
+            <span className="tvv-range">
+              {d ? (
+                <>
+                  <code>{short(d.a)}</code>..<code>{short(d.b)}</code>
+                  {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following HEAD</span>}
+                  {bRev && <> {subject(bRev.message)}</>}
+                </>
+              ) : (
+                "…"
+              )}
+            </span>
+            <span className="tpv-spacer" />
+            <label className="tvv-hint">
+              <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
+            </label>
+            <Tip tip="Changed lines get a subtle background, changed words a bright one; an edited line shows before above after (g)">
+              <label className="tvv-hint">
+                <input type="checkbox" checked={gh} onChange={() => setValues({ gh: !gh })} /> GitHub-style
+              </label>
+            </Tip>
+            <span className="tvv-modes">
+              {MODES.map((x, i) => (
+                <Tip key={x} tip={`${i + 1}`}>
+                  <button type="button" className="tvv-mode" aria-pressed={mode === x} onClick={() => setValues({ mode: x })}>
+                    {x}
+                  </button>
+                </Tip>
+              ))}
+            </span>
+            {d && <span className="tvv-summary">{d.summary}</span>}
+          </div>
+          {revs.error && <div className="tpv-error">{revs.error.message}</div>}
+          {diff.error && <div className="tpv-error">{diff.error.message}</div>}
+          {!props ? (
+            <div className="tpv-muted">Loading…</div>
+          ) : mode === "lines" ? (
+            <Lines a={props.d.a} b={props.d.b} />
+          ) : mode === "split" ? (
+            <Split {...props} />
+          ) : (
+            <Rendered {...props} />
+          )}
+        </main>
+        {history && (
+          <History
+            b={bSha}
+            slug={t}
+            index={m}
+            emoji={emoji}
+            src={srcAt}
+            onClose={() => setValues({ t: undefined, m: null })}
+            onSelect={(v) => setValues({ b: v.sha, a: undefined, t: v.slug, m: v.index })}
+          />
+        )}
+      </div>
+    </GitHubStyle.Provider>
   );
 }
 

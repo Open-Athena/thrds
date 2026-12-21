@@ -3,7 +3,7 @@
  * `both`), or one side of it (`a`: before, removals marked; `b`: after, additions marked) for side by side.
  * Inline elements render through `plan-view`'s `RichInline`, so a diff and a rewrite plan look the same.
  */
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   autoUpdate,
   flip,
@@ -190,9 +190,53 @@ export interface RenderProps {
   src: ImageSrc;
 }
 
-export function BlockDiffView({ block, side, emoji, src }: RenderProps & { block: BlockDiff }): ReactNode {
+/**
+ * GitHub-style highlights (`?gh`): a changed prose block's lines get a subtle background, red before and green after,
+ * and only the words that changed get the bright one. An edited block shows its old line above its new one. A removed
+ * or added block shows its `words`, the diff against the neighbor it pairs with (`thrds.versions`' `_word_pairs`), or
+ * else no word highlights, since all of it changed.
+ */
+export const GitHubStyle = createContext(false);
+
+const PROSE_KINDS = new Set(["para", "item", "heading", "quote"]);
+
+/** The lines a changed prose block shows on `side` in GitHub style: each line's side, its segments, and its color. */
+export function ghLines(block: BlockDiff, side: Side): [Side, Seg[], "del" | "ins"][] {
+  const segs = block.segs ?? [];
+  const whole = segs.map((s) => ({ ...s, op: "eq" as const }));
+  switch (block.op) {
+    case "edit":
+      return [
+        ...(side === "b" ? [] : [["a", segs, "del"] as [Side, Seg[], "del"]]),
+        ...(side === "a" ? [] : [["b", segs, "ins"] as [Side, Seg[], "ins"]]),
+      ];
+    case "del":
+      return [["a", block.words ?? whole, "del"]];
+    case "ins":
+      return [["b", block.words ?? whole, "ins"]];
+    default:
+      return [];
+  }
+}
+
+export function BlockDiffView(props: RenderProps & { block: BlockDiff }): ReactNode {
+  const gh = useContext(GitHubStyle);
+  const { block, side } = props;
   if (!itemShows(block.op, side)) return null;
-  const cls = `tvv-block tvv-${block.kind} tvv-op-${block.op}`;
+  if (gh && block.op !== "same" && PROSE_KINDS.has(block.kind)) {
+    return (
+      <>
+        {ghLines(block, side).map(([s, segs, op], i) => (
+          <BlockBody key={i} {...props} block={{ ...block, segs, op }} side={s} extra={` tvv-gh tvv-gh-${op}`} />
+        ))}
+      </>
+    );
+  }
+  return <BlockBody {...props} />;
+}
+
+function BlockBody({ block, side, emoji, src, extra = "" }: RenderProps & { block: BlockDiff; extra?: string }): ReactNode {
+  const cls = `tvv-block tvv-${block.kind} tvv-op-${block.op}${extra}`;
   const change = block.op !== "same" || undefined;
   switch (block.kind) {
     case "item":

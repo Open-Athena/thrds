@@ -64,6 +64,8 @@ export interface BlockDiff {
   op: ItemOp;
   kind: string;
   segs?: Seg[];
+  /** On a removed or added prose block that pairs with a neighbor for word highlights: the inline diff between them. */
+  words?: Seg[];
   level?: number | [number, number];
   lang?: string;
   lines?: { op: Op; text: string }[];
