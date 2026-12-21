@@ -7,7 +7,7 @@ The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-list
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
-- Scenario 5 passed (2026-12-21), below. The rest are pending.
+- Scenarios 3 and 5 passed (2026-12-21), below. The rest are pending.
 - The viewer crash is fixed (`specs/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
@@ -49,6 +49,7 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
 3. **Old-shape lists.** Push a message with `rich_lists` off, then push again with it on.
    - Expect exactly one `edit`.
    - A third push should do nothing.
+   - **Passed** (2026-12-21): a 2-message thread whose reply holds a nested list. `THRDS_RICH_LISTS=0 push` → `post [0]`, `post [1]`; `push` → `edit [1]` only; `push` again → no actions; `diff` clean. The reply then holds `rich_text_list`s at indents 0, 1, 0.
 4. **Hand edits in Slack.**
    - Edit a message in Slack, then `pull`: it arrives.
    - Then make a local edit to another message and `push`: the hand edit survives.
