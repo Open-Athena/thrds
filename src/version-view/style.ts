@@ -164,6 +164,11 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
 .tvs-text .tpv-mention { background: var(--tvs-mention-bg); color: var(--tvs-mention-fg); border-radius: 3px; padding: 0 2px; }
 .tvs-text table { border-collapse: collapse; margin: 4px 0; }
 .tvs-text th, .tvs-text td { border: 1px solid var(--tvs-border); padding: 4px 8px; text-align: left; }
+/* Reactions: the session's own (its reactions line), so each is 1 and drawn as Slack draws yours: blue. */
+.tvs-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tvs-reaction { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 12px; font-size: 12px; background: var(--tvs-mention-bg); border: 1px solid var(--tvs-link); color: var(--tvs-link); }
+.tvs-reaction img.tpv-emoji { width: 16px; height: 16px; }
+.tvs-reaction-count { font-weight: 700; }
 .tvs-divider { display: flex; align-items: center; gap: 12px; padding: 6px 20px; font-size: 13px; color: var(--tvs-muted); }
 .tvs-divider::after { content: ""; flex: 1; border-top: 1px solid var(--tvs-border); }
 /* Phones: Slack's mobile thread view has no pane frame; the rail is a drawer. */

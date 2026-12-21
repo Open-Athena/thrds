@@ -12,7 +12,7 @@
 import type { ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
 import { BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
-import { ThreadHead } from "./render.js";
+import { ThreadHead, Tip } from "./render.js";
 import type { ItemOp, Messages, SnapMessage, SnapThread, SnapshotDiff, ThreadDiff, View } from "./types.js";
 
 /** A session file's URL at a commit, through the server (`/api/blob`). */
@@ -131,6 +131,18 @@ function SlackMessage({ p, data, blob, grouped, removed }: { p: Placed; data: Si
         <div className="tvs-text">
           <SlackBody msg={p.msg} sha={data.m.sha} data={data} blob={blob} />
         </div>
+        {p.msg.reactions.length > 0 && (
+          <div className="tvs-reactions">
+            {p.msg.reactions.map((r) => (
+              <Tip key={r} tip={`:${r}:`}>
+                <span className="tvs-reaction">
+                  <Emoji name={r.split("::")[0]!} emoji={data.emoji} />
+                  <span className="tvs-reaction-count">1</span>
+                </span>
+              </Tip>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

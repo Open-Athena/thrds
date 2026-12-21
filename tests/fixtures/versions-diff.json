@@ -416,6 +416,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Intro line.",
                 "unfurl_links": false,
@@ -435,6 +436,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Alpha OP with a <https://a.example/one|link>.",
                 "unfurl_links": false,
@@ -446,6 +448,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Alpha reply one.",
                 "unfurl_links": false,
@@ -465,6 +468,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Beta OP.",
                 "unfurl_links": false,
@@ -493,6 +497,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Intro line.",
                 "unfurl_links": false,
@@ -512,6 +517,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Alpha OP with a <https://a.example/two|link>.",
                 "unfurl_links": false,
@@ -523,6 +529,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Alpha reply one, revised.",
                 "unfurl_links": false,
@@ -542,6 +549,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Beta OP.",
                 "unfurl_links": false,
@@ -553,6 +561,7 @@
               "sender": null,
               "icon": null,
               "ids": [],
+              "reactions": [],
               "payload": {
                 "text": "Beta reply.",
                 "unfurl_links": false,
@@ -572,6 +581,7 @@
       "custom": "emoji-custom.png"
     },
     "unicode": {
+      "+1": "👍",
       "tada": "🎉"
     },
     "threads": [
@@ -586,6 +596,7 @@
             "sender": null,
             "icon": null,
             "ids": [],
+            "reactions": [],
             "payload": {
               "text": "Plan :tada: for the week",
               "unfurl_links": false,
@@ -597,6 +608,7 @@
             "sender": null,
             "icon": null,
             "ids": [],
+            "reactions": [],
             "payload": {
               "text": "Steps:\n- one :custom:\n    - nested\n- two\n\n| name | n |\n| --- | --- |\n| x | 1 |\n| y | 2 |",
               "unfurl_links": false,
@@ -743,6 +755,7 @@
             "sender": "@alice",
             "icon": null,
             "ids": [],
+            "reactions": [],
             "payload": {
               "text": "Looks good.",
               "unfurl_links": false,
@@ -750,10 +763,14 @@
             }
           },
           {
-            "md": "Thanks!",
+            "md": "Thanks!\n\n<!-- reactions: +1 custom -->",
             "sender": null,
             "icon": null,
             "ids": [],
+            "reactions": [
+              "+1",
+              "custom"
+            ],
             "payload": {
               "text": "Thanks!",
               "unfurl_links": false,

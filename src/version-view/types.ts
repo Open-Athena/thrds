@@ -176,6 +176,8 @@ export interface SnapMessage {
   sender: string | null;
   icon: string | null;
   ids: string[];
+  /** Its reactions line's reactions (thrds.reactions): the session identity's own, which `push` converges. */
+  reactions: string[];
   payload: Payload | null;
 }
 

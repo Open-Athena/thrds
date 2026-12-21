@@ -285,6 +285,20 @@ describe("views: slack, source, blocks", () => {
     ]);
   });
 
+  it("slack: a reactions line draws as the session's own reactions, standard and custom; the payload leaves it out", () => {
+    const [plan] = msgs.rich.threads;
+    const markup = html(<SlackPane items={place(unchanged(plan!), rich, rich, "b")} side="b" target={null} a={rich} b={rich} blob={blob} />);
+    const thanks = markup.split('<div class="tvs-msg').at(-1)!;
+    const pills = [...thanks.matchAll(/<span class="tvs-reaction">(.*?)<span class="tvs-reaction-count">(\d+)<\/span><\/span>/g)].map((m) => [m[1]!.match(/src="([^"]+)"/)?.[1] ?? text(m[1]!), m[2]]);
+    expect([slackMessages(markup).at(-1)!.text.split("👍")[0], pills]).toEqual([
+      "Thanks!",
+      [
+        ["👍", "1"],
+        [`https://viewer.test/api/blob/${"f".repeat(40)}/emoji-custom.png`, "1"],
+      ],
+    ]);
+  });
+
   it("slack, rendered: the after side, changed messages marked; an added reply counts", () => {
     const d = fixture.diff;
     const markup = html(<Views d={d} view="slack" split={false} a={a} b={b} blob={blob} />);
