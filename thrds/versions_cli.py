@@ -14,7 +14,6 @@ import subprocess
 import sys
 import webbrowser
 from datetime import datetime
-from functools import partial
 from pathlib import Path
 
 import click
@@ -22,7 +21,9 @@ import yaml
 
 from .versions import Session, has_commits, render_text
 
-err = partial(print, file=sys.stderr)
+
+def err(*msg) -> None:
+    print(*msg, file=sys.stderr)
 
 
 def _session() -> tuple[Session, str]:
@@ -55,14 +56,20 @@ def _rev(session: Session, rev: str) -> str:
 
 
 @click.group('versions', invoke_without_command=True)
+@click.option('-H', '--host', default='127.0.0.1', show_default=True, help='Address to listen on; a tailnet IP (or 0.0.0.0) serves other devices too.')
 @click.option('-O', '--no-open', is_flag=True, help='Print the URL; do not open a browser.')
 @click.option('-p', '--port', type=int, default=None, help='Port to serve on (default 3079; 0 picks a free one).')
 @click.pass_context
-def versions_cli(ctx: click.Context, no_open: bool, port: int | None):
+def versions_cli(
+    ctx: click.Context,
+    host: str,
+    no_open: bool,
+    port: int | None,
+):
     """Browse this session's history: every revision, rendered as Slack shows it, with what changed.
 
-    Without a subcommand, serves the viewer on localhost. It follows new commits as they land, so it can stay open
-    while an agent iterates.
+    Without a subcommand, serves the viewer, on localhost unless ``-H`` names another address. It follows new commits
+    as they land, so it can stay open while an agent iterates.
     """
     if ctx.invoked_subcommand is not None:
         return
@@ -71,12 +78,12 @@ def versions_cli(ctx: click.Context, no_open: bool, port: int | None):
     session, name = _session()
     port = DEFAULT_PORT if port is None else port
     try:
-        httpd = serve(session, name, port)
+        httpd = serve(session, name, port, host=host)
     except OSError as e:
         raise click.ClickException(
             f'port {port} unavailable ({e.strerror}): another server running? `kill-port {port}` or pass -p.'
         )
-    url = f'http://127.0.0.1:{httpd.server_address[1]}/'
+    url = f'http://{host}:{httpd.server_address[1]}/'
     err(f'Serving {name} history at {url} (ctrl-c to stop)')
     if not no_open:
         webbrowser.open(url)

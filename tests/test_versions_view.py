@@ -156,3 +156,30 @@ def test_diff_rejects_an_option_shaped_revision(repo, monkeypatch):
     monkeypatch.chdir(repo.d)
     r = CliRunner().invoke(slack_cli, ['versions', 'diff', '--', '--all'])
     assert (r.exit_code, r.output.splitlines()[-1]) == (2, "Error: Invalid value: not a revision: '--all'")
+
+
+@pytest.mark.parametrize('args, host', [
+    ([], '127.0.0.1'),
+    (['-H', '0.0.0.0'], '0.0.0.0'),
+])
+def test_serve_binds_the_host_given(repo, monkeypatch, args, host):
+    """Loopback by default; ``-H`` names another address, e.g. a tailnet IP for a phone on the tailnet."""
+    bound = []
+
+    class Server:
+        server_address = (host, 3456)
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+    def fake_serve(session, name, port, *, host):
+        bound.append((name, port, host))
+        return Server()
+
+    monkeypatch.chdir(repo.d)
+    monkeypatch.setattr('thrds.versions_view.serve', fake_serve)
+    r = CliRunner().invoke(slack_cli, ['versions', '-O', '-p', '3456', *args])
+    assert (r.exit_code, bound, r.stderr.splitlines()) == (0, [(repo.d.name, 3456, host)], [
+        f'Serving {repo.d.name} history at http://{host}:3456/ (ctrl-c to stop)',
+        'stopped',
+    ])

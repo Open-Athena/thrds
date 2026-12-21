@@ -12,7 +12,8 @@ Endpoints, all read-only:
 - ``GET /api/history?sha=<sha>&slug=<slug>&i=<index>``: ``{"versions": […]}``, one message's versions.
 - ``GET /api/blob/<sha>/<file>``: a file at a commit (custom emoji, local images).
 
-Everything addressed by sha is immutable, so those responses may be cached forever. Bound to 127.0.0.1.
+Everything addressed by sha is immutable, so those responses may be cached forever. Bound to 127.0.0.1 unless the
+caller names another address.
 """
 from __future__ import annotations
 
@@ -119,6 +120,13 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
     return Handler
 
 
-def serve(session: Session, name: str, port: int, dist_dir: Path = DIST_DIR) -> ThreadingHTTPServer:
+def serve(
+    session: Session,
+    name: str,
+    port: int,
+    dist_dir: Path = DIST_DIR,
+    *,
+    host: str = "127.0.0.1",
+) -> ThreadingHTTPServer:
     """Bind and return the server (the caller runs ``serve_forever``; port 0 picks a free one)."""
-    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(session, name, dist_dir))
+    return ThreadingHTTPServer((host, port), make_handler(session, name, dist_dir))
