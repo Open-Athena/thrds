@@ -52,7 +52,7 @@ The author wants to see a draft as its readers will see it in Slack, not only as
   - `compact`: today's rendering.
   - `slack`: the Slack-like view above.
   - `source`: the Markdown as stored.
-  - `blocks`: the Block Kit JSON thrds would send for each message. The bugs in `specs/live-hardening-test-threads.md` hid here: a list sent as mrkdwn text, and a nested list item after a table flattened to the top level. Showing it makes such bugs easy to spot.
+  - `blocks`: the Block Kit JSON thrds would send for each message. The bugs in `specs/done/live-hardening-test-threads.md` hid here: a list sent as mrkdwn text, and a nested list item after a table flattened to the top level. Showing it makes such bugs easy to spot.
 - **How two revisions are compared** (`mode`): `rendered` (inline marks), `split`, `lines`, as today.
 - Any `view` combines with any `mode`. For example, `split` with `slack` shows two Slack thread panes side by side.
 - On narrow viewports the rail becomes a drawer.

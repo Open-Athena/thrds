@@ -7,7 +7,7 @@ The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-list
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
-- Scenarios 1, 3, 4, 5 and 6 passed (2026-12-21), below; 4 found two bugs, both fixed. 7 is fixed. 8 (cleanup) is left.
+- **Done** (2026-12-21): every scenario passed live. 4 found two bugs and 7 was one; all three are fixed, with tests. Cleanup (8) is done.
 - The viewer crash is fixed (`specs/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
@@ -47,6 +47,7 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
    - Add nested items.
    - Add a table between list items, followed by an indented item that continues the list. This is the case that broke.
    - Expect `rich_text_list` blocks at the right `indent`, and no `- ` text.
+   - **Passed** (2026-12-21) as the staging push of scenario 5's thread, which has all three shapes: `post [0..2]`, the note after the table at `indent: 1`, no `- ` text, `diff` clean.
 3. **Old-shape lists.** Push a message with `rich_lists` off, then push again with it on.
    - Expect exactly one `edit`.
    - A third push should do nothing.
@@ -76,12 +77,13 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
    - Live (2026-12-21): with a probe thread's file removed, `push` (no `-f`) listed the thread and asked; `n` pushed nothing, `y` deleted it.
    - Found alongside: `slck thread` on a deleted thread printed a traceback (`thread_not_found`); it's now `Error: no message at <ts> in <channel>`, as `-m` already said (`test_thread_not_found_is_a_usage_error`).
 8. **Cleanup**: delete the earlier probes from the self-DM: 4 list probes and a 3-message probe thread.
+   - **Done** (2026-12-21), with the author's OK: `archive -a -f -y` in each throwaway session deleted its threads (the probe thread, both copies of scenario 5's thread, and the author's hand-typed thread from 1 and 4; 12 messages), each previewed first; `probe.py clean` deleted the 4 list probes. The self-DM has nothing left from these runs.
 
 Once these pass by hand, `slck demo` (`specs/live-e2e-demo.md`) could script them.
 
 ## Scopes
 
-The author's token has no `im:write`. `self_dm()` falls back to paging the DM list with `im:read`, which takes a few seconds. If these runs create many self-DM sessions, ask the author to add `im:write` to the app manifest and reinstall: the self-DM then resolves in one call.
+The author's token has no `im:write`. `self_dm()` falls back to paging the DM list with `im:read`, which takes a few seconds. None of these checks needed it. With `im:write` added to the app manifest (at the next reinstall), the self-DM resolves in one call.
 
 ## Done when
 
