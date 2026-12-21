@@ -142,6 +142,48 @@ function ImageView({ block, side, src }: { block: BlockDiff; side: Side; src: Im
   );
 }
 
+/** Slack's bullets by nesting level: `•`, `◦`, `▪`, then again. */
+export const BULLETS = ["•", "◦", "▪"];
+
+/** A list item's marker as Slack shows it: a bullet for `-` / `*` / `+`, by nesting level; else its number. */
+export const marker = (prefix: string, level: number): string => {
+  const m = prefix.trim();
+  return /^[-*+]$/.test(m) ? BULLETS[level % BULLETS.length]! : m.replace(/\)$/, ".");
+};
+
+/** An item's nesting level on `side`: before (`a`) or after (`b`, `both`). */
+const levelOn = (level: BlockDiff["level"], side: Side): number => (Array.isArray(level) ? level[side === "a" ? 0 : 1] : (level ?? 0));
+
+function ItemView({ block, side, emoji, cls, change }: { block: BlockDiff; side: Side; emoji?: EmojiMap; cls: string; change: true | undefined }): ReactNode {
+  const level = levelOn(block.level, side);
+  const segs = block.segs ?? [];
+  return (
+    <div className={cls} data-change={change} style={{ marginLeft: `${level * 1.5}em` }}>
+      <span className="tvv-marker">
+        {segs
+          .filter((s) => s.prefix && shows(s.op, side))
+          .map((s, i) => {
+            const m = marker(s.text ?? "", level);
+            return s.op === "ins" ? (
+              <ins key={i} className="tvv-ins">
+                {m}
+              </ins>
+            ) : s.op === "del" ? (
+              <del key={i} className="tvv-del">
+                {m}
+              </del>
+            ) : (
+              <span key={i}>{m}</span>
+            );
+          })}
+      </span>
+      <span className="tvv-item-body">
+        <Segs segs={segs.filter((s) => !s.prefix)} side={side} emoji={emoji} />
+      </span>
+    </div>
+  );
+}
+
 export interface RenderProps {
   side: Side;
   emoji?: EmojiMap;
@@ -153,8 +195,9 @@ export function BlockDiffView({ block, side, emoji, src }: RenderProps & { block
   const cls = `tvv-block tvv-${block.kind} tvv-op-${block.op}`;
   const change = block.op !== "same" || undefined;
   switch (block.kind) {
-    case "para":
     case "item":
+      return <ItemView block={block} side={side} emoji={emoji} cls={cls} change={change} />;
+    case "para":
     case "heading":
       return (
         <div className={cls} data-change={change}>

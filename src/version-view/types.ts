@@ -59,10 +59,12 @@ export interface ImageRef {
 }
 
 /** Prose (`para`, `item`, `heading`, `quote`) carries `segs`; `code` `lang` + `lines`; `table`; `image` `a` / `b`; `rule` `md`. */
+/** An `item` block's nesting `level` is `[before, after]` when it changed. */
 export interface BlockDiff {
   op: ItemOp;
   kind: string;
   segs?: Seg[];
+  level?: number | [number, number];
   lang?: string;
   lines?: { op: Op; text: string }[];
   table?: TableDiff;

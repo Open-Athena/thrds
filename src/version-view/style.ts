@@ -53,7 +53,10 @@ export const VERSION_VIEW_CSS =
 .tvv-history-btn { margin-left: auto; font-size: 12px; }
 .tvv-block { white-space: pre-wrap; margin: 2px 0; min-width: 0; }
 .tvv-heading, .tvv-rule { color: var(--tpv-fg); }
-.tvv-item { padding-left: 0; }
+.tvv-item { display: flex; }
+.tvv-marker { flex: none; min-width: 1.4em; padding-right: 0.3em; text-align: right; }
+.tvv-marker > * + * { margin-left: 0.2em; }
+.tvv-item-body { min-width: 0; }
 .tvv-block[data-change="true"] { scroll-margin-top: 80px; }
 ins.tvv-ins { text-decoration: none; background: var(--tpv-add-bg); color: var(--tpv-add-fg); border-radius: 2px; }
 del.tvv-del { background: var(--tpv-del-bg); color: var(--tpv-del-fg); border-radius: 2px; }

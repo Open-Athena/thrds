@@ -110,6 +110,58 @@ describe("tables", () => {
   });
 });
 
+describe("list items", () => {
+  const item = (prefix: string, level: BlockDiff["level"], op: ItemOp = "same"): BlockDiff => ({
+    op,
+    kind: "item",
+    level,
+    segs: [
+      { op: "eq", type: "text", text: prefix, prefix: true },
+      { op: "eq", type: "text", text: "x" },
+    ],
+  });
+  const marker = (markup: string) => markup.match(/<span class="tvv-marker">(.*?)<\/span><span/)![1]!.replace(/<[^>]+>/g, "");
+  const indent = (markup: string) => markup.match(/margin-left:([^"]*)"/)![1]!;
+
+  it("show Slack's bullet for their depth, or their number", () => {
+    const blocks = [item("- ", 0), item("    * ", 1), item("        + ", 2), item("            - ", 3), item("1. ", 0), item("2) ", 1)];
+    expect(blocks.map((b) => html(<BlockDiffView block={b} side="both" src={src} />)).map((m) => [marker(m), indent(m)])).toEqual([
+      ["•", "0em"],
+      ["◦", "1.5em"],
+      ["▪", "3em"],
+      ["•", "4.5em"],
+      ["1.", "0em"],
+      ["2.", "1.5em"],
+    ]);
+  });
+
+  it("show their level before on side A and after on side B", () => {
+    const b = item("    - ", [0, 1], "edit");
+    expect((["a", "b", "both"] as Side[]).map((side) => [indent(html(<BlockDiffView block={b} side={side} src={src} />)), marker(html(<BlockDiffView block={b} side={side} src={src} />))])).toEqual([
+      ["0em", "•"],
+      ["1.5em", "◦"],
+      ["1.5em", "◦"],
+    ]);
+  });
+
+  it("mark a changed marker removed and added", () => {
+    const b: BlockDiff = {
+      op: "edit",
+      kind: "item",
+      level: 0,
+      segs: [
+        { op: "del", type: "text", text: "- ", prefix: true },
+        { op: "ins", type: "text", text: "1. ", prefix: true },
+        { op: "eq", type: "text", text: "x" },
+      ],
+    };
+    expect(marks(html(<BlockDiffView block={b} side="both" src={src} />))).toEqual([
+      ["del", "•"],
+      ["ins", "1."],
+    ]);
+  });
+});
+
 describe("the fixture", () => {
   it("is the diff the Python side computes for the demo session", () => {
     expect([fixture.diff.summary, fixture.diff.threads.map((t) => [t.slug, t.op])]).toEqual([

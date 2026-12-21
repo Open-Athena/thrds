@@ -51,6 +51,20 @@ describe("Slack rendering", () => {
     );
   });
 
+  it("renders nested rich_text lists as Slack does: siblings indented by depth, bullets by depth, ordered from offset", () => {
+    const item = (t: string) => ({ type: "rich_text_section", elements: [{ type: "text", text: t }] });
+    const elements = [
+      { type: "rich_text_list", style: "bullet", elements: [item("a")] },
+      { type: "rich_text_list", style: "bullet", indent: 1, elements: [item("b")] },
+      { type: "rich_text_list", style: "ordered", indent: 2, offset: 2, elements: [item("c")] },
+    ];
+    expect(html(<BlockView block={{ type: "rich_text", elements }} />)).toBe(
+      '<div class="tpv-mrkdwn"><ul><li>a</li></ul>' +
+        '<ul style="margin-left:1.5em;list-style-type:circle"><li>b</li></ul>' +
+        '<ol start="3" style="margin-left:3em"><li>c</li></ol></div>',
+    );
+  });
+
   it("shows a slack_file image without a URL as its id", () => {
     expect(html(<BlockView block={{ type: "image", slack_file: { id: "F9" }, alt_text: "chart" }} />)).toBe('<span class="tpv-file">🖼 F9</span>');
   });

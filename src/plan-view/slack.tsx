@@ -245,6 +245,9 @@ function RichSection({ s, emoji }: { s: Json; emoji?: EmojiMap }): ReactNode {
   );
 }
 
+/** Slack's bullets by nesting depth: `•`, `◦`, `▪`, then again. */
+const LIST_STYLES = ["disc", "circle", "square"];
+
 function RichText({ b, emoji }: { b: Json; emoji?: EmojiMap }): ReactNode {
   return (
     <div className="tpv-mrkdwn">
@@ -257,12 +260,25 @@ function RichText({ b, emoji }: { b: Json; emoji?: EmojiMap }): ReactNode {
               </span>
             );
           case "rich_text_list": {
+            // A nested list is a sibling with `indent` (as Slack stores it), not a child, so its depth is a margin;
+            // bullets cycle by depth as Slack's do, and an ordered list starts after its `offset`.
+            const indent = typeof el["indent"] === "number" ? el["indent"] : 0;
+            const offset = typeof el["offset"] === "number" ? el["offset"] : 0;
+            const style = indent ? { marginLeft: `${indent * 1.5}em`, listStyleType: el["style"] === "ordered" ? undefined : LIST_STYLES[indent % LIST_STYLES.length] } : undefined;
             const items = arr(el["elements"]).map((s, j) => (
               <li key={j}>
                 <RichSection s={s} emoji={emoji} />
               </li>
             ));
-            return el["style"] === "ordered" ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>;
+            return el["style"] === "ordered" ? (
+              <ol key={i} start={offset ? offset + 1 : undefined} style={style}>
+                {items}
+              </ol>
+            ) : (
+              <ul key={i} style={style}>
+                {items}
+              </ul>
+            );
           }
           case "rich_text_preformatted":
             return (
