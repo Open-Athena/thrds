@@ -97,6 +97,7 @@ from .core import ActionType
 from .doc import Doc
 from .chrome import split as split_chrome, ts_from_permalink
 from .reactions import join as join_reactions, split as split_reactions
+from .refs import find_refs
 from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
@@ -3394,6 +3395,14 @@ def discord_push(
     path = _resolve_doc_path(state, doc_path)
     text = Path(path).read_text()
     parsed = parse_thread(text)
+    # Cross-refs link threads in a Slack session; this session is one thread, so a `[text](#slug)` would post as a
+    # dead link.
+    refs = [f'message {i}: #{slug}' for i, m in enumerate(parsed.thread.messages) for _, slug in find_refs(m.content)]
+    if refs:
+        raise click.UsageError(
+            f"A Discord session is one thread, so `[text](#slug)` cross-refs have nothing to link to: "
+            f"{'; '.join(refs)}. Use a full URL."
+        )
     # Discord attachments are structural: lift trailing `![alt](target)` images
     # out of content into `Msg.images` (local paths resolved against the doc's
     # dir), so routing sees them and the reconcile diffs clean content.

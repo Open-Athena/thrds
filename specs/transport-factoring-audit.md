@@ -10,7 +10,8 @@ Written from the mgu session, prompted by Ryan: "I'd think python code would use
   - A 429's `Retry-After` is honored in full on Slack (Discord still caps at 15 s).
   - Tests: `tests/test_transport.py` drives `urlopen` (`tests/http_fakes.py`) instead of `subprocess.run`.
 - Mastodon's `_request` (`thrds/mastodon.py`) still has its own urllib loop; folding it in is small and wasn't in this audit.
-- Items 2–6 open.
+- **Item 5(c) done (2026-12-21):** `discord push` refuses a `[text](#slug)` cross-ref (exit 2, naming each message and slug) instead of posting it as a dead link. A Discord session is one thread, so there's nothing to resolve a ref to; validating against the doc's slugs, as Slack does, would reject every ref anyway. Test: `test_discord_push_refuses_cross_refs`.
+- Items 2–4, 5(a), 5(b) and 6 open.
 
 ## 1. HTTP transport per platform
 

@@ -561,6 +561,22 @@ def test_discord_push_repush_lone_op_grow_refused(in_tmp, monkeypatch):
     )
 
 
+def test_discord_push_refuses_cross_refs(in_tmp, monkeypatch):
+    """A Discord session is one thread: a `[text](#slug)` ref has nothing to resolve to, and posted as is it'd be a
+    dead `#slug` link (the transport audit's item 5c)."""
+    _init_discord(in_tmp, monkeypatch, doc_text="OP, see [the plan](#plan)\n\n+++\n\nand [this](#other)\n")
+    _set_discord_env(monkeypatch)
+    rec = _CurlRecorder()
+    _install_call(monkeypatch, rec)
+    result = CliRunner().invoke(cli, ['discord', 'push'])
+    assert (result.exit_code, result.stderr.splitlines()[-1], rec.calls) == (
+        2,
+        "Error: A Discord session is one thread, so `[text](#slug)` cross-refs have nothing to link to: "
+        "message 0: #plan; message 1: #other. Use a full URL.",
+        [],
+    )
+
+
 class _WebhookRecorder:
     """Stub for `DiscordWebhookClient._call_raw`: records `(method, url, data)`;
     POSTs return ids `w1`, `w2`, …. A multipart (``form``) call — an attachment
