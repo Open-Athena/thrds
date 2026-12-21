@@ -278,12 +278,17 @@ def _absorb_file_chrome(
 
 
 def _print_sync_summary(kind: str, result) -> None:
-    """Human-readable summary of a `DocSyncResult` to stderr."""
+    """Human-readable summary of a `DocSyncResult` to stderr: each thread's ts, then what changed in it (``edit
+    [1]``; unchanged messages aren't listed), so a dry run shows what a push would do."""
     err(f"{kind}: channel={result.channel}")
     if result.preamble_ts:
         err(f"  preamble: {result.preamble_ts}")
     for slug, ts in result.thread_ts_by_slug.items():
         err(f"  {slug}: {ts}")
+        thread = result.thread_results.get(slug)
+        for a in thread.actions if thread is not None else []:
+            if a.type is not ActionType.SKIP:
+                err(f"    {a.type.value} [{a.index}]")
     if result.deleted_slugs:
         err(f"  deleted (terraform): {result.deleted_slugs}")
 

@@ -346,10 +346,15 @@ class Message:
     ``sync`` compares against the desired `Msg`'s resolved sender at the
     SKIP path to drive `SenderChangePolicy` (see the aggressive-mode
     section in ``specs/per-message-sender.md``).
+
+    ``reshape`` marks a message the client stores in a form it no longer sends for this content, though it reads back
+    the same: Slack text with literal ``- `` items, from before lists went out as ``rich_text``
+    (`SlackClient.list_messages`). ``sync`` edits it even when its content matches.
     """
     id: str
     content: str
     editable: bool = True
+    reshape: bool = False
     sender_username: str | None = None
     sender_icon_url: str | None = None
     sender_icon_emoji: str | None = None
@@ -475,7 +480,7 @@ def sync(
     repost_from: int | None = None
     sender_repost_from: int | None = None
     for i in range(overlap):
-        if existing[i].content == expected[i]:
+        if existing[i].content == expected[i] and not existing[i].reshape:
             # Content match → SKIP normally. But if the desired entry is a
             # `Msg` with a resolved sender that differs from the live
             # message's stored sender, that's a sender-change candidate;

@@ -43,6 +43,8 @@ IDENTITY = {
     'list-then-fence': '- a\n```\ncode\n```',
     'task-text': '- [ ] open\n- [x] done',
     'ordered-text-line': 'Text\n2024. was a year\n- item',
+    'starts-nested': '    - a note under the item before a table\n- next',
+    'starts-two-deep': '        - deep\n    - mid\n- top',
 }
 
 
@@ -83,6 +85,14 @@ def test_nested_elements():
         lst([text('b')], indent=1),
         lst([text('c')], style='ordered', offset=1),
     ]
+
+
+def test_a_list_starting_indented_keeps_its_depth():
+    """Prose after a table can open with an item nested under one before the table (the composer stores it as a list
+    with ``indent: 1``); with no item above it, its depth counts from column 0, 4 columns per level, as read-back
+    writes it."""
+    assert elements('    - note\n- next') == [lst([text('note')], indent=1), lst([text('next')])]
+    assert elements('  - two-space note\n- next') == [lst([text('two-space note')], indent=1), lst([text('next')])]
 
 
 def test_quote_and_fence_elements():

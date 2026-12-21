@@ -77,7 +77,8 @@ def _list_run(lines: list[str], i: int) -> tuple[list[_Item], int]:
     A non-blank line that starts no other block continues the item above it (a lazy continuation, as in Markdown), and
     a blank line ends the list unless the next non-blank line is an item of it: a top-level item with the other kind
     of marker starts a new list, as in Markdown. Depth comes from indentation: 2 or more columns past the enclosing
-    item's marker nests one level."""
+    item's marker nests one level. A list that opens indented (prose after a table, continuing a list from before it)
+    has no item above it, so its depth counts from column 0, one level per 4 columns, as read-back writes it."""
     items: list[_Item] = []
     stack: list[int] = []
     top_ordered = False
@@ -86,6 +87,8 @@ def _list_run(lines: list[str], i: int) -> tuple[list[_Item], int]:
         m = _ITEM_RE.match(line)
         if m is not None:
             indent = _indent(m.group(1))
+            if not items and indent >= 2:
+                stack = list(range(0, indent - 1, 4))
             while stack and indent < stack[-1]:
                 stack.pop()
             if not stack or indent >= stack[-1] + 2:

@@ -249,6 +249,16 @@ class AdoptedThread:
     thread: DocThread
 
 
+def _has_list_block(msg: dict) -> bool:
+    """Whether ``msg`` holds a ``rich_text_list``: a real list, as the composer and `rich_lists` send it."""
+    return any(
+        e.get("type") == "rich_text_list"
+        for b in msg.get("blocks") or []
+        if b.get("type") == "rich_text"
+        for e in b.get("elements") or []
+    )
+
+
 def _slack_icon_url(msg: dict) -> str | None:
     """Extract a canonical icon URL from a Slack message dict.
 
@@ -910,7 +920,7 @@ class SlackClient:
                 id=m["ts"],
                 # Convert Slack mrkdwn back to our local markdown form so pulled
                 # content is diff-clean against local docs. See `mrkdwn.py`.
-                content=self._message_markdown(m, self.table_wrap),
+                content=(content := self._message_markdown(m, self.table_wrap)),
                 # Slack bot_messages come back with `user: null` and `bot_id`
                 # set; human messages carry `user`. Match either so our own
                 # bot's posts are correctly marked editable.
@@ -927,6 +937,7 @@ class SlackClient:
                 # `_sender_mismatch` for the "unverifiable" fallback.
                 sender_username=m.get("username"),
                 sender_icon_url=_slack_icon_url(m),
+                reshape=self._stale_list(m, content),
             )
             for m in raw
         ]
@@ -967,6 +978,16 @@ class SlackClient:
             ]
             return "\n\n".join(p for p in parts if p) + content[len(body):]
         return slack_canonical_links(canonical_tables(body, wrap=self.table_wrap)) + content[len(body):]
+
+    def _stale_list(self, msg: dict, content: str) -> bool:
+        """Whether ``msg`` reads back as ``content``, which `post` / `edit` would now send with real lists, but holds
+        none: its items are mrkdwn ``- `` lines, which Slack shows as literal hyphens (sent before `rich_lists`, or by
+        hand without the composer's lists). Read-back can't tell the two apart, so `core.sync` would skip it forever;
+        `Message.reshape` has it edited."""
+        if self.raw:
+            return False
+        body, _ = split_trailing_images(content)
+        return self._rich(split_tables(body)) and not _has_list_block(msg)
 
     def _rich(self, segments: list[str | Table]) -> bool:
         """Whether a body split by `split_tables` goes out as ``rich_text``: `rich_lists` is on and its prose has a list."""

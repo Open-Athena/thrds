@@ -35,6 +35,17 @@ def test_post_list_with_a_table_and_an_image():
     assert read_back(client, ts) == content
 
 
+def test_nested_note_after_a_table_stays_nested():
+    """An item nested under one above a table, continuing after it, goes out (and reads back) nested."""
+    client = _FakeSlackClient()
+    content = f'- a\n\n{TABLE}\n\n    - note on a\n- b'
+    ts = client.post(content).id
+    assert client.payload('chat.postMessage')['blocks'] == [block('- a'), TABLE_BLOCK, block('    - note on a\n- b')]
+    assert client.payload('chat.postMessage')['blocks'][2]['elements'][0]['indent'] == 1
+    assert read_back(client, ts) == content
+    assert client.canonical(content) == content
+
+
 def test_prose_without_a_list_beside_a_list_is_rich_text_too():
     """A message doesn't switch between ``section`` and ``rich_text``: every prose segment goes as ``rich_text``."""
     client = _FakeSlackClient()
@@ -130,6 +141,43 @@ def test_sync_converges_on_other_list_spellings():
         assert [a.type for a in sync(client, Thread(messages=[content, LIST]), thread_id=op).actions] == [ActionType.SKIP, ActionType.SKIP]
     changed = tight.replace('c', 'd')
     assert [a.type for a in sync(client, Thread(messages=[changed, LIST]), thread_id=op).actions] == [ActionType.EDIT, ActionType.SKIP]
+
+
+def _sent_as_mrkdwn(messages: list[str]) -> tuple[_FakeSlackClient, str]:
+    """``messages`` posted the way thrds sent lists before ``rich_text`` (`rich_lists=False`): literal ``- `` in
+    mrkdwn. Returns a client with lists on, over the same stored messages, and the thread's ts."""
+    old = _FakeSlackClient(rich_lists=False)
+    op = sync(old, Thread(messages=messages)).message_ids[0]
+    client = _FakeSlackClient()
+    client.messages, client.n = old.messages, old.n
+    return client, op
+
+
+def test_sync_reshapes_a_list_sent_as_mrkdwn():
+    """Read-back can't tell a list sent as mrkdwn (literal hyphens in Slack) from a ``rich_text`` one: both are the
+    same Markdown. `sync` edits it once into ``rich_text``, then skips it; a message without a list stays."""
+    client, op = _sent_as_mrkdwn(['No list.', LIST])
+    assert [m.content for m in client.list_messages(op)] == ['No list.', LIST]
+    assert [a.type for a in sync(client, Thread(messages=['No list.', LIST]), thread_id=op).actions] == [ActionType.SKIP, ActionType.EDIT]
+    assert client.payload('chat.update')['blocks'] == [block(LIST)]
+    assert [m.content for m in client.list_messages(op)] == ['No list.', LIST]
+    assert [a.type for a in sync(client, Thread(messages=['No list.', LIST]), thread_id=op).actions] == [ActionType.SKIP, ActionType.SKIP]
+
+
+def test_sync_reshapes_a_list_sent_as_sections_beside_a_table():
+    """Before lists, a body with a table went out as ``section`` blocks around the ``table``: still mrkdwn hyphens."""
+    content = f'Before:\n- a\n\n{TABLE}\n\nAfter.'
+    client, op = _sent_as_mrkdwn(['OP', content])
+    assert [b['type'] for b in client.messages[client.list_messages(op)[1].id]['blocks']] == ['section', 'table', 'section']
+    assert [a.type for a in sync(client, Thread(messages=['OP', content]), thread_id=op).actions] == [ActionType.SKIP, ActionType.EDIT]
+    assert client.payload('chat.update')['blocks'] == [block('Before:\n- a'), TABLE_BLOCK, block('After.')]
+    assert [a.type for a in sync(client, Thread(messages=['OP', content]), thread_id=op).actions] == [ActionType.SKIP, ActionType.SKIP]
+
+
+def test_sync_keeps_a_mrkdwn_list_with_the_switch_off():
+    client, op = _sent_as_mrkdwn(['OP', LIST])
+    client.rich_lists = False
+    assert [a.type for a in sync(client, Thread(messages=['OP', LIST]), thread_id=op).actions] == [ActionType.SKIP, ActionType.SKIP]
 
 
 def test_linked_summary_bullet_is_markdown():

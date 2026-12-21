@@ -165,6 +165,14 @@ def test_push_edits_only_the_changed_message(drafted, ws):
     assert ws.texts(SELF_DM, root) == ['Draft OP', 'Reply one', 'Reply two, revised']
 
 
+def test_push_dry_run_lists_what_it_would_change(drafted, ws):
+    root, _, _ = drafted
+    Path('01-launch.md').write_text('Draft OP\n\n+++\n\nReply one, revised\n\n+++\n\nReply two\n\n+++\n\nReply three\n')
+    result = _run('push', '-n')
+    assert _lines(result) == ['pushed to staging (dry-run): channel=D0SELF', f'  launch: {root}', '    edit [1]', '    post [3]']
+    assert ws.writes() == []
+
+
 def test_push_posts_an_added_reply(drafted, ws):
     root, _, _ = drafted
     Path('01-launch.md').write_text(DRAFT_FILE + '\n+++\n\nReply three\n')
@@ -200,7 +208,7 @@ def test_push_yes_deletes_without_asking(drafted, ws):
     root, _, two = drafted
     Path('01-launch.md').write_text('Draft OP\n\n+++\n\nReply one\n')
     result = _run('push', '-y')
-    assert _lines(result) == ['pushed to staging: channel=D0SELF', f'  launch: {root}']
+    assert _lines(result) == ['pushed to staging: channel=D0SELF', f'  launch: {root}', '    delete [2]']
     assert ws.writes() == [('chat.delete', two)]
 
 
