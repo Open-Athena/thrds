@@ -396,5 +396,372 @@
       "refs": [],
       "summary": "3 threads: preamble, alpha, beta"
     }
-  ]
+  ],
+  "messages": {
+    "a": {
+      "sha": "1111111111111111111111111111111111111111",
+      "platform": "slack",
+      "me": "Test",
+      "emoji": {},
+      "unicode": {},
+      "threads": [
+        {
+          "slug": "preamble",
+          "file": "00-preamble.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Intro line.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Intro line.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        },
+        {
+          "slug": "alpha",
+          "file": "01-alpha.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Alpha OP with a [link](https://a.example/one).",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Alpha OP with a <https://a.example/one|link>.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            },
+            {
+              "md": "Alpha reply one.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Alpha reply one.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        },
+        {
+          "slug": "beta",
+          "file": "02-beta.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Beta OP.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Beta OP.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "b": {
+      "sha": "2222222222222222222222222222222222222222",
+      "platform": "slack",
+      "me": "Test",
+      "emoji": {},
+      "unicode": {},
+      "threads": [
+        {
+          "slug": "preamble",
+          "file": "00-preamble.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Intro line.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Intro line.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        },
+        {
+          "slug": "alpha",
+          "file": "01-alpha.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Alpha OP with a [link](https://a.example/two).",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Alpha OP with a <https://a.example/two|link>.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            },
+            {
+              "md": "Alpha reply one, revised.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Alpha reply one, revised.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        },
+        {
+          "slug": "beta",
+          "file": "02-beta.md",
+          "state": "draft",
+          "target": null,
+          "messages": [
+            {
+              "md": "Beta OP.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Beta OP.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            },
+            {
+              "md": "Beta reply.",
+              "sender": null,
+              "icon": null,
+              "ids": [],
+              "payload": {
+                "text": "Beta reply.",
+                "unfurl_links": false,
+                "unfurl_media": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "rich": {
+    "sha": "ffffffffffffffffffffffffffffffffffffffff",
+    "platform": "slack",
+    "me": "Test",
+    "emoji": {
+      "custom": "emoji-custom.png"
+    },
+    "unicode": {
+      "tada": "🎉"
+    },
+    "threads": [
+      {
+        "slug": "plan",
+        "file": "01-plan.md",
+        "state": "draft",
+        "target": null,
+        "messages": [
+          {
+            "md": "Plan :tada: for the week",
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "payload": {
+              "text": "Plan :tada: for the week",
+              "unfurl_links": false,
+              "unfurl_media": false
+            }
+          },
+          {
+            "md": "Steps:\n- one ![:custom:](emoji-custom.png)\n    - nested\n- two\n\n| name | n |\n|---|---|\n| x | 1 |\n| y | 2 |",
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "payload": {
+              "text": "Steps:\n- one :custom:\n    - nested\n- two\n\n| name | n |\n| --- | --- |\n| x | 1 |\n| y | 2 |",
+              "unfurl_links": false,
+              "unfurl_media": false,
+              "blocks": [
+                {
+                  "type": "rich_text",
+                  "elements": [
+                    {
+                      "type": "rich_text_section",
+                      "elements": [
+                        {
+                          "type": "text",
+                          "text": "Steps:"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rich_text_list",
+                      "style": "bullet",
+                      "elements": [
+                        {
+                          "type": "rich_text_section",
+                          "elements": [
+                            {
+                              "type": "text",
+                              "text": "one "
+                            },
+                            {
+                              "type": "emoji",
+                              "name": "custom"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rich_text_list",
+                      "style": "bullet",
+                      "elements": [
+                        {
+                          "type": "rich_text_section",
+                          "elements": [
+                            {
+                              "type": "text",
+                              "text": "nested"
+                            }
+                          ]
+                        }
+                      ],
+                      "indent": 1
+                    },
+                    {
+                      "type": "rich_text_list",
+                      "style": "bullet",
+                      "elements": [
+                        {
+                          "type": "rich_text_section",
+                          "elements": [
+                            {
+                              "type": "text",
+                              "text": "two"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table",
+                  "rows": [
+                    [
+                      {
+                        "type": "rich_text",
+                        "elements": [
+                          {
+                            "type": "rich_text_section",
+                            "elements": [
+                              {
+                                "type": "text",
+                                "text": "name",
+                                "style": {
+                                  "bold": true
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "rich_text",
+                        "elements": [
+                          {
+                            "type": "rich_text_section",
+                            "elements": [
+                              {
+                                "type": "text",
+                                "text": "n",
+                                "style": {
+                                  "bold": true
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      {
+                        "type": "raw_text",
+                        "text": "x"
+                      },
+                      {
+                        "type": "raw_text",
+                        "text": "1"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "raw_text",
+                        "text": "y"
+                      },
+                      {
+                        "type": "raw_text",
+                        "text": "2"
+                      }
+                    ]
+                  ],
+                  "column_settings": [
+                    {
+                      "is_wrapped": true
+                    },
+                    {
+                      "is_wrapped": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "md": "Looks good.",
+            "sender": "@alice",
+            "icon": null,
+            "ids": [],
+            "payload": {
+              "text": "Looks good.",
+              "unfurl_links": false,
+              "unfurl_media": false
+            }
+          },
+          {
+            "md": "Thanks!",
+            "sender": null,
+            "icon": null,
+            "ids": [],
+            "payload": {
+              "text": "Thanks!",
+              "unfurl_links": false,
+              "unfurl_media": false
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

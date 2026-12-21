@@ -126,6 +126,8 @@ img.tpv-emoji { width: 1.3em; height: 1.3em; vertical-align: -0.3em; }
 .tpv-emoji-code { font-size: 12px; color: var(--tpv-muted); background: var(--tpv-code-bg); border-radius: 3px; padding: 0 3px; }
 .tpv-header { font-weight: 700; font-size: 18px; margin: 2px 0; }
 .tpv-section { display: flex; gap: 10px; align-items: flex-start; margin: 2px 0; }
+.tpv-table { border-collapse: collapse; margin: 4px 0; font-size: 14px; }
+.tpv-table td { border: 1px solid var(--tpv-border); padding: 3px 8px; vertical-align: top; }
 .tpv-section-body { flex: 1; min-width: 0; }
 .tpv-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
 .tpv-context { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--tpv-muted); margin: 2px 0; }

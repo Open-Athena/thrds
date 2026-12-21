@@ -342,6 +342,30 @@ export function BlockView({ block, emoji }: { block: Block; emoji?: EmojiMap }):
       return <Image b={b} />;
     case "rich_text":
       return <RichText b={b} emoji={emoji} />;
+    case "table": {
+      // Slack's `table` block: rows of cells, each `raw_text` or `rich_text`; per-column alignment and wrapping.
+      const settings = arr(b["column_settings"]);
+      return (
+        <table className="tpv-table">
+          <tbody>
+            {arr(b["rows"]).map((row, i) => (
+              <tr key={i}>
+                {(Array.isArray(row) ? (row as Json[]) : []).map((cell, j) => {
+                  const col = settings[j];
+                  const align = str(col?.["align"]) || undefined;
+                  const style = { textAlign: align as "left" | "center" | "right" | undefined, whiteSpace: col?.["is_wrapped"] ? ("pre-wrap" as const) : ("nowrap" as const) };
+                  return (
+                    <td key={j} style={style}>
+                      {cell["type"] === "rich_text" ? <RichText b={cell} emoji={emoji} /> : str(cell["text"])}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
     case "actions":
       return (
         <div className="tpv-actions">

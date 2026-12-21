@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BlockDiffView, GitHubStyle, itemShows, MessageView, shows, type ImageSrc } from "../src/version-view/render";
-import type { BlockDiff, ItemOp, Op, Seg, Side, SnapshotDiff } from "../src/version-view/types";
+import type { BlockDiff, ItemOp, Messages, Op, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
+import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -218,3 +219,136 @@ describe("GitHub-style highlights", () => {
   });
 });
 
+
+describe("views: slack, source, blocks", () => {
+  const msgs = fixture as unknown as { messages: { a: Messages; b: Messages }; rich: Messages };
+  const blob: Blob = (sha, file) => `https://viewer.test/api/blob/${sha}/${file}`;
+  const a = sideData(msgs.messages.a, blob);
+  const b = sideData(msgs.messages.b, blob);
+  const rich = sideData(msgs.rich, blob);
+  /** A thread diff with no changes, for drawing one revision's thread on its own. */
+  const unchanged = (t: SnapThread): ThreadDiff => ({
+    slug: t.slug,
+    op: "same",
+    events: [],
+    before: { file: t.file, state: t.state, target: t.target },
+    after: { file: t.file, state: t.state, target: t.target },
+    messages: t.messages.map((_, i) => ({ op: "same", a: i, b: i, moved: false, sender: null, icon: null, ids: [], blocks: [] })),
+  });
+
+  interface Drawn {
+    name: string | null;
+    op: string;
+    removed: boolean;
+    text: string;
+  }
+  /** Each Slack message drawn: its name (none when grouped under the one before), change, and text. */
+  const slackMessages = (markup: string): Drawn[] =>
+    markup
+      .split('<div class="tvs-msg')
+      .slice(1)
+      .map((m) => ({
+        name: m.match(/<span class="tvs-name">(.*?)<\/span>/)?.[1] ?? null,
+        op: m.match(/data-op="(\w+)"/)![1]!,
+        removed: m.includes('data-removed="true"'),
+        text: decode(text(m.split('<div class="tvs-divider">')[0]!.slice(m.indexOf('class="tvs-text"'))).replace(/^[^>]*>/, "")),
+      }));
+  const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+  const divider = (markup: string) => text(markup.match(/<div class="tvs-divider">.*?<\/div>/)?.[0] ?? "");
+
+  it("slack: the thread pane, the session's name on its messages, others' replies under their names, consecutive ones grouped", () => {
+    const [plan] = msgs.rich.threads;
+    const markup = html(<SlackPane items={place(unchanged(plan!), rich, rich, "b")} side="b" target="#general" a={rich} b={rich} blob={blob} />);
+    expect(slackMessages(markup).map(({ name, op, removed }) => ({ name, op, removed }))).toEqual([
+      { name: "Test", op: "same", removed: false },
+      { name: "Test", op: "same", removed: false },
+      { name: "alice", op: "same", removed: false },
+      { name: "Test", op: "same", removed: false },
+    ]);
+    expect([text(markup.match(/<div class="tvs-head">.*?<\/div>/)![0]), divider(markup)]).toEqual(["Thread#general", "3 replies"]);
+  });
+
+  it("slack: bodies are the payloads' Block Kit: a list's bullets, a table, standard emoji as characters, custom ones as images", () => {
+    const [plan] = msgs.rich.threads;
+    const markup = html(<SlackPane items={place(unchanged(plan!), rich, rich, "b")} side="b" target={null} a={rich} b={rich} blob={blob} />);
+    const steps = markup.split('<div class="tvs-msg')[2]!;
+    expect([
+      slackMessages(markup)[0]!.text,
+      [...steps.matchAll(/<(ul|ol)\b[^>]*>/g)].map((m) => m[0]),
+      [...steps.matchAll(/<img class="tpv-emoji" src="([^"]+)"/g)].map((m) => m[1]),
+      [...steps.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map((m) => text(m[1]!)),
+    ]).toEqual([
+      "Plan 🎉 for the week",
+      ["<ul>", '<ul style="margin-left:1.5em;list-style-type:circle">', "<ul>"],
+      [`https://viewer.test/api/blob/${"f".repeat(40)}/emoji-custom.png`],
+      ["name", "n", "x", "1", "y", "2"],
+    ]);
+  });
+
+  it("slack, rendered: the after side, changed messages marked; an added reply counts", () => {
+    const d = fixture.diff;
+    const markup = html(<Views d={d} view="slack" split={false} a={a} b={b} blob={blob} />);
+    const threads = markup.split('<section id="thread-').slice(1);
+    expect(threads.map((t) => [t.slice(0, t.indexOf('"')), slackMessages(t).map(({ op, text }) => `${op}: ${text}`), divider(t)])).toEqual([
+      ["preamble", ["same: Intro line."], ""],
+      ["alpha", ["edit: Alpha OP with a link.", "edit: Alpha reply one, revised."], "1 reply"],
+      ["beta", ["same: Beta OP.", "ins: Beta reply."], "1 reply"],
+    ]);
+  });
+
+  it("slack, rendered: a removed reply stays where it was, faded, and isn't counted", () => {
+    const beta = fixture.diff.threads.find((t) => t.slug === "beta")!;
+    const reversed: ThreadDiff = { ...beta, messages: [{ ...beta.messages[0]!, op: "same" }, { ...beta.messages[1]!, op: "del", a: 1, b: null }] };
+    const markup = html(<SlackPane items={place(reversed, b, a, "both")} side="both" target={null} a={b} b={a} blob={blob} />);
+    expect([slackMessages(markup).map(({ op, removed, text }) => ({ op, removed, text })), divider(markup)]).toEqual([
+      [
+        { op: "same", removed: false, text: "Beta OP." },
+        { op: "del", removed: true, text: "Beta reply." },
+      ],
+      "0 replies",
+    ]);
+  });
+
+  it("slack, split: a pane per side", () => {
+    const d = { ...fixture.diff, threads: [fixture.diff.threads.find((t) => t.slug === "beta")!] };
+    const markup = html(<Views d={d} view="slack" split a={a} b={b} blob={blob} />);
+    const panes = markup.split('<div class="tvs-pane">').slice(1);
+    expect(panes.map((p) => [slackMessages(p).map(({ op, text }) => `${op}: ${text}`), divider(p)])).toEqual([
+      [["same: Beta OP."], ""],
+      [["same: Beta OP.", "ins: Beta reply."], "1 reply"],
+    ]);
+  });
+
+  it("source and blocks: each message as stored, and as `post` would send it", () => {
+    const d = { ...fixture.diff, threads: [fixture.diff.threads.find((t) => t.slug === "alpha")!] };
+    const cards = (markup: string) => [...markup.matchAll(/<pre class="tvx-(?:src|json)">([\s\S]*?)<\/pre>/g)].map((m) => decode(m[1]!));
+    expect(cards(html(<Views d={d} view="source" split={false} a={a} b={b} blob={blob} />))).toEqual([
+      "Alpha OP with a [link](https://a.example/two).",
+      "Alpha reply one, revised.",
+    ]);
+    expect(cards(html(<Views d={d} view="blocks" split a={a} b={b} blob={blob} />)).map((c) => JSON.parse(c).text)).toEqual([
+      "Alpha OP with a <https://a.example/one|link>.",
+      "Alpha OP with a <https://a.example/two|link>.",
+      "Alpha reply one.",
+      "Alpha reply one, revised.",
+    ]);
+  });
+
+  it("times come from prod's message id, else staging's; a draft has none", () => {
+    const at = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    expect([msgTime([]), msgTime(["staging:1797000000.1"]), msgTime(["staging:1797000000.1", "prod:1797003600.2"])]).toEqual([null, at(1797000000.1), at(1797003600.2)]);
+  });
+
+  it("names: a sender's, without its @; else the session's", () => {
+    const m = (sender: string | null): SnapMessage => ({ md: "", sender, icon: null, ids: [], payload: null });
+    expect([nameOf(m("@alice"), "Me"), nameOf(m("Bot profile"), "Me"), nameOf(m(null), "Me"), nameOf(m(null), null)]).toEqual(["alice", "Bot profile", "Me", "you"]);
+  });
+
+  it("session images in blocks point at the server; hosted ones stay", () => {
+    const blocks = [
+      { type: "image", image_url: "chart.png", alt_text: "c" },
+      { type: "image", image_url: "https://x.test/a.png", alt_text: "a" },
+    ];
+    expect(localize(blocks, "s1", blob).map((b) => (b as { image_url: string }).image_url)).toEqual(["https://viewer.test/api/blob/s1/chart.png", "https://x.test/a.png"]);
+  });
+});

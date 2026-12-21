@@ -162,3 +162,49 @@ export type Side = "both" | "a" | "b";
 
 export type Mode = "rendered" | "split" | "lines";
 export const MODES: Mode[] = ["rendered", "split", "lines"];
+
+/** The body `post` would send for a message (`SlackClient.message_payload`): `text`, and `blocks` when it has any. */
+export interface Payload {
+  text: string;
+  blocks?: Record<string, unknown>[];
+  [k: string]: unknown;
+}
+
+/** A message as stored (`md`), and on a Slack session as `post` would send it (`payload`). */
+export interface SnapMessage {
+  md: string;
+  sender: string | null;
+  icon: string | null;
+  ids: string[];
+  payload: Payload | null;
+}
+
+export interface SnapThread {
+  slug: string;
+  file: string;
+  state: string | null;
+  target: string | null;
+  messages: SnapMessage[];
+}
+
+/**
+ * `/api/messages/<sha>`: a revision message by message. `me` is the session repo's git user (the session's own
+ * messages' name); `emoji` maps a custom emoji to its file at `sha`, `unicode` a standard one to its character.
+ */
+export interface Messages {
+  sha: string;
+  platform: string | null;
+  me: string | null;
+  emoji: Record<string, string>;
+  unicode: Record<string, string>;
+  threads: SnapThread[];
+}
+
+/** How one revision is drawn: the diff's own rendering, as Slack's thread pane, as stored Markdown, or as Block Kit. */
+export type View = "compact" | "slack" | "source" | "blocks";
+export const VIEWS: View[] = ["compact", "slack", "source", "blocks"];
+
+/** Git's empty tree: the "before" of a root commit, which has no messages. */
+export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+export const noMessages = (sha: string): Messages => ({ sha, platform: null, me: null, emoji: {}, unicode: {}, threads: [] });

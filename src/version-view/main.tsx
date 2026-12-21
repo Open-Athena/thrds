@@ -1,8 +1,10 @@
 /**
- * The version viewer `slck versions` serves: a session's timeline on the left, the diff between two revisions in the
- * main pane (`rendered`, `split` or `lines`), and one message's history on the right. All state is in the URL
- * (`?a&b&t&m&mode&ws`); without `b` it follows `HEAD`, so the page keeps up while an agent commits. Bundled with its
- * dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python package.
+ * The version viewer `slck versions` serves: a session's timeline on the left (a drawer on phones), the diff between
+ * two revisions in the main pane (`mode`: `rendered`, `split` or `lines`), and one message's history on the right. A
+ * revision draws in one of four `view`s: `compact` (`render.tsx`), or `slack`, `source`, `blocks` (`views.tsx`). All
+ * state is in the URL (`?a&b&t&m&mode&view&ws&gh`); without `b` it follows `HEAD`, so the page keeps up while an agent
+ * commits. Bundled with its dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python
+ * package.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,17 +15,23 @@ import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
 import { GitHubStyle, itemShows, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
+import { sideData, Views, type Blob } from "./views.js";
 import {
+  EMPTY_TREE,
   MODES,
+  noMessages,
+  VIEWS,
   type AlignedMessage,
   type HistoryVersion,
   type LinesFile,
+  type Messages,
   type Mode,
   type Revision,
   type Revisions,
   type Side,
   type SnapshotDiff,
   type ThreadDiff,
+  type View,
 } from "./types.js";
 
 const { floor, max, min } = Math;
@@ -34,6 +42,7 @@ const PARAMS = {
   t: stringParam(),
   m: optIntParam,
   mode: enumParam<Mode>("rendered", MODES),
+  view: enumParam<View>("compact", VIEWS),
   ws: boolParam,
   gh: boolParam,
 };
@@ -328,11 +337,18 @@ const STOPS: Record<Mode, string> = {
   split: ".tvv-split-row[data-change], .tvv-thread-head[data-change]",
   lines: ".tvv-p-hunk",
 };
+/** Change stops in the `slack`, `source` and `blocks` views, in either mode. */
+const VIEW_STOPS = ".tvs-msg[data-change], .tvx-card[data-change]:not(.tvx-row .tvx-card), .tvx-row[data-change], .tvv-thread-head[data-change]";
+
+const blob: Blob = (sha, file) => `${location.origin}/api/blob/${sha}/${encodeURIComponent(file)}`;
+
+const getMessages = (sha: string): Promise<Messages> => (sha === EMPTY_TREE ? Promise.resolve(noMessages(sha)) : getJson<Messages>(`/api/messages/${sha}`));
 
 function App(): ReactNode {
   const { values, setValues } = useUrlStates(PARAMS);
-  const { a, b, t, m, mode, ws, gh } = values;
+  const { a, b, t, m, mode, view, ws, gh } = values;
   const [filter, setFilter] = useState("");
+  const [drawer, setDrawer] = useState(false);
   const filterRef = useRef<HTMLInputElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const stop = useRef(-1);
@@ -358,6 +374,9 @@ function App(): ReactNode {
     placeholderData: (prev) => prev,
   });
   const d = diff.data;
+  const drawn = view !== "compact" && mode !== "lines";
+  const msgsA = useQuery({ queryKey: ["messages", d?.a], queryFn: () => getMessages(d!.a), enabled: drawn && d !== undefined, staleTime: Infinity });
+  const msgsB = useQuery({ queryKey: ["messages", d?.b], queryFn: () => getMessages(d!.b), enabled: drawn && d !== undefined, staleTime: Infinity });
 
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -376,6 +395,7 @@ function App(): ReactNode {
   const src: ImageSrc = (ref, which) => srcAt(which === "a" ? (d?.a ?? "") : (d?.b ?? ""))(ref, which);
 
   const select = (r: Revision, shift: boolean) => {
+    setDrawer(false);
     if (!shift || bSha === undefined) return setValues({ b: r.sha, a: undefined, m: null });
     const idx = (sha: string) => revisions.findIndex((x) => x.sha === sha);
     // Shift-click picks the other end; the older one is A.
@@ -389,7 +409,7 @@ function App(): ReactNode {
     if (next) setValues({ b: next.sha, a: undefined, m: null });
   };
   const change = (by: number) => {
-    const els = [...(mainRef.current?.querySelectorAll<HTMLElement>(STOPS[mode]) ?? [])];
+    const els = [...(mainRef.current?.querySelectorAll<HTMLElement>(drawn ? VIEW_STOPS : STOPS[mode]) ?? [])];
     if (els.length === 0) return;
     els.forEach((el) => el.classList.remove("tvv-current"));
     stop.current = (((stop.current + by) % els.length) + els.length) % els.length;
@@ -400,7 +420,7 @@ function App(): ReactNode {
   };
   useEffect(() => {
     stop.current = -1;
-  }, [d, mode]);
+  }, [d, mode, view]);
   // `t` alone scrolls to that thread.
   useEffect(() => {
     if (t && d) document.getElementById(`thread-${t}`)?.scrollIntoView({ block: "start" });
@@ -418,6 +438,12 @@ function App(): ReactNode {
     "mode:rendered": { label: "Rendered", group: "Mode", defaultBindings: ["1"], handler: () => setValues({ mode: "rendered" }) },
     "mode:split": { label: "Side by side", group: "Mode", defaultBindings: ["2"], handler: () => setValues({ mode: "split" }) },
     "mode:lines": { label: "Line diff", group: "Mode", defaultBindings: ["3"], handler: () => setValues({ mode: "lines" }) },
+    "view:next": {
+      label: "Next view (compact, slack, source, blocks)",
+      group: "View",
+      defaultBindings: ["v"],
+      handler: () => setValues({ view: VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length] }),
+    },
     "history:close": { label: "Close message history", group: "Diff", defaultBindings: ["escape"], handler: () => setValues({ t: undefined, m: null }) },
   });
 
@@ -427,7 +453,7 @@ function App(): ReactNode {
 
   return (
     <GitHubStyle.Provider value={gh}>
-      <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}`}>
+      <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}${drawer ? " tvv-drawer-open" : ""}`}>
         <style>{VERSION_VIEW_CSS}</style>
         <Rail
           revisions={shown}
@@ -441,6 +467,9 @@ function App(): ReactNode {
         />
         <main ref={mainRef} className="tvv-main">
           <div className="tvv-bar">
+            <button type="button" className="tvv-mode tvv-drawer-btn" aria-pressed={drawer} onClick={() => setDrawer(!drawer)}>
+              ☰ revisions
+            </button>
             <span className="tvv-range">
               {d ? (
                 <>
@@ -470,14 +499,30 @@ function App(): ReactNode {
                 </Tip>
               ))}
             </span>
+            <span className="tvv-modes">
+              {VIEWS.map((x) => (
+                <Tip key={x} tip={mode === "lines" ? "lines diffs the files, in every view" : "v cycles views"}>
+                  <button type="button" className="tvv-mode" aria-pressed={view === x} disabled={mode === "lines"} onClick={() => setValues({ view: x })}>
+                    {x}
+                  </button>
+                </Tip>
+              ))}
+            </span>
             {d && <span className="tvv-summary">{d.summary}</span>}
           </div>
           {revs.error && <div className="tpv-error">{revs.error.message}</div>}
           {diff.error && <div className="tpv-error">{diff.error.message}</div>}
+          {(msgsA.error ?? msgsB.error) && <div className="tpv-error">{(msgsA.error ?? msgsB.error)!.message}</div>}
           {!props ? (
             <div className="tpv-muted">Loading…</div>
           ) : mode === "lines" ? (
             <Lines a={props.d.a} b={props.d.b} />
+          ) : view !== "compact" ? (
+            msgsA.data && msgsB.data ? (
+              <Views d={props.d} view={view} split={mode === "split"} a={sideData(msgsA.data, blob)} b={sideData(msgsB.data, blob)} blob={blob} />
+            ) : (
+              <div className="tpv-muted">Loading…</div>
+            )
           ) : mode === "split" ? (
             <Split {...props} />
           ) : (
