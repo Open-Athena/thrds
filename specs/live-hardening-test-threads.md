@@ -7,7 +7,7 @@ The first real use of `specs/self-dm-staging.md` and `specs/slack-rich-text-list
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
-- Scenarios 3 and 5 passed (2026-12-21), below. The rest are pending.
+- Scenarios 3, 5 and 6 passed (2026-12-21), below. 7 is fixed. 1 and 4 need a thread typed and edited by hand in Slack; 8 comes last.
 - The viewer crash is fixed (`specs/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
@@ -65,7 +65,11 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
      - CIC (DOM): both threads draw `p-rich_text_list` lists at the expected `data-indent`, one table, no literal `- ` lines.
      - Cosmetic: re-promote prints "→ new thread in <channel>" for a thread it syncs in place (the next line says so).
 6. **`archive` keeps an adopted thread.** It must not delete messages the author typed by hand.
-7. **Known bug**: `push` refuses after a thread's file is deleted. `push -f` works around it.
+   - **Passed** (2026-12-21): a fresh session `init -G -f <link>` on the thread scenario 5 promoted (so its messages predate the session, as hand-typed ones would; `archive` goes by the `adopted` mark, not by who typed them). `diff` was clean right after adopting. `archive -f` printed "keeping adopt6: adopted from before the session (`-a` deletes it too)" and "nothing to delete"; all 3 messages remain.
+7. **Fixed bug**: `push` refused after a thread's file was deleted; `push -f` worked around it.
+   - Cause: `remotes.observe` named a thread with no local file `<slug>.md`, while the base had it as `NN-slug.md`, so the gate read the rename as a change in Slack. It now takes the name from the remote's tracking ref (then its base ref). Test: `test_push_asks_before_deleting_a_thread_whose_file_is_gone`, now without `-f`.
+   - Live (2026-12-21): with a probe thread's file removed, `push` (no `-f`) listed the thread and asked; `n` pushed nothing, `y` deleted it.
+   - Found alongside: `slck thread` on a deleted thread printed a traceback (`thread_not_found`); it's now `Error: no message at <ts> in <channel>`, as `-m` already said (`test_thread_not_found_is_a_usage_error`).
 8. **Cleanup**: delete the earlier probes from the self-DM: 4 list probes and a 3-message probe thread.
 
 Once these pass by hand, `slck demo` (`specs/live-e2e-demo.md`) could script them.

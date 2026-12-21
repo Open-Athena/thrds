@@ -23,7 +23,7 @@ from typing import Iterable
 
 from .md import serialize_thread
 from .state import SessionState, StagingChrome
-from .threadfile import thread_files
+from .threadfile import parse_thread_filename, thread_files
 from . import tracking
 
 
@@ -186,6 +186,13 @@ def observe(
     so the rendered text still matches what `pull` would write.
     """
     names = {tf.slug: tf.name for tf in thread_files(session_dir)}
+    # A thread whose file is gone (deleted, so `push` will delete it) keeps the name it had when last seen, not
+    # `<slug>.md`: otherwise the push gate reads the rename as a change in the remote, and refuses.
+    for ref in (remote.ref, remote.base_ref):
+        rev = tracking.read_ref(session_dir, ref)
+        for name in tracking.tree_names(session_dir, rev) if rev is not None else ():
+            if (parsed := parse_thread_filename(name)) is not None:
+                names.setdefault(parsed[1], name)
     return {
         names.get(t.slug, f'{t.slug}.md'): serialize_thread(t)
         for t in client.pull_thread_states(

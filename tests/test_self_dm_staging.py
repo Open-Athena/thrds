@@ -219,10 +219,10 @@ def test_push_asks_before_deleting_a_thread_whose_file_is_gone(drafted, ws):
     extra = SessionState.load(Path.cwd()).threads['extra'].staging_ts
     Path('02-extra.md').unlink()
     ws.calls.clear()
-    # `-f`: the gate reads a thread with no file as `extra.md`, which its base (`02-extra.md`) lacks, and refuses.
-    result = _run('push', '-f', input='n\n', code=1)
+    # No `-f` needed: a thread whose file is gone keeps its name from the tracking ref (`02-extra.md`), so the gate
+    # doesn't read it as a new `extra.md` changed in Slack.
+    result = _run('push', input='n\n', code=1)
     assert _lines(result) == [
-        '--force: overwriting staging changes in extra.md',
         f'push would delete from the staging DM {SELF_DM}:',
         f'  extra: the whole thread ({extra}); its file is gone',
         'Delete them? [y/N]: n',
