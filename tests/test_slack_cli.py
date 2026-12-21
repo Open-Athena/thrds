@@ -34,6 +34,7 @@ class CrudSpy:
     # Scripted returns.
     history_returns: list[dict] = field(default_factory=list)
     thread_returns: list[dict] = field(default_factory=list)
+    thread_error: str | None = None  # a Slack error code `list_thread_raw` raises
     channels_by_name: dict[str, str] = field(default_factory=dict)
     permalink_returns: str = "https://example.slack.com/archives/CX/pXXX"
     post_returns_id: str = "1.999999"
@@ -53,6 +54,7 @@ class CrudSpy:
         self.raw = False
         self.history_returns = []
         self.thread_returns = []
+        self.thread_error = None
         self.channels_by_name = {}
         self.permalink_returns = "https://example.slack.com/archives/CX/pXXX"
         self.post_returns_id = "1.999999"
@@ -74,6 +76,9 @@ class CrudSpy:
 
     def list_thread_raw(self, channel: str, thread_ts: str) -> list[dict]:
         self.thread_calls.append({"channel": channel, "thread_ts": thread_ts})
+        if self.thread_error is not None:
+            from thrds.slack import SlackApiError
+            raise SlackApiError("conversations.replies", self.thread_error)
         return list(self.thread_returns)
 
     def post(self, content, thread_id=None, *, username=None, icon_url=None, icon_emoji=None, images=(), raw=None):
@@ -216,6 +221,14 @@ def test_thread_json_shape(spy):
     ]
     result = _run("thread", "-j", "C_TEST", "1.000000")
     assert json.loads(result.output) == spy.thread_returns
+
+
+@pytest.mark.parametrize("args", [["-j"], []])
+def test_thread_not_found_is_a_usage_error(spy, args):
+    """A deleted thread (Slack's ``thread_not_found``) reads like `-m`'s missing message, not a traceback."""
+    spy.thread_error = "thread_not_found"
+    result = CliRunner().invoke(cli, ["slack", "thread", *args, "C_TEST", "1.000000"])
+    assert (result.exit_code, result.stderr.splitlines()[-1]) == (2, "Error: no message at 1.000000 in C_TEST")
 
 
 def test_thread_table_output(spy):

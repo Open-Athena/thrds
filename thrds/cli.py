@@ -95,7 +95,7 @@ from .chrome import split as split_chrome, ts_from_permalink
 from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
-from .slack import ScanCapReached, SlackClient
+from .slack import ScanCapReached, SlackApiError, SlackClient
 from .state import LEGACY_STATE_PATH, STATE_PATH, SessionState, ThreadTarget
 from . import remotes, tracking
 from .remotes import Remote
@@ -2856,7 +2856,12 @@ def slack_thread(as_json: bool, as_markdown: bool, channel: str, ts: str):
             )
         click.echo(serialize_thread(thread), nl=False)
         return
-    msgs = client.list_thread_raw(client.channel, ts)
+    try:
+        msgs = client.list_thread_raw(client.channel, ts)
+    except SlackApiError as e:
+        if e.code != 'thread_not_found':
+            raise
+        raise click.UsageError(f'no message at {ts} in {client.channel}') from e
     if as_json:
         import json as _json
         click.echo(_json.dumps(msgs, indent=2))
