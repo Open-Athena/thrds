@@ -32,7 +32,10 @@ Draft multi-thread Slack posts locally, sync to a staging private channel, promo
 
 ```bash
 slck init draft.md                     # scaffold session dir + gist mirror
+slck init -s dm draft.md               # same, but stage in your self-DM rather than a new private channel
+slck init -f <thread link> launch      # start from a thread you drafted by hand (it becomes 01-launch.md)
 slck migrate                           # split the doc into per-thread NN-slug.md files
+slck adopt -s -c <ch> -t <ts> <slug>   # take an existing thread as <slug>'s staging copy
 slck push [-r <remote>]                # commit, then sync every thread to staging (refuses if it moved; -f)
 slck pull                              # fetch + reconcile; local commits survive (-m rebase|merge|overwrite)
 slck fetch [staging|prod]...           # record Slack's state in staging/prod/upstream refs (default: all)
@@ -77,6 +80,8 @@ You can even start a thread by writing one in the staging channel: a top-level m
 
 **`fetch` gives `diff` a merge base.** Slack keeps no version of itself, so `fetch` keeps one for it: `refs/remotes/{staging,prod}` plus merge base `refs/heads/upstream`, each pointing at a commit whose tree is what Slack last projected. That turns `diff`'s two-way delta into a classification — *changed in Slack* (`pull` applies it), *changed locally* (`push` sends it), or *CONFLICT* (both moved) — distinctions a two-way diff structurally can't make. The refs are plain git: `git show upstream`, `git diff upstream HEAD`, `git diff staging prod` all mean what you'd hope. (`pull -n` is the raw dump of Slack's current state, no comparison.)
 
+**Self-DM staging.** Staging can be your self-DM instead of a private channel thrds creates: `slck init -s dm` (it needs a user token with `im:write` and `im:history`). A thread you've already drafted by hand comes in with `slck init -f <link>` (a new session) or `slck adopt -s -c <channel> -t <ts> <slug>` (an existing one): its messages must all be yours, since Slack lets you edit only your own, and the thread's channel becomes the session's staging if it had none. From then on it's an ordinary staging thread: `push` edits changed messages in place and posts added replies, `pull` brings Slack-side edits back as commits, and the push gate applies. Because your own messages sit around the session's there, a push that would delete any (a reply cut from a file, a thread whose file is gone) lists them and asks first (`-y` doesn't). `archive` can't archive a DM, so it lists the session's messages, asks, and deletes them; a thread adopted from before the session stays unless `-a`. See [`specs/self-dm-staging.md`](specs/self-dm-staging.md).
+
 **Prod push is per-thread, never whole-doc.** `promote` resolves the destination, prints it with the exact body, asks, then posts only that thread. `archive` is its own verb, refusing until every thread is `posted` or `dropped` (`-f` overrides).
 
 **CRUD verbs** for ad-hoc operations — a first-class alternative to hand-rolled `chat.*` heredocs. These default to **raw mrkdwn** (send verbatim); `-m` opts into md→mrkdwn conversion (the opposite of the session verbs' default — see [`raw-mrkdwn-passthrough`][raw-spec]):
@@ -85,6 +90,7 @@ You can even start a thread by writing one in the staging channel: a top-level m
 thrds slack history #foo -n 10           # last 10 messages (ts, sender, text)
 thrds slack history #foo -n 0 -r -j      # all of history, thread replies included, as JSON (with metadata)
 thrds slack thread  #foo 1783.1          # OP + replies as a table (`-j` = JSON)
+thrds slack thread  #foo 1783.1 -m       # the thread as session Markdown, `+++` between messages
 thrds slack rm      #foo 1783.1 1783.2   # delete msg(s); `-f` = orphans_ok
 thrds slack post    #foo '*bold*'        # raw mrkdwn (`-m` = convert md first)
 thrds slack post    #foo 'hi' -u 'Bot' -i https://cdn.example/a.png -t 1783.0
@@ -144,6 +150,7 @@ Add scopes under **OAuth & Permissions** (User Token Scopes vs. Bot Token Scopes
 | --- | --- | :---: | :---: |
 | `chat:write` | Post / edit / delete messages | ✓ | ✓ |
 | `groups:write` | Create + archive staging PCs | ✓ (`init`, `push`, `archive`) | — |
+| `im:write`, `im:history` | Self-DM staging: open your self-DM, read it back | ✓ (`init -s dm`) | — |
 | `groups:read` | Read + resolve `#name` for private channels | ✓ | ✓ |
 | `channels:read` | Resolve `#name` for public channels | ✓ (if pushing/pulling public) | ✓ (public channels) |
 | `users:read` | Resolve foreign-author names on `pull` | ✓ (`pull`) | — |

@@ -75,6 +75,9 @@ DEFAULT_PLATFORM = 'slack'
 # abandoned without posting. Archiving the staging channel is gated on every
 # thread being `posted` or `dropped`.
 VALID_THREAD_STATES = ('draft', 'ready', 'posted', 'dropped')
+# Where staging lives when thrds didn't create it (`SessionState.staging_kind`): the token owner's self-DM, or an
+# existing channel a thread was adopted from. Neither is archived; `archive` deletes the session's messages instead.
+STAGING_KINDS = ('dm', 'channel')
 DEFAULT_THREAD_STATE = 'draft'
 TERMINAL_THREAD_STATES = ('posted', 'dropped')
 
@@ -173,13 +176,16 @@ class RemotePointer:
     channel). ``url`` is the root's permalink — stored rather than derived
     because deriving one needs the workspace domain, which only Slack knows,
     and every path that sets ``ts`` already holds one; persisting it keeps
-    later readers (chrome, ``status``) offline.
+    later readers (chrome, ``status``) offline. ``adopted`` marks a thread
+    that existed before the session took it on (`slck adopt --staging`), which
+    `archive` leaves alone unless told otherwise.
     """
     ts: str | None = None
     msg_ts: list[str] | None = None
     channel: str | None = None
     thread_ts: str | None = None
     url: str | None = None
+    adopted: bool | None = None
 
     def __post_init__(self) -> None:
         _require_ts_str('ts', self.ts)
@@ -350,6 +356,12 @@ class SessionState:
     session scope — usually left ``None`` (env-scoped is the common case for
     user-namespaced private channels).
 
+    ``staging_kind`` says what ``staging_channel`` is: ``None`` for a private
+    channel thrds created (the default; `archive` archives it), ``'dm'`` for
+    the token owner's self-DM (`slck init -s dm`), ``'channel'`` for an
+    existing channel a staging thread was adopted from. Staging thrds didn't
+    create is never archived (`specs/self-dm-staging.md`).
+
     ``platform`` is set implicitly by the ``init`` subcommand used
     (``thrds slack init`` → ``"slack"``, ``thrds capture init`` → ``"capture"``,
     etc.). All subsequent verbs for that session must match; the ``slack_cli`` /
@@ -365,6 +377,7 @@ class SessionState:
     channel_prefix: str | None = None
     platform: str = DEFAULT_PLATFORM
     staging_channel: str | None = None
+    staging_kind: str | None = None
     staging_preamble_ts: str | None = None
     staging_threads: dict[str, str] = field(default_factory=dict)                    # slug → thread_ts
     staging_archived: bool = False                                                   # True once the PC has been archived (idempotence marker)
@@ -398,6 +411,10 @@ class SessionState:
         if self.platform not in VALID_PLATFORMS:
             raise ValueError(
                 f"Invalid platform {self.platform!r}; must be one of {VALID_PLATFORMS}"
+            )
+        if self.staging_kind is not None and self.staging_kind not in STAGING_KINDS:
+            raise ValueError(
+                f"Invalid staging_kind {self.staging_kind!r}; must be one of {STAGING_KINDS} (or unset)"
             )
         if isinstance(self.staging_chrome, dict):
             self.staging_chrome = StagingChrome(**self.staging_chrome)
@@ -567,3 +584,9 @@ class SessionState:
         actual name Slack assigned.
         """
         return f"{resolve_channel_prefix(self.channel_prefix)}{self.doc_slug}"
+
+    @property
+    def staging_label(self) -> str:
+        """How messages name the staging channel: what kind it is, then its id once there is one."""
+        what = {None: 'staging PC', 'dm': 'staging DM', 'channel': 'staging channel'}[self.staging_kind]
+        return f'{what} {self.staging_channel}' if self.staging_channel is not None else what

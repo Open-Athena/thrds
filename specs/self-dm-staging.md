@@ -1,5 +1,42 @@
 # Self-DM threads as first-class staging (create, or adopt an existing draft)
 
+## Status
+
+Implemented and unit-tested end to end against an in-memory workspace. The live probe (under Tests) is pending.
+
+- **Where staging lives** is a new `SessionState.staging_kind`. `None` (the default) means a private channel thrds created. `'dm'` means a DM. `'channel'` means an existing channel a thread was adopted from. `staging_label` names it in messages ("staging DM D…").
+- **`slck init -s dm`** (alias `-s self`; `-s pc` is the default) resolves the self-DM with `SlackClient.self_dm()`, which is `conversations.open` with the token owner's id. A bot token is refused, since a bot has no self-DM. The session is a one-doc session like any `init`.
+- **`slck init -f <link> NAME`** makes a per-thread session directly (no `migrate`):
+  - NAME names both the session and its one thread, `01-NAME.md`, read back from Slack.
+  - The thread's channel becomes staging; `-s pc` with `-f` is refused.
+  - A link copied from a reply (`?thread_ts=…`) adopts its thread.
+  - `_do_init` gained `state_fields` and a `populate` step for this. A failed `populate` removes the half-made dir, and the gist is seeded from the thread files.
+- **`slck adopt -s -c CH -t TS SLUG`** (`--staging`; `-p`/`--pull` re-reads an existing file, keeping its frontmatter):
+  - It refuses a reply ts (naming the root), any message that isn't yours (listed as `slck history` lists them), a thread outside the session's staging channel, a ts already staged as another slug, and `-T`.
+  - The pointer is marked `adopted: true` (new `RemotePointer.adopted`).
+  - Without `-p`, an existing file is kept, with a note when Slack's copy differs.
+  - Adopting (and `init -f`) then runs a full `fetch`. Without one, the first `pull` after adopting is an ambiguous bootstrap ("no sync base") if Slack changed in between.
+- **push / pull / fetch / diff / versions** needed no changes: a DM or adopted channel is just the staging remote's channel.
+  - Changed messages are edited by ts, added replies posted, and the push gate refuses Slack-side drift.
+  - When staging is one thrds didn't create, a `push` that would delete anything lists it and asks first: a reply past the end of a shortened file, or a thread whose file is gone. It finds them with a dry run of the same sync; `-y` skips the question. A thrds-made private channel keeps its silent terraform semantics. So does a one-doc session (a fresh `init -s dm`, before `migrate`): it can't adopt a thread, so its push deletes only messages it posted itself.
+- **`archive`** never archives such staging (and a legacy `push -p` no longer auto-archives it). Instead it:
+  - lists this token's messages in each staged thread, asks (`-y` skips), and deletes them, replies first;
+  - drops each deleted thread's staging pointer, so a later push posts afresh;
+  - keeps adopted threads unless `-a`/`--adopted`;
+  - warns that threads never posted then have no copy in Slack, so a later `pull` would remove their files;
+  - leaves `staging_archived` unset, since a DM can be reused.
+- **`slck thread CH TS -m`** prints the thread as a thread file (`SlackClient.read_thread`, the same read-back as `pull`): `+++ @name` before others' messages, staging chrome removed.
+  - Outside a session, `#slug` links and custom emoji aren't resolved.
+  - A thread whose first message is someone else's is refused, since a thread file can't say that.
+- **Scopes**: `im:write` and `im:history`, in the CLI docstring and the README's table.
+- **Tests**:
+  - `tests/test_self_dm_staging.py` runs the CLI against `tests/fake_workspace.py`, a `SlackClient` over an in-memory workspace that records every write. It covers init `-s dm` / `-f`, every adopt refusal, push edits / appends / confirmed and declined deletes / drift, pull of a Slack edit, `thread -m`, and archive with and without `-a`.
+  - `tests/test_doc_sync.py::test_prod_sync_never_archives_a_staging_dm`.
+
+Found along the way, not fixed (it predates this spec): the push gate names a thread whose file was deleted `<slug>.md` (`remotes.observe`), which the base's `NN-slug.md` doesn't match. So deleting a thread's file makes `push` refuse as if Slack had changed it, and `-f` is the way through.
+
+Pending (live probe in a self-DM): everything under Tests' "Live probe" below, plus whether `conversations.open` with your own id returns the self-DM for a user token as documented.
+
 ## Problem
 
 Many people draft a post in their self-DM: it's private, needs no setup, and renders exactly as Slack will show the post. thrds can't use it:

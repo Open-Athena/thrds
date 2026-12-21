@@ -1934,6 +1934,36 @@ class SlackClient:
         })
         return result["channel"]["id"]
 
+    def self_dm(self) -> str:
+        """The token owner's self-DM: ``conversations.open`` with their own user id.
+
+        Where many people draft a post, and a staging channel that needs no setup (`slck init -s dm`,
+        `specs/self-dm-staging.md`). A bot has no self-DM, so this needs a user token, with ``im:write`` to open it
+        (and ``im:history`` to read it back).
+        """
+        user_id, bot_id = self.bot_ids
+        if bot_id is not None:
+            raise ValueError("a bot token has no self-DM; self-DM staging needs a user token (xoxp-…)")
+        return self._request("conversations.open", {"users": user_id})["channel"]["id"]
+
+    def is_ours(self, raw: dict) -> bool:
+        """Whether this token wrote the raw message ``raw``: the messages ``chat.update`` and ``chat.delete`` allow."""
+        user_id, bot_id = self.bot_ids
+        return raw.get("user") == user_id or (bot_id is not None and raw.get("bot_id") == bot_id)
+
+    def read_thread(self, channel: str, ts: str) -> DocThread:
+        """The thread rooted at ``ts`` in ``channel``, read back as `pull` reads a staging thread: each message's body
+        as local Markdown, staging chrome removed, ``author`` set on messages this token didn't write.
+
+        What `slck thread -m` prints. A session's `pull` also turns permalinks to its own threads back into
+        ``#slug`` links and custom emoji into image files; outside a session there's nothing to resolve them against.
+        """
+        prev, self.channel = self.channel, channel
+        try:
+            return DocThread(messages=self._pull_thread_docmessages(ts))
+        finally:
+            self.channel = prev
+
     def archive_channel(self, channel: str) -> None:
         """Archive ``channel`` (reversible via ``conversations.unarchive``).
 
@@ -2724,8 +2754,9 @@ class SlackClient:
                 state.prod_channel = target  # pin for future runs
                 state.save()
 
-            # 4. Auto-archive the staging PC unless the caller opted out.
-            if not dry_run and not keep_staging and state.staging_channel is not None:
+            # 4. Auto-archive the staging PC unless the caller opted out. Staging thrds didn't create (a self-DM, an
+            # adopted channel) is never archived.
+            if not dry_run and not keep_staging and state.staging_channel is not None and state.staging_kind is None:
                 self.archive_channel(state.staging_channel)
 
             return DocSyncResult(

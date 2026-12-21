@@ -123,7 +123,7 @@ class Chrome:
     posted_url: str | None = None
 
 
-def _ts_from_permalink(url: str) -> tuple[str | None, str | None]:
+def ts_from_permalink(url: str) -> tuple[str | None, str | None]:
     """``(channel, thread_ts)`` from a Slack link; ``(None, None)`` if not one.
 
     The ``thread_ts=`` query parameter wins over the path's ``/pXXXX`` when
@@ -253,7 +253,7 @@ def parse(line: str) -> Chrome | None:
         # `pull_chrome_edits` skips it, so there's nothing to infer for.
         chrome, anchored = with_(
             posted_url=m['url'],
-            channel=_ts_from_permalink(m['url'])[0],
+            channel=ts_from_permalink(m['url'])[0],
             channel_name=m['name'],
         ), True
         i = 2
@@ -265,7 +265,7 @@ def parse(line: str) -> Chrome | None:
         elif target.startswith('#') and _NAME_RE.fullmatch(target[1:]):
             chrome, anchored = with_(channel_name=target[1:]), True
         else:
-            channel, ts = _ts_from_permalink(target.strip('<>'))
+            channel, ts = ts_from_permalink(target.strip('<>'))
             if channel is None:
                 return None
             chrome, anchored = with_(channel=channel, thread_ts=ts), True
@@ -275,7 +275,7 @@ def parse(line: str) -> Chrome | None:
             paren = _PAREN_CHANNEL.fullmatch(tokens[1])
             if paren is None:
                 return None
-            _, ts = _ts_from_permalink(m['url'])
+            _, ts = ts_from_permalink(m['url'])
             chrome, anchored = with_(channel=paren['channel'], thread_ts=ts), True
             i = 2
 

@@ -457,6 +457,19 @@ def test_prod_sync_keep_staging_skips_archive(tmp_path, monkeypatch):
     assert state.staging_channel == "C_STAGING"
 
 
+def test_prod_sync_never_archives_a_staging_dm(tmp_path, monkeypatch):
+    """Staging thrds didn't create (`slck init -s dm`) can't be archived, so a prod push leaves it be."""
+    state = _new_state(tmp_path, monkeypatch)
+    state.staging_channel = "D_SELF"
+    state.staging_kind = "dm"
+
+    client, posted, edited, deleted, created, archived = _make_client()
+
+    client.sync_doc_prod(_basic_doc(), state, channel="C_PROD", pace=0.0)
+
+    assert (archived, state.staging_channel) == ([], "D_SELF")
+
+
 def test_prod_sync_is_additive_stale_slug_in_state_is_not_deleted(tmp_path, monkeypatch):
     """Slug in state.prod_threads but absent from doc: LEFT in place (additive)."""
     state = _new_state(tmp_path, monkeypatch)

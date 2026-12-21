@@ -53,6 +53,8 @@ Scopes** for a user token, **Bot Token Scopes** for a bot token):
 - ``chat:write`` — post + edit + delete messages (all sync + CRUD verbs)
 - ``groups:write`` — create + archive staging private channels (``slack init``,
   ``push``, ``archive``); session-verb-only
+- ``im:write`` + ``im:history`` — self-DM staging (``slack init -s dm``: open
+  your self-DM, then read it back); user token only, and only if you use it
 - ``groups:read`` — read private channel history + resolve names to IDs
 - ``channels:read`` — resolve public channel names to IDs (only if you
   push/pull to public channels)
@@ -74,10 +76,12 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 import webbrowser
+from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
 
@@ -86,8 +90,8 @@ import click
 from . import mirror
 from .core import ActionType
 from .doc import Doc
-from .chrome import split as split_chrome
-from .md import diff_docs, diff_texts, parse_doc, serialize_doc, serialize_thread
+from .chrome import split as split_chrome, ts_from_permalink
+from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
 from .slack import ScanCapReached, SlackClient
@@ -96,6 +100,7 @@ from . import remotes, tracking
 from .remotes import Remote
 from .threadfile import (
     find_thread,
+    next_index,
     parse_thread_filename,
     read_threads,
     slugify,
@@ -332,11 +337,12 @@ def _do_gist_init(target: Path, state: SessionState, slug: str) -> str:
     the session in the same "gist populated + state.json committed" end state.
     Returns the new gist_id.
     """
+    files = [state.doc_path] if state.doc_path is not None else [f.name for f in thread_files(target)]
     try:
         gist_id, git_url = mirror.create_gist(
             target,
             description=f'thrds: {slug}',
-            files=[f'{slug}.md'],
+            files=files,
         )
     except mirror.MirrorError as e:
         raise click.UsageError(
@@ -366,6 +372,8 @@ def _do_init(
     platform: str,
     content: str | None = None,
     slug: str | None = None,
+    state_fields: dict | None = None,
+    populate: Callable[[Path, SessionState], list[str]] | None = None,
 ) -> tuple[Path, SessionState, bool]:
     """Shared init flow for every platform's `init` verb.
 
@@ -375,7 +383,13 @@ def _do_init(
 
     ``content`` seeds the doc directly (capture's stdin mode) instead of
     copying ``doc_path``; ``slug`` overrides derivation from the path stem
-    (required when ``doc_path`` is None).
+    (required when ``doc_path`` is None). ``state_fields`` go into the new
+    `SessionState` (where staging lives, for `slck init -s dm`).
+
+    ``populate`` makes a per-thread session instead of a one-doc one: it's
+    called with the new dir and state, writes the session's ``NN-slug.md``
+    files (`slck init --from` reads a thread from Slack), and returns the
+    paths to commit. If it raises, the half-made dir is removed.
 
     Returns ``(target, state, was_resume)`` — callers use ``was_resume`` to
     decide which completion hints to print. The resume path itself prints
@@ -419,20 +433,34 @@ def _do_init(
 
     target.mkdir(parents=True)
 
-    dest_md = target / f'{slug}.md'
-    if content is not None:
-        dest_md.write_text(content)
-    elif doc_p is not None and doc_p.exists() and doc_p.is_file():
-        dest_md.write_text(doc_p.read_text())
+    if populate is not None:
+        state = SessionState.new(
+            session_slug=slug,
+            channel_prefix=channel_prefix,
+            platform=platform,
+            **(state_fields or {}),
+        )
+        try:
+            doc_files = populate(target, state)
+        except BaseException:
+            shutil.rmtree(target)
+            raise
     else:
-        # Empty placeholder — user edits before first push.
-        dest_md.write_text('')
-
-    state = SessionState.new(
-        doc_path=f'{slug}.md',
-        channel_prefix=channel_prefix,
-        platform=platform,
-    )
+        dest_md = target / f'{slug}.md'
+        if content is not None:
+            dest_md.write_text(content)
+        elif doc_p is not None and doc_p.exists() and doc_p.is_file():
+            dest_md.write_text(doc_p.read_text())
+        else:
+            # Empty placeholder — user edits before first push.
+            dest_md.write_text('')
+        doc_files = [f'{slug}.md']
+        state = SessionState.new(
+            doc_path=f'{slug}.md',
+            channel_prefix=channel_prefix,
+            platform=platform,
+            **(state_fields or {}),
+        )
     mirror.init_repo(target)
     if platform == 'capture':
         # Capture gists exist to publish the doc's revision arc; the state
@@ -446,7 +474,7 @@ def _do_init(
     state.save(target)
 
     if no_gist:
-        paths = [f'{slug}.md'] if platform == 'capture' else [f'{slug}.md', str(STATE_PATH)]
+        paths = doc_files if platform == 'capture' else [*doc_files, str(STATE_PATH)]
         mirror.commit(target, paths, f'thrds: init {slug}')
     else:
         # Gist-mirrored path: create gist FIRST (it seeds an initial commit
@@ -454,6 +482,10 @@ def _do_init(
         # state.json (now with gist_id) as our fast-forward commit on top.
         # This way local and gist share the same history from commit 1.
         _do_gist_init(target, state, slug)
+        if populate is not None:
+            # The gist was seeded with the thread files alone; anything else `populate` wrote (custom emoji images)
+            # goes in on top.
+            mirror.commit_and_push(target, doc_files, f'thrds: init {slug}', remote=state.gist_remote)
 
     return target, state, False
 
@@ -752,28 +784,173 @@ def slack_cli():
 
 
 @slack_cli.command("init")
+@click.option('-f', '--from', 'from_link', metavar='PERMALINK', help="Start from a thread already in Slack (a link to it): it becomes the session's one thread, `01-<slug>.md`, read back from Slack, with its channel as staging.")
 @click.option('-G', '--no-gist', is_flag=True, help='Skip gist creation; local git repo only.')
 @click.option('-p', '--prefix', help='Staging PC channel-name prefix override (else `THRDS_CHANNEL_PREFIX` env, else empty).')
+@click.option('-s', '--staging', type=click.Choice(['pc', 'dm', 'self']), help='Where staging lives: `pc`, a private channel created on the first push (the default), or `dm` (alias `self`), your self-DM (needs a user token with `im:write` and `im:history`).')
 @click.argument('doc_path')
-def slack_init(no_gist: bool, prefix: str | None, doc_path: str):
+def slack_init(from_link: str | None, no_gist: bool, prefix: str | None, staging: str | None, doc_path: str):
     """Initialize a `thrds slack` session for DOC_PATH (a `.md` file).
 
     Creates ``<git-root-or-cwd>/slck/<slug>/`` (ghpr-style), copies or
     creates the doc there, `git init`s the session dir, and by default
     creates a secret gist and adds it as the ``g`` remote.
 
+    `-s dm` stages in your self-DM instead of a new private channel: `push`
+    posts each thread there and edits it in place, and `archive` deletes the
+    session's messages rather than archiving anything.
+
+    `-f PERMALINK` starts from a thread you drafted by hand (in your self-DM,
+    or any channel where every message in it is yours): DOC_PATH names the
+    session and its one thread, which is read into `01-<slug>.md`, and later
+    pushes edit that thread in place. See `specs/self-dm-staging.md`.
+
     Auto-resume: if the target dir already exists and holds a valid
     ``thrds.yml`` (matching platform) with ``gist_id: null``, finishes
     the gist-creation step instead of refusing (recovers from an earlier
     init that failed at the gist step — e.g. network hiccup, `gh` unauth'd).
     """
-    target, state, was_resume = _do_init(doc_path, no_gist, prefix, platform='slack')
+    state_fields: dict = {}
+    populate = None
+    if from_link is not None:
+        channel, ts = ts_from_permalink(from_link)
+        if channel is None or ts is None:
+            raise click.UsageError(f'not a link to a Slack message: {from_link}')
+        if staging == 'pc':
+            raise click.UsageError("`--from` stages in the thread's own channel; drop `-s pc`.")
+        if staging in ('dm', 'self') and _staging_kind_of(channel) != 'dm':
+            raise click.UsageError(f'`-s {staging}` with `--from` needs a thread in a DM; {channel} is a channel.')
+        slug = Path(doc_path).stem
+        _check_slug(slug)
+        client = _make_slack_client()
+        _check_adoptable(client, channel, ts)
+
+        def populate(target: Path, state: SessionState) -> list[str]:
+            return _adopt_staging(client, state, target, channel, ts, slug, pull=True)
+
+    elif staging in ('dm', 'self'):
+        client = _make_slack_client()
+        try:
+            dm = client.self_dm()
+        except ValueError as e:
+            raise click.UsageError(str(e))
+        state_fields = {'staging_channel': dm, 'staging_kind': 'dm'}
+    target, state, was_resume = _do_init(
+        doc_path, no_gist, prefix, platform='slack', state_fields=state_fields, populate=populate,
+    )
     if was_resume:
         return
-    _print_init_completion(
-        target, state,
-        extra_hint=f"Staging PC name (on first push): {state.staging_channel_name()}",
+    if from_link is not None:
+        _record_fetch(client, state, target)
+        hint = f'Adopted {from_link} as {thread_filename(1, slug)}; its channel, {state.staging_channel}, is staging'
+    elif state.staging_channel is not None:
+        hint = f'Staging: your self-DM, {state.staging_channel}'
+    else:
+        hint = f"Staging PC name (on first push): {state.staging_channel_name()}"
+    _print_init_completion(target, state, extra_hint=hint)
+
+
+def _record_fetch(client: SlackClient, state: SessionState, session_dir: Path) -> None:
+    """`slck fetch`, run by a verb that just changed which Slack threads the session tracks (adopting one): the refs
+    record what each remote now holds, so the next `pull` or `push` has a base to reconcile against rather than an
+    ambiguous first fetch. A no-op outside git."""
+    if not mirror.is_git_repo(session_dir):
+        return
+    _ensure_refs(session_dir, state)
+    fetched = {
+        name: remotes.observe(rmt, client, state, session_dir)
+        for name, rmt in remotes.resolve(state).items()
+    }
+    _fetch_refs(session_dir, state, fetched, write=True)
+
+
+def _check_slug(slug: str) -> None:
+    """Refuse a slug no thread file could be named for."""
+    try:
+        thread_filename(1, slug)
+    except ValueError as e:
+        raise click.UsageError(str(e))
+
+
+def _staging_kind_of(channel: str) -> str:
+    """The `SessionState.staging_kind` for an existing channel staging moves into: Slack's DM ids start with ``D``."""
+    return 'dm' if channel.startswith('D') else 'channel'
+
+
+def _check_adoptable(client: SlackClient, channel: str, ts: str) -> None:
+    """Refuse a thread `push` couldn't keep in step with a file: TS must be the thread's root, and every message in
+    it this token's own, since ``chat.update`` edits nothing else. The refusal names the messages that aren't."""
+    raw = client.list_thread_raw(channel, ts)
+    if not raw:
+        raise click.UsageError(f'no message at {ts} in {channel}')
+    root = raw[0].get('thread_ts') or raw[0].get('ts')
+    if root != ts:
+        raise click.UsageError(f'{ts} is a reply in the thread rooted at {root}; adopt the thread by its root ts')
+    foreign = [m for m in raw if not client.is_ours(m)]
+    if foreign:
+        raise click.UsageError(
+            f"{len(foreign)} message(s) in the thread aren't yours, and Slack lets you edit only your own:\n"
+            + _crud_render_messages(foreign)
+        )
+
+
+def _adopt_staging(
+    client: SlackClient,
+    state: SessionState,
+    session_dir: Path,
+    channel: str,
+    ts: str,
+    slug: str,
+    pull: bool,
+) -> list[str]:
+    """Take the thread at TS in CHANNEL as SLUG's staging copy (`slck adopt --staging`, `slck init --from`).
+
+    Staging moves into that channel if the session has none yet; a thread anywhere else is refused, since every
+    staging thread is read from the one channel. The pointer is marked ``adopted``, so `archive` leaves the thread
+    alone unless asked. When SLUG has no file yet, or with ``pull``, the thread is read into one exactly as `pull`
+    would write it (a kept file keeps its frontmatter). Returns the paths written: none when the file was kept.
+    The thread must already have passed `_check_adoptable`.
+    """
+    _check_slug(slug)
+    if state.staging_channel is None:
+        state.staging_channel = channel
+        state.staging_kind = _staging_kind_of(channel)
+    elif state.staging_channel != channel:
+        raise click.UsageError(
+            f'this session stages in its {state.staging_label}, and the thread is in {channel}; '
+            f'every staging thread lives in the one channel'
+        )
+    for other, e in state.threads.items():
+        if other != slug and (p := e.remotes.get(tracking.STAGING)) is not None and p.ts == ts:
+            raise click.UsageError(f'{ts} is already staged as {other!r}')
+    entry = state.thread(slug)
+    if (old := entry.staging_ts) is not None and old != ts:
+        err(f"note: {slug}'s previous staging thread {old} stays in Slack (`slck rm {channel} {old}` deletes it)")
+    pointer = entry.pointer(tracking.STAGING)
+    pointer.ts = ts
+    pointer.adopted = True
+
+    files = thread_files(session_dir)
+    existing = next((f for f in files if f.slug == slug), None)
+    write = existing is None or pull
+    [thread] = client.pull_thread_states(
+        remotes.resolve(state)[tracking.STAGING], state,
+        session_dir=session_dir, slugs=[slug], download_emoji=write,
     )
+    frontmatter = None
+    if existing is not None:
+        local = existing.path.read_text()
+        frontmatter = parse_thread(local, slug=slug).frontmatter
+        if not write:
+            if serialize_thread(thread, frontmatter) != local:
+                err(
+                    f"note: Slack's copy differs from {existing.name}: `slck push -f` makes Slack match the file, "
+                    f"`slck adopt --staging -p` takes Slack's copy instead"
+                )
+            return []
+    name = existing.name if existing is not None else thread_filename(next_index(files), slug)
+    (session_dir / name).write_text(serialize_thread(thread, frontmatter))
+    return [name, *(p.name for p in session_dir.glob('emoji-*') if p.is_file())]
 
 
 def _ensure_refs(session_dir: Path, state: SessionState) -> None:
@@ -918,6 +1095,37 @@ def _gate_push(
     err(f"--force: overwriting {remote.name} changes in {', '.join(hit)}")
 
 
+def _confirm_staging_deletes(
+    client: SlackClient,
+    threads: list,
+    state: SessionState,
+    names: dict[str, str],
+    remote: Remote,
+    frontmatter_by_slug: dict,
+) -> None:
+    """Ask before `push` deletes anything from staging thrds didn't create (a self-DM, an adopted channel), where
+    the session's messages sit among the user's own. A dry run of the same sync says what would go: replies past
+    the end of a shortened file, and whole threads whose files are gone."""
+    plan = client.sync_threads_staging(
+        threads, state, dry_run=True, filenames=names, remote=remote, frontmatter_by_slug=frontmatter_by_slug,
+    )
+    doomed = [
+        f'  {slug}: the whole thread ({state.threads[slug].staging_ts}); its file is gone'
+        for slug in plan.deleted_slugs
+    ]
+    for slug, result in plan.thread_results.items():
+        for a in result.actions:
+            if a.type == ActionType.DELETE:
+                doomed.append(f'  {names.get(slug, slug)}: {a.message_id}  {_crud_first_line(a.prior_content or "")}')
+    if not doomed:
+        return
+    err(f'push would delete from the {state.staging_label}:')
+    for line in doomed:
+        err(line)
+    if not click.confirm('Delete them?', default=False, err=True):
+        raise click.ClickException('nothing pushed')
+
+
 def _verify_push(
     client: SlackClient,
     state: SessionState,
@@ -974,8 +1182,9 @@ def _verify_push(
 @click.option('-n', '--dry-run', is_flag=True, help='Show plan without side effects.')
 @click.option('-p', '--prod', is_flag=True, help='Push to prod (legacy sessions only; use `promote` instead).')
 @click.option('-r', '--remote', 'remote_name', help='Staging-role remote to push to (default: staging).')
+@click.option('-y', '--yes', is_flag=True, help='Self-DM or adopted-channel staging: delete messages the files no longer have without asking.')
 @click.argument('doc_path', required=False)
-def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bool, prod: bool, remote_name: str | None, doc_path: str | None):
+def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bool, prod: bool, remote_name: str | None, yes: bool, doc_path: str | None):
     """Push this session's threads to a staging-role remote (terraform).
 
     On a per-thread session, pushes every `NN-slug.md` and takes no `--prod`:
@@ -988,6 +1197,11 @@ def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bo
     auto-commits *before* writing so what goes to Slack is exactly a
     commit's content, and afterwards records Slack's observed state in the
     tracking refs.
+
+    Staging thrds didn't create (a self-DM, a channel a thread was adopted
+    from) holds the session's messages among your own, so there a push that
+    would delete any (a reply cut from a file, a thread whose file is gone)
+    lists them and asks first; `-y` skips the question.
 
     `--prod` remains only for legacy single-doc sessions that haven't been
     through `thrds slack migrate` yet.
@@ -1030,6 +1244,9 @@ def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bo
             )
         if is_git and not dry_run:
             _gate_push(client, state, session_dir, rmt, force)
+        if not dry_run and not yes and state.staging_kind is not None and rmt.name == tracking.STAGING:
+            _confirm_staging_deletes(client, threads, state, names, rmt, frontmatter_by_slug)
+        if is_git and not dry_run:
             # Commit-first: what goes to Slack is exactly a commit's content
             # (git pushes commits, not working trees — ghpr's Contract A, the
             # correct side of that fork). The auto-commit UX survives; only
@@ -1084,7 +1301,7 @@ def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bo
         result = client.sync_doc_staging(doc, state, dry_run=dry_run)
         mode = 'staging'
     _print_sync_summary(f'pushed to {mode}' + (' (dry-run)' if dry_run else ''), result)
-    if prod and not dry_run and not keep_staging and state.staging_channel is not None:
+    if prod and not dry_run and not keep_staging and state.staging_channel is not None and state.staging_kind is None:
         err(f"  archived staging PC: {state.staging_channel}")
     if not dry_run:
         doc_rel = _resolve_doc_path(state, doc_path)
@@ -1768,14 +1985,21 @@ def slack_diff(channel: str | None, prod: bool, target: str | None):
 
 
 @slack_cli.command("archive")
+@click.option('-a', '--adopted', is_flag=True, help='Self-DM or adopted-channel staging: also delete threads adopted from before the session.')
 @click.option('-f', '--force', is_flag=True, help='Archive even with threads still pending.')
-def slack_archive(force: bool):
+@click.option('-y', '--yes', is_flag=True, help='Self-DM or adopted-channel staging: delete without asking.')
+def slack_archive(adopted: bool, force: bool, yes: bool):
     """Archive this session's staging PC (reversible via Slack UI/API `unarchive`).
 
     Refuses while any thread is still `draft` or `ready` — tearing down the
     scratchpad with live drafts in it is exactly the failure the per-thread
     model exists to prevent, and it's why prod push no longer auto-archives.
     Mark stragglers with `thrds slack drop <slug>`, or pass `-f`.
+
+    Staging thrds didn't create is never archived: a DM can't be, and an
+    adopted channel isn't the session's to archive. There `archive` lists the
+    session's messages, asks (`-y` doesn't), and deletes them. A thread
+    adopted from before the session stays unless `-a`.
 
     Idempotent — subsequent invocations no-op via the ``state.staging_archived``
     flag. Auto-commits + pushes the flag change to the gist mirror.
@@ -1794,11 +2018,55 @@ def slack_archive(force: bool):
             f"Promote or drop them first, or pass -f to archive anyway."
         )
     client = _make_slack_client()
+    if state.staging_kind is not None:
+        _clear_staging(client, state, adopted, yes)
+        return
     client.archive_channel(state.staging_channel)
     state.staging_archived = True
     state.save()
     err(f"archived staging PC: {state.staging_channel}")
     _autocommit(Path.cwd(), [str(STATE_PATH)], f'thrds: archive {state.staging_channel}')
+
+
+def _clear_staging(client: SlackClient, state: SessionState, adopted: bool, yes: bool) -> None:
+    """`archive` for staging thrds didn't create: list the session's own messages there, ask, delete them (replies
+    first, each thread's root last), and forget each thread's staging pointer, so a later push posts afresh.
+
+    Only this token's messages are listed or deleted. A thread adopted from before the session is kept unless
+    ``adopted``. A thread that was never posted has no copy left anywhere in Slack afterwards, so a later `pull`
+    would remove its file; the warning says which.
+    """
+    channel = state.staging_channel
+    doomed: list[tuple[str, list[dict]]] = []
+    for slug, e in sorted(state.threads.items()):
+        p = e.remotes.get(tracking.STAGING)
+        if p is None or p.ts is None:
+            continue
+        if p.adopted and not adopted:
+            err(f'keeping {slug}: adopted from before the session (`-a` deletes it too)')
+            continue
+        doomed.append((slug, [m for m in client.list_thread_raw(channel, p.ts) if client.is_ours(m)]))
+    count = sum(len(msgs) for _, msgs in doomed)
+    if not count:
+        err(f'nothing to delete in the {state.staging_label}')
+        return
+    err(f'archive would delete {count} message(s) from the {state.staging_label}:')
+    for slug, msgs in doomed:
+        for m in msgs:
+            err(f"  {slug}: {m['ts']}  {_crud_first_line(m.get('text') or '')}")
+    unposted = [slug for slug, _ in doomed if state.threads[slug].state != 'posted']
+    if unposted:
+        err(f"note: never posted, so Slack will have no copy left: {', '.join(unposted)}. The files stay, but a "
+            f"later `slck pull` would remove them.")
+    if not yes and not click.confirm('Delete them?', default=False, err=True):
+        raise click.ClickException('nothing deleted')
+    for slug, msgs in doomed:
+        for m in reversed(msgs):
+            client._request('chat.delete', {'channel': channel, 'ts': m['ts']})
+        del state.threads[slug].remotes[tracking.STAGING]
+    state.save()
+    err(f'deleted {count} message(s) from the {state.staging_label}')
+    _autocommit(Path.cwd(), [str(STATE_PATH)], f'thrds: clear {state.staging_label}')
 
 
 def _require_per_thread(state: SessionState) -> None:
@@ -2073,11 +2341,13 @@ def slack_replay(branch: str, dry_run: bool, ref: str):
 
 @slack_cli.command("adopt")
 @click.option('-c', '--channel', required=True, help='Channel the message already lives in.')
-@click.option('-t', '--ts', required=True, help='Timestamp of the existing prod message.')
+@click.option('-p', '--pull', is_flag=True, help="With `-s`: read the thread into SLUG's file even if it exists (its frontmatter is kept).")
+@click.option('-s', '--staging', is_flag=True, help="Take the thread rooted at TS as SLUG's staging copy (e.g. a draft in your self-DM), not as its posted result.")
+@click.option('-t', '--ts', required=True, help='Timestamp of the existing message (with `-s`, the thread\'s root).')
 @click.option('-T', '--in-thread', help='Parent thread ts, if the message is a reply.')
 @click.option('-V', '--no-verify', is_flag=True, help='Skip the permalink check on TS.')
 @click.argument('slug')
-def slack_adopt(channel: str, ts: str, in_thread: str | None, no_verify: bool, slug: str):
+def slack_adopt(channel: str, pull: bool, staging: bool, ts: str, in_thread: str | None, no_verify: bool, slug: str):
     """Record an existing prod message as SLUG's posted result, without posting.
 
     For threads that went out before thrds was tracking them — posted by hand,
@@ -2097,9 +2367,32 @@ def slack_adopt(channel: str, ts: str, in_thread: str | None, no_verify: bool, s
     and `-T` is the message we answered. Omitted, an existing target's parent
     thread in the same channel is kept rather than silently flattened to
     top-level.
+
+    `-s` adopts a thread as SLUG's *staging* copy instead: a draft written by
+    hand, in your self-DM or in any channel where every message in it is
+    yours (`chat.update` edits only your own; adopt refuses otherwise and
+    names the rest). The session stages in that channel from then on, if it
+    had no staging yet. When SLUG has no file, or with `-p`, the thread is
+    read into one, as `pull` would write it. Later pushes edit the thread in
+    place, and `archive` leaves it alone unless asked. See
+    `specs/self-dm-staging.md`.
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
+    if staging:
+        if in_thread is not None:
+            raise click.UsageError('-T/--in-thread is for a posted reply; a staging copy is a thread of its own.')
+        client = _make_slack_client()
+        resolved = _resolve_channel(client, channel)
+        _check_adoptable(client, resolved, ts)
+        paths = _adopt_staging(client, state, Path.cwd(), resolved, ts, slug, pull)
+        state.save()
+        err(f"adopted {resolved} @ {ts} as {slug}'s staging thread" + (f'; wrote {paths[0]}' if paths else ''))
+        _autocommit(Path.cwd(), [*paths, str(STATE_PATH)], f'thrds: adopt {slug} (staging: {resolved} @ {ts})')
+        _record_fetch(client, state, Path.cwd())
+        return
+    if pull:
+        raise click.UsageError('-p/--pull applies to `-s/--staging`.')
     try:
         find_thread(Path.cwd(), slug)
     except ValueError as e:
@@ -2361,7 +2654,7 @@ def slack_open(prod: bool, staging: bool, no_open: bool):
                 'No staging channel — run `thrds slack push` first to create one.'
             )
         url = _channel_url(state.staging_channel)
-        label = f'staging PC {state.staging_channel}'
+        label = state.staging_label
     elif prod:
         if state.prod_channel is None:
             raise click.UsageError(
@@ -2532,11 +2825,31 @@ def slack_history(as_json: bool, limit: int, replies: bool, channel: str):
 
 @slack_cli.command("thread")
 @click.option("-j", "--json", "as_json", is_flag=True, help="Emit raw message dicts as JSON.")
+@click.option("-m", "--markdown", "as_markdown", is_flag=True, help="Print the thread as session Markdown (OP and replies, `+++`-separated), read back as `pull` reads one.")
 @click.argument("channel")
 @click.argument("ts")
-def slack_thread(as_json: bool, channel: str, ts: str):
-    """Show OP + replies for the thread rooted at TS in CHANNEL."""
+def slack_thread(as_json: bool, as_markdown: bool, channel: str, ts: str):
+    """Show OP + replies for the thread rooted at TS in CHANNEL.
+
+    `-m` prints it as a session's thread file would hold it: each message's
+    Markdown, `+++` between them (`+++ @name` before someone else's), staging
+    chrome removed. Outside a session, links to other threads stay links, and
+    custom emoji stay `:name:`.
+    """
+    if as_json and as_markdown:
+        raise click.UsageError('-j/--json and -m/--markdown are exclusive.')
     client = _crud_client(channel)
+    if as_markdown:
+        thread = client.read_thread(client.channel, ts)
+        if not thread.messages:
+            raise click.UsageError(f'no message at {ts} in {client.channel}')
+        if (author := thread.messages[0].author) is not None:
+            raise click.UsageError(
+                f"the thread's first message is @{author}'s, and a thread file's first message is always yours; "
+                f"`-j` shows it raw."
+            )
+        click.echo(serialize_thread(thread), nl=False)
+        return
     msgs = client.list_thread_raw(client.channel, ts)
     if as_json:
         import json as _json
