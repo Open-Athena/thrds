@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from thrds.slack import SlackClient
+from thrds.slack import SlackApiError, SlackClient
 
 ME = 'U0ME'
 SELF_DM = 'D0SELF'
+
+NEEDS = {'conversations.open': 'im:write', 'users.conversations': 'im:read'}
 
 WRITES = {'chat.postMessage', 'chat.update', 'chat.delete', 'conversations.open', 'conversations.create', 'conversations.archive'}
 
@@ -22,6 +24,8 @@ class FakeWorkspace(SlackClient):
         super().__init__(token=token, channel=channel)
         self._bot_ids = (user, bot_id)
         self.user = user
+        # The token's scopes, where a test cares: `None` grants every one.
+        self.scopes: set[str] | None = None
         self.channels: dict[str, dict[str, dict]] = {SELF_DM: {}}
         self.names = {'U0PAT': 'pat'}
         self.calls: list[tuple[str, dict]] = []
@@ -64,8 +68,15 @@ class FakeWorkspace(SlackClient):
             self.calls.append((endpoint, data))
         if endpoint == 'auth.test':
             return {'user_id': self.user, 'url': 'https://ex.slack.com/'}
+        if (need := NEEDS.get(endpoint)) is not None and self.scopes is not None and need not in self.scopes:
+            raise SlackApiError(endpoint, 'missing_scope')
         if endpoint == 'conversations.open':
             return {'channel': {'id': SELF_DM}}
+        if endpoint == 'users.conversations':
+            # Two pages, the self-DM on the second.
+            if data.get('cursor') is None:
+                return {'channels': [{'id': 'D0PAT', 'user': 'U0PAT'}], 'response_metadata': {'next_cursor': 'p2'}}
+            return {'channels': [{'id': SELF_DM, 'user': self.user}]}
         if endpoint == 'users.info':
             return {'user': {'id': data['user'], 'name': self.names[data['user']]}}
         if endpoint == 'chat.getPermalink':

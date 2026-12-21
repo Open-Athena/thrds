@@ -84,6 +84,21 @@ def test_init_staging_dm_records_the_self_dm(ws, tmp_path, kind):
     assert _lines(result)[1] == f'Staging: your self-DM, {SELF_DM}'
 
 
+def test_init_staging_dm_finds_the_dm_with_im_read(ws, tmp_path):
+    """Without `im:write`, `conversations.open` is refused; the self-DM is the DM whose user is the token's own."""
+    ws.scopes = {'im:read', 'im:history', 'chat:write'}
+    _run('init', '-G', '-s', 'dm', 'notes.md')
+    state = SessionState.load(tmp_path / 'slck' / 'notes')
+    assert (state.staging_channel, state.staging_kind) == (SELF_DM, 'dm')
+
+
+def test_init_staging_dm_needs_im_write_or_im_read(ws, tmp_path):
+    ws.scopes = {'im:history', 'chat:write'}
+    result = _run('init', '-G', '-s', 'dm', 'notes.md', code=2)
+    assert _lines(result)[-1] == 'Error: finding your self-DM needs the token to have `im:write` or `im:read`'
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_init_staging_dm_needs_a_user_token(ws, tmp_path):
     ws._bot_ids = ('U0BOT', 'B0BOT')
     result = _run('init', '-G', '-s', 'dm', 'notes.md', code=2)

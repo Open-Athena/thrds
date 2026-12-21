@@ -1935,16 +1935,39 @@ class SlackClient:
         return result["channel"]["id"]
 
     def self_dm(self) -> str:
-        """The token owner's self-DM: ``conversations.open`` with their own user id.
+        """The token owner's self-DM: ``conversations.open`` with their own user id, or, for a token without
+        ``im:write``, the DM in ``users.conversations`` whose ``user`` is theirs (``im:read``).
 
         Where many people draft a post, and a staging channel that needs no setup (`slck init -s dm`,
-        `specs/self-dm-staging.md`). A bot has no self-DM, so this needs a user token, with ``im:write`` to open it
-        (and ``im:history`` to read it back).
+        `specs/self-dm-staging.md`). A bot has no self-DM, so this needs a user token; reading the DM back needs
+        ``im:history``.
         """
         user_id, bot_id = self.bot_ids
         if bot_id is not None:
             raise ValueError("a bot token has no self-DM; self-DM staging needs a user token (xoxp-…)")
-        return self._request("conversations.open", {"users": user_id})["channel"]["id"]
+        try:
+            return self._request("conversations.open", {"users": user_id})["channel"]["id"]
+        except SlackApiError as e:
+            if e.code != "missing_scope":
+                raise
+        cursor: str | None = None
+        while True:
+            try:
+                r = self._request(
+                    "users.conversations",
+                    {"types": "im", "limit": 200, **({"cursor": cursor} if cursor else {})},
+                    method="GET",
+                )
+            except SlackApiError as e:
+                if e.code != "missing_scope":
+                    raise
+                raise ValueError("finding your self-DM needs the token to have `im:write` or `im:read`") from e
+            for c in r.get("channels", []):
+                if c.get("user") == user_id:
+                    return c["id"]
+            cursor = (r.get("response_metadata") or {}).get("next_cursor")
+            if not cursor:
+                raise ValueError(f"no self-DM among this token's DMs ({user_id}); open it once in Slack")
 
     def is_ours(self, raw: dict) -> bool:
         """Whether this token wrote the raw message ``raw``: the messages ``chat.update`` and ``chat.delete`` allow."""

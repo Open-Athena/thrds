@@ -28,7 +28,7 @@ Implemented and unit-tested end to end against an in-memory workspace. The live 
 - **`slck thread CH TS -m`** prints the thread as a thread file (`SlackClient.read_thread`, the same read-back as `pull`): `+++ @name` before others' messages, staging chrome removed.
   - Outside a session, `#slug` links and custom emoji aren't resolved.
   - A thread whose first message is someone else's is refused, since a thread file can't say that.
-- **Scopes**: `im:write` and `im:history`, in the CLI docstring and the README's table.
+- **Scopes**: `im:history` to read the DM back, and `im:write` (for `conversations.open`) or `im:read` to find it: without `im:write`, `self_dm()` pages through `users.conversations` for the DM whose `user` is the token's own. Found in the live probe, whose token had `im:read` but not `im:write`. In the CLI docstring and the README's table.
 - **Tests**:
   - `tests/test_self_dm_staging.py` runs the CLI against `tests/fake_workspace.py`, a `SlackClient` over an in-memory workspace that records every write. It covers init `-s dm` / `-f`, every adopt refusal, push edits / appends / confirmed and declined deletes / drift, pull of a Slack edit, `thread -m`, and archive with and without `-a`.
   - `tests/test_doc_sync.py::test_prod_sync_never_archives_a_staging_dm`.

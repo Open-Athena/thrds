@@ -53,8 +53,9 @@ Scopes** for a user token, **Bot Token Scopes** for a bot token):
 - ``chat:write`` — post + edit + delete messages (all sync + CRUD verbs)
 - ``groups:write`` — create + archive staging private channels (``slack init``,
   ``push``, ``archive``); session-verb-only
-- ``im:write`` + ``im:history`` — self-DM staging (``slack init -s dm``: open
-  your self-DM, then read it back); user token only, and only if you use it
+- ``im:history``, plus ``im:write`` or ``im:read`` — self-DM staging (``slack
+  init -s dm``: find your self-DM, by ``conversations.open`` or else among your
+  DMs, then read it back); user token only, and only if you use it
 - ``groups:read`` — read private channel history + resolve names to IDs
 - ``channels:read`` — resolve public channel names to IDs (only if you
   push/pull to public channels)
@@ -787,7 +788,7 @@ def slack_cli():
 @click.option('-f', '--from', 'from_link', metavar='PERMALINK', help="Start from a thread already in Slack (a link to it): it becomes the session's one thread, `01-<slug>.md`, read back from Slack, with its channel as staging.")
 @click.option('-G', '--no-gist', is_flag=True, help='Skip gist creation; local git repo only.')
 @click.option('-p', '--prefix', help='Staging PC channel-name prefix override (else `THRDS_CHANNEL_PREFIX` env, else empty).')
-@click.option('-s', '--staging', type=click.Choice(['pc', 'dm', 'self']), help='Where staging lives: `pc`, a private channel created on the first push (the default), or `dm` (alias `self`), your self-DM (needs a user token with `im:write` and `im:history`).')
+@click.option('-s', '--staging', type=click.Choice(['pc', 'dm', 'self']), help='Where staging lives: `pc`, a private channel created on the first push (the default), or `dm` (alias `self`), your self-DM (needs a user token with `im:history`, and `im:write` or `im:read` to find it).')
 @click.argument('doc_path')
 def slack_init(from_link: str | None, no_gist: bool, prefix: str | None, staging: str | None, doc_path: str):
     """Initialize a `thrds slack` session for DOC_PATH (a `.md` file).
