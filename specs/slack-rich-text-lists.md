@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented and unit-tested; the live probe (below) is pending.
+Implemented, unit-tested, and checked live (below), apart from the composer fixture.
 
 - `thrds/richblocks.py` turns a prose segment into one `rich_text` block: list runs → `rich_text_list` siblings (`indent`, `style`, `offset`), `>` quotes → `rich_text_quote`, fences → `rich_text_preformatted` (with `language`, as Slack's own `markdown` translation stores it), paragraphs → `rich_text_section`. Inline Markdown goes through `tableblock.inline_elements` (new `br=False`: `<br>` stays text in prose).
   - Nesting: 2 or more columns past the enclosing item's marker nests a level, so 2- and 4-space docs both work.
@@ -23,11 +23,12 @@ Implemented and unit-tested; the live probe (below) is pending.
 - Downstream: disky's `nominal.py` posts `- ` lists through `SlackClient.post`; those now go out as `rich_text` (real bullets) once it bumps thrds, which changes its wire payloads. `rich_lists=False` keeps the old shape.
 - Tests: `tests/test_richblocks.py` (identity and convergence by shape, exact elements for nesting / quote / fence, `has_list`), `tests/test_slack_rich_lists.py` (post / edit payloads, read-back, chrome, the switch, `canonical`, `sync` convergence, the linked bullet), `tests/test_versions.py::test_item_levels`, `tests/test_rewrite.py::test_substitute_keeps_rich_text_with_a_list`, and TS tests for both renderers.
 
-Pending (live probe in a self-DM):
-- Slack accepts the blocks as sent (`language`, `offset`, `indent`) and stores them so read-back is byte-identical.
-- How Slack numbers an ordered list continued after a nested one: Slack's own `markdown` translation (`tests/fixtures/slack-rich/r01`) stored the continuation with no `offset`, so clients may continue the count themselves, and `offset` would then double it.
-- Whether a message whose only blocks are `rich_text` keeps Slack's Edit button.
-- The composer's own JSON for a nested list, as a fixture to compare against.
+Live probe (2026-12-21, in a self-DM; records in `tests/fixtures/slack-rich-lists/`, written by its `probe.py` with workspace ids scrubbed):
+- Slack stores the blocks as sent, adding only `indent: 0` on top-level lists, `unicode` on emoji and `block_id`s on table cells; `language` and `offset` are kept. Read-back equals `canonical()` for every probe (for `l01` that's `:tada:` coming back as 🎉).
+- The web client draws them as its own lists (`p-rich_text_list`, the composer's markup), nested by `data-indent`. It folds sibling lists into one nested tree, so an ordered list continued after a nested one counts on (3) whether it was sent with `offset` (`l01`) or without (`l04`): `offset` doesn't double the count. A list starting at 3 (`l02`) renders as `<ol start=3>`.
+- A message whose only block is `rich_text` (`l03`) still has Edit message in its menu.
+
+Pending: the composer's own JSON for a nested list (`probe.py capture`), and how the mobile clients number a continued list.
 
 ## Problem
 

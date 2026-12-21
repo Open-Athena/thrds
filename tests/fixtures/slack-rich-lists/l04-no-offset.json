@@ -1,0 +1,166 @@
+{
+  "name": "l04-no-offset",
+  "steps": [
+    {
+      "method": "chat.postMessage",
+      "request": {
+        "channel": "D0ID1",
+        "text": "first, second, nested, third",
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_list",
+                "style": "ordered",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "first"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "second"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text_list",
+                "style": "bullet",
+                "indent": 1,
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "nested"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "rich_text_list",
+                "style": "ordered",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "third, sent without offset"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "ok": true,
+        "ts": "1797851228.641999",
+        "channel": "D0ID1"
+      },
+      "stored": {
+        "user": "U0ID2",
+        "type": "message",
+        "ts": "1797851228.641999",
+        "bot_id": "B0ID3",
+        "app_id": "A0ID4",
+        "text": "first, second, nested, third",
+        "team": "T0ID5",
+        "bot_profile": {
+          "id": "B0ID3",
+          "deleted": false,
+          "name": "thrds",
+          "updated": 1797824357,
+          "app_id": "A0ID4",
+          "icons": {
+            "image_36": "https://a.slack-edge.com/da4d87e/img/hermes-workflow-builder/babybots/WB-Bot-Blue@2x.png",
+            "image_48": "https://a.slack-edge.com/da4d87e/img/hermes-workflow-builder/babybots/WB-Bot-Blue@2x.png",
+            "image_72": "https://a.slack-edge.com/da4d87e/img/hermes-workflow-builder/babybots/WB-Bot-Blue@2x.png"
+          },
+          "team_id": "T0ID5"
+        },
+        "blocks": [
+          {
+            "type": "rich_text",
+            "block_id": "6GIwX",
+            "elements": [
+              {
+                "type": "rich_text_list",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "first"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "second"
+                      }
+                    ]
+                  }
+                ],
+                "style": "ordered",
+                "indent": 0
+              },
+              {
+                "type": "rich_text_list",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "nested"
+                      }
+                    ]
+                  }
+                ],
+                "style": "bullet",
+                "indent": 1
+              },
+              {
+                "type": "rich_text_list",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "third, sent without offset"
+                      }
+                    ]
+                  }
+                ],
+                "style": "ordered",
+                "indent": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
