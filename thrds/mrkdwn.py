@@ -28,7 +28,8 @@ Handled today:
 Intentionally not handled:
 
 - Backticks: same in both.
-- Bulleted lists (``- item``): Slack renders ``-`` bullets fine as-is.
+- Lists (``- item``): mrkdwn has none, and Slack shows ``- item`` with a literal hyphen. A message with a list goes out
+  as ``rich_text`` blocks instead (`thrds.richblocks`); here a list only reaches the ``text`` fallback.
 """
 from __future__ import annotations
 

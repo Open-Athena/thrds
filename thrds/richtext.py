@@ -189,7 +189,7 @@ def _preformatted(el: dict) -> str:
 
 
 def _quote(el: dict) -> str:
-    body = ''.join(_leaf(c) for c in _unlink(el.get('elements', [])))
+    body = _section(el)
     return '\n'.join(f'> {line}' if line else '>' for line in body.split('\n'))
 
 
@@ -252,7 +252,7 @@ def render_elements(elements: list[dict]) -> str:
     """Markdown for one ``rich_text`` block's ``elements``: a message's, or a ``table`` cell's."""
     out: list[str] = []
     prev: str | None = None
-    for el in elements:
+    for n, el in enumerate(elements):
         kind = el.get('type')
         # A list or fenced block starts a line of its own, and Slack emits
         # a nested list as a *sibling* block rather than a child — so
@@ -264,10 +264,15 @@ def render_elements(elements: list[dict]) -> str:
         if prev in _LAZY and kind not in _BLOCK_LEVEL:
             # Text on the line after a list item or quote would continue it in Markdown ("lazy continuation"), where
             # Slack shows a paragraph of its own: start it after a blank line. Slack's own line break before it
-            # (a leading `\n`) is that break; a section of only newlines adds nothing.
-            text = text.lstrip('\n')
-            if not text:
+            # (a leading `\n`) is that break, and a lone `\n` section adds nothing. Two or more newlines alone before
+            # another list, quote or fence are the blank line `thrds.richblocks` sends there.
+            stripped = text.lstrip('\n')
+            if not stripped:
+                following = elements[n + 1].get('type') if n + 1 < len(elements) else None
+                if text.count('\n') >= 2 and following in _BLOCK_LEVEL:
+                    out.append('\n\n')
                 continue
+            text = stripped
             out.append('\n\n')
         out.append(text)
         prev = kind

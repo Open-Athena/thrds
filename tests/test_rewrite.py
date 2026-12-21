@@ -365,6 +365,25 @@ def test_substitute_renames_emoji_elements_in_non_rich_text_blocks():
     ])
 
 
+def test_substitute_keeps_rich_text_with_a_list():
+    """Slack can't re-derive a list from ``text`` (it shows ``- item`` as a literal hyphen), so ``rich_text`` holding a
+    ``rich_text_list`` is substituted, not dropped; ``rich_text`` without one still is."""
+    item = {"type": "rich_text_section", "elements": [{"type": "emoji", "name": "old"}, {"type": "text", "text": " :old: done"}]}
+    listed = Found("C1", "1.0", None, Content("- :old: done", blocks=[
+        {"type": "rich_text", "elements": [{"type": "rich_text_list", "style": "bullet", "elements": [item]}]},
+    ]), ours=True, last=True)
+    plain = Found("C1", "2.0", None, Content(":old: done", blocks=[
+        {"type": "rich_text", "elements": [item]},
+    ]), ours=True, last=True)
+    render = substitute({":old:": ":new:"})
+    assert [render(listed), render(plain)] == [
+        Desired("- :new: done", blocks=[{"type": "rich_text", "elements": [{"type": "rich_text_list", "style": "bullet", "elements": [
+            {"type": "rich_text_section", "elements": [{"type": "emoji", "name": "new"}, {"type": "text", "text": " :new: done"}]},
+        ]}]}]),
+        Desired(":new: done"),
+    ]
+
+
 def test_sender_changes_repost_only_where_slack_allows(ch):
     ch.add("6.0", "newest", files=[{"id": "F1"}])
     ch.add("6.1", "last reply", thread_ts="2.0")

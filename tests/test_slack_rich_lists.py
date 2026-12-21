@@ -1,0 +1,137 @@
+"""Messages with Markdown lists through `SlackClient` (`specs/slack-rich-text-lists.md`): `post` / `edit` send
+their prose as ``rich_text`` blocks (real bullets), `_message_markdown` reads them back exactly, and `core.sync`
+converges on `SlackClient.canonical`."""
+from __future__ import annotations
+
+from thrds.core import ActionType, Thread, sync
+from thrds.slack import SlackClient
+from thrds.richblocks import block
+
+from tests.test_slack_tables import FOOTER, TABLE, TABLE_BLOCK, _FakeSlackClient, section
+
+CARD = 'https://example.com/card.png'
+IMAGE = {'type': 'image', 'image_url': CARD, 'alt_text': 'card'}
+LIST = 'Plan:\n- **one**\n    - two, [link](https://example.com/2)\n- three'
+WIRE = 'Plan:\n- *one*\n    - two, <https://example.com/2|link>\n- three'
+
+
+def read_back(client: _FakeSlackClient, ts: str) -> str:
+    return SlackClient._message_markdown(client.messages[ts])
+
+
+def test_post_sends_a_list_as_rich_text_and_reads_it_back():
+    client = _FakeSlackClient()
+    ts = client.post(LIST).id
+    data = client.payload('chat.postMessage')
+    assert (data['text'], data['blocks']) == (WIRE, [block(LIST)])
+    assert read_back(client, ts) == LIST
+
+
+def test_post_list_with_a_table_and_an_image():
+    client = _FakeSlackClient()
+    content = f'Before:\n- a\n\n{TABLE}\n\nAfter:\n1. b\n\n![card]({CARD})'
+    ts = client.post(content).id
+    assert client.payload('chat.postMessage')['blocks'] == [block('Before:\n- a'), TABLE_BLOCK, block('After:\n1. b'), IMAGE]
+    assert read_back(client, ts) == content
+
+
+def test_prose_without_a_list_beside_a_list_is_rich_text_too():
+    """A message doesn't switch between ``section`` and ``rich_text``: every prose segment goes as ``rich_text``."""
+    client = _FakeSlackClient()
+    client.post(f'No list here.\n\n{TABLE}\n\n- a list')
+    assert client.payload('chat.postMessage')['blocks'] == [block('No list here.'), TABLE_BLOCK, block('- a list')]
+
+
+def test_no_list_is_plain_text_as_before():
+    client = _FakeSlackClient()
+    client.post('Just *text* - with a hyphen.')
+    data = client.payload('chat.postMessage')
+    assert (data['text'], 'blocks' in data) == ('Just _text_ - with a hyphen.', False)
+
+
+def test_switch_off_sends_mrkdwn():
+    client = _FakeSlackClient(rich_lists=False)
+    client.post(LIST)
+    data = client.payload('chat.postMessage')
+    assert (data['text'], 'blocks' in data) == (WIRE, False)
+    assert client.canonical('* a\n  * b') == '* a\n  * b'
+
+
+def test_switch_reads_the_env(monkeypatch):
+    monkeypatch.setenv('THRDS_RICH_LISTS', '0')
+    assert _FakeSlackClient().rich_lists is False
+    monkeypatch.setenv('THRDS_RICH_LISTS', '1')
+    assert _FakeSlackClient().rich_lists is True
+
+
+def test_raw_does_not_lift():
+    client = _FakeSlackClient()
+    client.post('- a', raw=True)
+    data = client.payload('chat.postMessage')
+    assert (data['text'], 'blocks' in data) == ('- a', False)
+
+
+def test_edit_adds_and_then_clears_rich_text():
+    client = _FakeSlackClient()
+    ts = client.post('Plain.').id
+    client.edit(ts, LIST)
+    assert client.payload('chat.update')['blocks'] == [block(LIST)]
+    client.edit(ts, 'Plain again.')
+    data = client.payload('chat.update')
+    assert (data['text'], data['blocks']) == ('Plain again.', [])
+
+
+# --- staging chrome ---
+
+def test_draft_chrome_is_a_section_after_the_rich_text():
+    client = _FakeSlackClient()
+    client._chrome_by_content = {LIST: FOOTER}
+    ts = client.post(LIST).id
+    data = client.payload('chat.postMessage')
+    assert data['blocks'] == [block(LIST), section(FOOTER)]
+    assert data['text'] == f'{WIRE}\n\n{FOOTER}'
+    assert read_back(client, ts) == LIST
+    assert client._live_chrome(ts) == (FOOTER, False)
+
+
+def test_finalized_chrome_is_a_context_after_everything():
+    client = _FakeSlackClient()
+    content = f'{LIST}\n\n![card]({CARD})'
+    client._chrome_by_content = {content: FOOTER}
+    client._finalized_content = {content}
+    ts = client.post(content).id
+    assert client.payload('chat.postMessage')['blocks'] == [
+        block(LIST),
+        IMAGE,
+        {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': FOOTER}]},
+    ]
+    assert read_back(client, ts) == content
+    assert client._live_chrome(ts) == (FOOTER, True)
+
+
+# --- canonical / sync ---
+
+def test_canonical():
+    client = _FakeSlackClient()
+    assert client.canonical('* a\n  * b\n\n![card](https://example.com/card.png)') == '- a\n    - b\n\n![card](https://example.com/card.png)'
+    assert client.canonical(f'- a\n\n{TABLE}') == f'- a\n\n{TABLE}'
+    assert client.canonical('No list: [x.io](http://x.io).') == 'No list: x.io.'
+
+
+def test_sync_converges_on_other_list_spellings():
+    client = _FakeSlackClient()
+    loose = '* a\n\n* b\n  * c'
+    tight = '- a\n- b\n    - c'
+    first = sync(client, Thread(messages=[loose, LIST]))
+    assert [a.type for a in first.actions] == [ActionType.POST, ActionType.POST]
+    op = first.message_ids[0]
+    assert [m.content for m in client.list_messages(op)] == [tight, LIST]
+    for content in (loose, tight):
+        assert [a.type for a in sync(client, Thread(messages=[content, LIST]), thread_id=op).actions] == [ActionType.SKIP, ActionType.SKIP]
+    changed = tight.replace('c', 'd')
+    assert [a.type for a in sync(client, Thread(messages=[changed, LIST]), thread_id=op).actions] == [ActionType.EDIT, ActionType.SKIP]
+
+
+def test_linked_summary_bullet_is_markdown():
+    from thrds.linked import Section
+    assert SlackClient._bullet(Section(title='T', summary='s', body='b'), 'https://e.com/1') == '- **[T](https://e.com/1)** — s'

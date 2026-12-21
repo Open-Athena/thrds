@@ -323,6 +323,27 @@ def test_parse_blocks():
     ]
 
 
+def test_item_levels():
+    """Items carry their nesting level (Slack shows it as indentation), counted as `thrds.richblocks` nests: 2+ columns
+    past the enclosing item. A level change is an edit; with whitespace ignored, the marker's indentation alone isn't."""
+    md = '- a\n  - b\n      - c\n  - b2\n- d\n\nPara\n\n    - e'
+    assert [(b.kind, b.level) for b in parse_blocks(md)] == [
+        ('item', 0), ('item', 1), ('item', 2), ('item', 1), ('item', 0), ('para', 0), ('item', 0),
+    ]
+    [flat] = parse_blocks('- x')
+    [nested] = parse_blocks('- a\n    - x')[1:]
+    [spaced] = parse_blocks('    - x')
+    assert (flat.key() == nested.key(), flat.key() == spaced.key(), flat.key(ws=True) == spaced.key(ws=True)) == (False, True, False)
+    assert block_diff(flat, nested) == {'op': 'edit', 'kind': 'item', 'level': [0, 1], 'segs': [
+        {'op': 'eq', 'type': 'text', 'text': '    - ', 'prefix': True},
+        {'op': 'eq', 'type': 'text', 'text': 'x'},
+    ]}
+    assert block_diff(None, nested) == {'op': 'ins', 'kind': 'item', 'level': 1, 'segs': [
+        {'op': 'ins', 'type': 'text', 'text': '    - ', 'prefix': True},
+        {'op': 'ins', 'type': 'text', 'text': 'x'},
+    ]}
+
+
 def test_emoji_carry_unicode():
     assert parse_blocks('Ship it :tada:')[0].els == [
         {'type': 'text', 'text': 'Ship it '},

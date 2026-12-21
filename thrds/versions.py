@@ -235,8 +235,9 @@ class Block:
     """One block of a message, as Slack shows it.
 
     - Prose (``para``, ``item``, ``heading``, ``quote``): ``els``, its inline Markdown as ``rich_text`` elements
-      (`tableblock.inline_elements`), standard emoji carrying their ``unicode``; ``prefix`` is the literal marker
-      Slack shows as typed (``- ``, ``1. ``, ``## ``), empty for a paragraph or quote.
+      (`tableblock.inline_elements`), standard emoji carrying their ``unicode``; ``prefix`` is the marker as typed
+      (``- ``, ``1. ``, ``## ``), empty for a paragraph or quote. Slack shows a heading's literally, and an item's as
+      a bullet or number (`thrds.richblocks`) at nesting ``level``.
     - ``code``: ``lang`` and ``lines``.
     - ``table``: ``rows`` (header first) of cell Markdown, and ``aligns``.
     - ``image``: ``url`` and ``alt``.
@@ -247,6 +248,7 @@ class Block:
     kind: str
     md: str
     prefix: str = ''
+    level: int = 0
     els: list[dict] = field(default_factory=list)
     lang: str = ''
     lines: list[str] = field(default_factory=list)
@@ -263,7 +265,9 @@ class Block:
         return self._keys[ws]
 
     def _key(self, ws: bool) -> str:
-        if self.kind in PROSE_KINDS:
+        if self.kind == 'item':
+            body = [self.prefix if ws else self.prefix.strip(), self.level, [k for _, k in _tokens(self.els, ws=ws)]]
+        elif self.kind in PROSE_KINDS:
             body = [self.prefix, [k for _, k in _tokens(self.els, ws=ws)]]
         elif self.kind == 'code':
             body = [self.lang, self.lines if ws else [line.rstrip() for line in self.lines]]
@@ -318,6 +322,8 @@ def _prose(kind: str, text: str, prefix: str = '') -> Block:
 def _prose_blocks(text: str) -> list[Block]:
     lines = text.split('\n')
     out: list[Block] = []
+    # Indents of the items enclosing the current one, for its nesting level (as `thrds.richblocks` nests them).
+    stack: list[int] = []
     i = 0
 
     def starts_block(line: str) -> bool:
@@ -370,6 +376,14 @@ def _prose_blocks(text: str) -> list[Block]:
                 j += 1
             block = _prose('item', '\n'.join(body), prefix=f'{m.group(1)}{m.group(2)} ')
             block.md = '\n'.join(lines[i:j])
+            indent = len(m.group(1).expandtabs(4))
+            if not out or out[-1].kind != 'item':
+                stack = []
+            while stack and indent < stack[-1]:
+                stack.pop()
+            if not stack or indent >= stack[-1] + 2:
+                stack.append(indent)
+            block.level = len(stack) - 1
             out.append(block)
             i = j
             continue
@@ -827,8 +841,9 @@ def _image(b: Block | None) -> dict | None:
 
 
 def block_diff(a: Block | None, b: Block | None, ws: bool = False) -> dict:
-    """One block's change (``op``: ``same``, ``edit``, ``ins``, ``del``) with what renders it: prose ``segs``, code
-    ``lines``, a ``table``, or an image's ``a`` / ``b``."""
+    """One block's change (``op``: ``same``, ``edit``, ``ins``, ``del``) with what renders it: prose ``segs`` (an
+    item's nesting ``level`` too, ``[before, after]`` when it changed), code ``lines``, a ``table``, or an image's ``a`` /
+    ``b``."""
     blk = b if b is not None else a
     assert blk is not None
     if a is None:
@@ -838,6 +853,8 @@ def block_diff(a: Block | None, b: Block | None, ws: bool = False) -> dict:
     else:
         op = 'same' if a.key(ws) == b.key(ws) else 'edit'
     out: dict = {'op': op, 'kind': blk.kind}
+    if blk.kind == 'item':
+        out['level'] = [a.level, b.level] if a is not None and b is not None and a.level != b.level else blk.level
     if blk.kind in PROSE_KINDS:
         at = _tokens(a.els, a.prefix, ws) if a is not None else []
         bt = _tokens(b.els, b.prefix, ws) if b is not None else []

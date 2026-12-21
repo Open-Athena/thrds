@@ -178,6 +178,12 @@ def _only_rich_text(blocks: list[dict] | None) -> bool:
     return not blocks or all(b.get("type") == "rich_text" for b in blocks)
 
 
+def _has_list(blocks: list[dict] | None) -> bool:
+    """A ``rich_text_list`` in ``blocks``: what Slack can't re-derive from ``text`` (it shows ``- item`` as a literal
+    hyphen), so an edit that drops the blocks would flatten it."""
+    return any(el.get("type") == "rich_text_list" for b in blocks or [] for el in b.get("elements") or [])
+
+
 def same_content(live: Content, want: Content) -> bool:
     """``live`` (as read) already shows ``want``: compared as Slack stores a message.
 
@@ -1024,10 +1030,10 @@ def substitute(mapping: dict[str, str]) -> Render:
     """A render that replaces each ``mapping`` key with its value, in the text and the blocks.
 
     Blocks that are only ``rich_text`` (Slack's rendering of the text) are
-    dropped, so Slack re-derives them from the new text. Other blocks have
-    their strings substituted, and an ``emoji`` element named ``x`` becomes
-    ``y`` when ``:x:`` maps to ``:y:``. A message the mapping doesn't change
-    plans as ``noop``.
+    dropped, so Slack re-derives them from the new text, unless they hold a
+    list, which it can't. Other blocks have their strings substituted, and an
+    ``emoji`` element named ``x`` becomes ``y`` when ``:x:`` maps to ``:y:``.
+    A message the mapping doesn't change plans as ``noop``.
     """
     emoji = {
         k[1:-1]: v[1:-1] for k, v in mapping.items()
@@ -1051,7 +1057,7 @@ def substitute(mapping: dict[str, str]) -> Render:
         return x
 
     def render(f: Found) -> Desired | Skip:
-        blocks = None if _only_rich_text(f.blocks) else sub(f.blocks)
+        blocks = None if _only_rich_text(f.blocks) and not _has_list(f.blocks) else sub(f.blocks)
         return Desired(text=sub_text(f.text), blocks=blocks)
 
     return render

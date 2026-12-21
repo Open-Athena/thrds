@@ -1,5 +1,34 @@
 # Slack: send Markdown lists as real bullets (`rich_text` lists)
 
+## Status
+
+Implemented and unit-tested; the live probe (below) is pending.
+
+- `thrds/richblocks.py` turns a prose segment into one `rich_text` block: list runs → `rich_text_list` siblings (`indent`, `style`, `offset`), `>` quotes → `rich_text_quote`, fences → `rich_text_preformatted` (with `language`, as Slack's own `markdown` translation stores it), paragraphs → `rich_text_section`. Inline Markdown goes through `tableblock.inline_elements` (new `br=False`: `<br>` stays text in prose).
+  - Nesting: 2 or more columns past the enclosing item's marker nests a level, so 2- and 4-space docs both work.
+  - Ordered numbering follows Markdown: a list starts at its first item's number and keeps counting past a nested list (`offset` on the continuation), so `1. 1. 1.` sends as 1, 2, 3.
+  - A top-level item with the other kind of marker after a blank line starts a new list (as in CommonMark), so the blank line between a bullet list and an ordered one survives.
+  - An ordered item interrupts a paragraph only when numbered 1, so a wrapped `2024. was …` line stays text.
+  - Checklists aren't sent as `checklist` lists: `- [ ] x` goes as an item whose text is `[ ] x`, which round-trips exactly.
+- `SlackClient` (`rich_lists`, default from `THRDS_RICH_LISTS`, on): a body with a list anywhere in its prose sends every prose segment as `rich_text` (`_lift_tables` became `_lift_blocks`); tables and images stay `table` / `image` blocks; `text` stays today's mrkdwn. Raw clients and messages without lists are unchanged.
+  - A draft's chrome line is a `section` block after the `rich_text` (as after a closing table), and `_block_by_block` now reads a message with `rich_text` beside a `section` block by block, skipping the section. A finalized thread's chrome stays a `context` block.
+  - `canonical()` for a body with a list is the round trip through its blocks (`richblocks.canonical`, tables through `canonical_table`), so `sync` converges on other spellings in one push.
+- Read-back changes in `thrds/richtext.py`, needed for an exact round trip:
+  - A quote keeps its inline styles (it rendered leaves without emphasis, so `> **b**` read back as `> b`).
+  - A section of two or more newlines alone, between a list or quote and the next list, quote or fence, reads as a blank line. Slack's own break there is a lone `\n`, which still adds nothing, so foreign messages read back as before.
+- Markdown → blocks → Markdown is the identity on the local dialect (`- ` items, 4 spaces per level, numbers in sequence, blank lines between blocks, fence languages). Other spellings converge in one step: `*` / `+` markers, 2-space nesting, loose lists, `1.`-only numbering, `~~~` fences, `_italic_`, `:shortcode:` emoji (read back as the character). Backslash escapes read back unescaped.
+- Linked summaries (`SlackClient._bullet`) are Markdown now, `- **[title](url)** — summary`, so they get real bullets; the mrkdwn fallback is unchanged in effect (`*<url|title>*`).
+- `rewrite`'s `substitute` keeps (substitutes) `rich_text` blocks that hold a `rich_text_list`, rather than dropping them for Slack to re-derive from `text`, which flattened lists to hyphens (the bug observed below).
+- TS (`ts` `3f93f0b`, vendored): `plan-view`'s `RichText` honors `indent` (margin, bullets `disc` / `circle` / `square` by depth) and `offset` (`<ol start>`). The version viewer draws an `item`'s marker as `•` / `◦` / `▪` by its nesting `level` (new in `thrds.versions`' block diff, `[before, after]` when it changed; a level change is an edit) or its number, with a hanging indent. Checked in Chrome on a demo session. `Mrkdwn` still shows `- ` literally, which is right: text without blocks (raw, or `rich_lists` off) shows that way in Slack.
+- Downstream: disky's `nominal.py` posts `- ` lists through `SlackClient.post`; those now go out as `rich_text` (real bullets) once it bumps thrds, which changes its wire payloads. `rich_lists=False` keeps the old shape.
+- Tests: `tests/test_richblocks.py` (identity and convergence by shape, exact elements for nesting / quote / fence, `has_list`), `tests/test_slack_rich_lists.py` (post / edit payloads, read-back, chrome, the switch, `canonical`, `sync` convergence, the linked bullet), `tests/test_versions.py::test_item_levels`, `tests/test_rewrite.py::test_substitute_keeps_rich_text_with_a_list`, and TS tests for both renderers.
+
+Pending (live probe in a self-DM):
+- Slack accepts the blocks as sent (`language`, `offset`, `indent`) and stores them so read-back is byte-identical.
+- How Slack numbers an ordered list continued after a nested one: Slack's own `markdown` translation (`tests/fixtures/slack-rich/r01`) stored the continuation with no `offset`, so clients may continue the count themselves, and `offset` would then double it.
+- Whether a message whose only blocks are `rich_text` keeps Slack's Edit button.
+- The composer's own JSON for a nested list, as a fixture to compare against.
+
 ## Problem
 
 thrds sends a message body as `section` mrkdwn. Markdown list items go out as `- item` text, and `thrds/mrkdwn.py` says "Slack renders `-` bullets fine as-is". It doesn't: Slack shows a literal hyphen. Nested items show as indented hyphens. Real bullets (`•`, then `◦` for nested items) come only from `rich_text_list` blocks, which is what Slack's composer produces.

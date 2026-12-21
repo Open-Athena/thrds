@@ -249,12 +249,12 @@ def _url_end(s: str, start: int, end: int) -> int:
     return end
 
 
-def _inline(s: str, styles: frozenset[str]) -> list[dict]:
+def _inline(s: str, styles: frozenset[str], patterns: list[tuple[str, re.Pattern]] = _INLINE) -> list[dict]:
     out: list[dict] = []
     pos = 0
     while pos < len(s):
         best: tuple[str, re.Match] | None = None
-        for kind, rx in _INLINE:
+        for kind, rx in patterns:
             m = rx.search(s, pos)
             if m is not None and (best is None or m.start() < best[1].start()):
                 best = (kind, m)
@@ -297,20 +297,24 @@ def _inline(s: str, styles: frozenset[str]) -> list[dict]:
             else:
                 out.append({'type': 'emoji', 'name': name})
         else:
-            out.extend(_inline(m.group(1), styles | set(_EMPHASIS[kind])))
+            out.extend(_inline(m.group(1), styles | set(_EMPHASIS[kind]), patterns))
         pos = end
     if pos < len(s):
         out.append(_text(s[pos:], styles))
     return out
 
 
-def inline_elements(md: str) -> list[dict]:
+# `_INLINE` without ``<br>``: in a message's prose (`thrds.richblocks`) a line break is a newline, and ``<br>`` is text.
+_INLINE_PROSE = [(kind, rx) for kind, rx in _INLINE if kind != 'br']
+
+
+def inline_elements(md: str, *, br: bool = True) -> list[dict]:
     """Inline Markdown as ``rich_text_section`` elements: ``**bold**``, ``*italic*`` / ``_italic_``, ``~~strike~~``,
     `` `code` ``, links (``[text](url)``, ``<url>``, bare URLs), ``<@U…>`` / ``<#C…>`` / ``<!here>`` mentions,
-    ``:emoji:`` (standard) and ``![:name:](file)`` (custom), ``<br>`` line breaks and backslash escapes. Adjacent text
-    runs with the same style are merged."""
+    ``:emoji:`` (standard) and ``![:name:](file)`` (custom), ``<br>`` line breaks (unless ``br`` is false) and backslash
+    escapes. Adjacent text runs with the same style are merged."""
     merged: list[dict] = []
-    for el in _inline(md, frozenset()):
+    for el in _inline(md, frozenset(), _INLINE if br else _INLINE_PROSE):
         prev = merged[-1] if merged else None
         if prev is not None and el['type'] == 'text' == prev['type'] and el.get('style') == prev.get('style'):
             merged[-1] = {**prev, 'text': prev['text'] + el['text']}
