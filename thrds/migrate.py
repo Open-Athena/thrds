@@ -97,15 +97,16 @@ def validate_prod_threads(state: SessionState) -> None:
             )
 
 
-def _prod_placement(state: SessionState, slug: str) -> tuple[str, str] | None:
-    """``(channel, ts)`` where ``slug`` was posted to prod, or None if it wasn't.
+def _prod_placement(state: SessionState, slug: str, preamble: bool = False) -> tuple[str, str] | None:
+    """``(channel, ts)`` where ``slug`` was posted to prod, or None if it wasn't. The preamble's placements are in
+    ``prod_preamble_ts``.
 
     Raises when a slug was posted to more than one prod channel: the per-thread
     model gives each thread exactly one destination, so there is no faithful
     single target to migrate such a thread to. Better to stop and let a human
     decide than to silently drop one of the placements.
     """
-    placements = [
+    placements = sorted(state.prod_preamble_ts.items()) if preamble else [
         (channel, by_slug[slug])
         for channel, by_slug in sorted(state.prod_threads.items())
         if slug in by_slug
@@ -126,6 +127,7 @@ def _entry_for(
     state: SessionState,
     slug: str,
     default_target: ThreadTarget | None,
+    preamble: bool = False,
 ) -> ThreadEntry:
     """Build the :class:`ThreadEntry` for ``slug`` from legacy state.
 
@@ -134,18 +136,21 @@ def _entry_for(
     default. Anything else migrates as ``draft`` and inherits
     ``default_target`` (which may be None, leaving it to the session-level
     ``prod_channel`` fallback in :meth:`SessionState.target_for`).
+
+    The ``preamble``'s ts are in their own legacy fields, ``staging_preamble_ts`` and ``prod_preamble_ts``.
     """
-    placement = _prod_placement(state, slug)
+    staging_ts = state.staging_preamble_ts if preamble else state.staging_threads.get(slug)
+    placement = _prod_placement(state, slug, preamble)
     if placement is not None:
         channel, posted_ts = placement
         return ThreadEntry(
-            staging_ts=state.staging_threads.get(slug),
+            staging_ts=staging_ts,
             target=ThreadTarget(channel=channel),
             state='posted',
             posted_ts=posted_ts,
         )
     return ThreadEntry(
-        staging_ts=state.staging_threads.get(slug),
+        staging_ts=staging_ts,
         target=default_target,
         state='draft',
     )
@@ -200,7 +205,7 @@ def plan_migration(
             slug=PREAMBLE_SLUG,
             filename=thread_filename(PREAMBLE_INDEX, PREAMBLE_SLUG),
             text=serialize_thread(preamble_thread),
-            entry=_entry_for(state, PREAMBLE_SLUG, default_target),
+            entry=_entry_for(state, PREAMBLE_SLUG, default_target, preamble=True),
         ))
 
     for i, thread in enumerate(doc.threads, start=1):

@@ -118,6 +118,37 @@ def test_plan_carries_staging_ts_into_entry():
     )
 
 
+def test_plan_carries_the_preambles_staging_ts():
+    """A one-doc session keeps the preamble's ts in its own field; dropping it would make the next push post the
+    preamble again, stranding the old message."""
+    state = SessionState.new(staging_preamble_ts='0.1')
+    plan = plan_migration(_doc(('a', ['A.']), preamble='Header.'), state, 'd.md')
+    assert plan.threads_map['preamble'] == ThreadEntry(staging_ts='0.1', target=None, state='draft')
+
+
+def test_plan_posted_preamble_migrates_as_posted():
+    """Otherwise `promote` would post it to prod a second time."""
+    state = SessionState.new(staging_preamble_ts='0.1', prod_preamble_ts={'C0P': '0.2'})
+    plan = plan_migration(_doc(('a', ['A.']), preamble='Header.'), state, 'd.md')
+    assert plan.threads_map['preamble'] == ThreadEntry(
+        staging_ts='0.1',
+        target=ThreadTarget(channel='C0P'),
+        state='posted',
+        posted_ts='0.2',
+    )
+
+
+def test_plan_preamble_posted_to_two_channels_raises():
+    state = SessionState.new(prod_preamble_ts={'C0A': '1.1', 'C0B': '2.2'})
+    with pytest.raises(ValueError) as e:
+        plan_migration(_doc(('a', ['A.']), preamble='Header.'), state, 'd.md')
+    assert str(e.value) == (
+        "Thread 'preamble' was posted to multiple prod channels (C0A, C0B); "
+        "the per-thread model allows one destination per thread — "
+        "split it into separate threads before migrating"
+    )
+
+
 def test_plan_posted_thread_migrates_as_posted_with_pinned_target():
     state = SessionState.new(
         staging_threads={'a': '1.1'},
