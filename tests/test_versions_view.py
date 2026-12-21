@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import closing
 import threading
 import urllib.error
 import urllib.request
@@ -12,8 +13,9 @@ from click.testing import CliRunner
 
 from thrds.cli import slack_cli
 from thrds.versions import Session
-from thrds.versions_view import serve
-from tests.test_versions import build_demo
+from thrds.richblocks import block
+from thrds.versions_view import messages_json, serve
+from tests.test_versions import Repo, _threads, build_demo
 
 
 @pytest.fixture(scope='module')
@@ -80,6 +82,45 @@ def test_snapshot_renders_every_block_unchanged(repo, server):
             ('same', [[{'op': 'eq', 'type': 'text', 'text': 'Beta OP.'}]]),
             ('same', [[{'op': 'eq', 'type': 'text', 'text': 'Beta reply.'}]]),
         ],
+    )
+
+
+def _msg(md: str, wire: str | None = None, ids: list[str] | None = None) -> dict:
+    payload = {'text': wire or md, 'unfurl_links': False, 'unfurl_media': False}
+    return {'md': md, 'sender': None, 'icon': None, 'ids': ids or [], 'payload': payload}
+
+
+def test_messages_carry_markdown_and_the_slack_payload(repo, server):
+    """Each message as stored, and as `post` would send it; `me` is the session repo's git user."""
+    status, body = _json(f'{server}/api/messages/{repo.shas[4]}')
+    assert (status, body) == (200, {
+        'sha': repo.shas[4], 'platform': 'slack', 'me': 'Test', 'emoji': {}, 'unicode': {},
+        'threads': [
+            {'slug': 'preamble', 'file': '00-preamble.md', 'state': 'draft', 'target': None, 'messages': [
+                _msg('Intro line.'),
+            ]},
+            {'slug': 'beta', 'file': '01-beta.md', 'state': 'draft', 'target': None, 'messages': [
+                _msg('Beta OP.'),
+                _msg('Beta reply.'),
+            ]},
+            {'slug': 'alpha', 'file': '02-alpha.md', 'state': 'posted', 'target': '#general', 'messages': [
+                _msg('Alpha OP with a [link](https://a.example/two).', 'Alpha OP with a <https://a.example/two|link>.', ['prod:1.1']),
+                _msg('Alpha reply one, revised.', ids=['prod:1.2']),
+            ]},
+        ],
+    })
+
+
+def test_messages_name_the_emoji_a_payload_uses(tmp_path):
+    """A list goes out as `rich_text`; its standard emoji get characters, and a custom one keeps its file."""
+    r = Repo(tmp_path)
+    md = 'Plan :tada:\n- one ![:custom:](emoji-custom.png)'
+    sha = r.commit('thrds: init', {'thrds.yml': _threads({'plan': {'state': 'draft'}}), '01-plan.md': f'{md}\n'})
+    with closing(Session(r.d)) as session:
+        body = messages_json(session, sha)
+    payload = {'text': 'Plan :tada:\n- one :custom:', 'unfurl_links': False, 'unfurl_media': False, 'blocks': [block(md)]}
+    assert (body['emoji'], body['unicode'], body['threads'][0]['messages']) == (
+        {'custom': 'emoji-custom.png'}, {'tada': '🎉'}, [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'payload': payload}],
     )
 
 

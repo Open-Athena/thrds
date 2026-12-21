@@ -10,16 +10,24 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
 
-from tests.test_versions import build_demo  # noqa: E402
+from tests.test_versions import Repo, _threads, build_demo  # noqa: E402
 from thrds.versions import Session, block_diff, parse_blocks  # noqa: E402
+from thrds.versions_view import messages_json  # noqa: E402
 
 TABLE_A = '| name | n |\n|---|---|\n| x | 1 |\n| y | 2 |'
 TABLE_B = '| name | n |\n|---|---|\n| x | 1 |\n| y | 3 |\n| z | 4 |'
+# A thread with the shapes the `slack` and `blocks` views draw: a standard and a custom emoji, a nested list, a table,
+# and another person's reply.
+RICH = (
+    'Plan :tada: for the week\n\n+++\n\nSteps:\n- one ![:custom:](emoji-custom.png)\n    - nested\n- two\n\n'
+    f'{TABLE_A}\n\n+++ @alice\n\nLooks good.\n\n+++\n\nThanks!\n'
+)
 
 
 def main(out_dir: str) -> None:
@@ -32,9 +40,19 @@ def main(out_dir: str) -> None:
                 'diff': session.diff(repo.shas[1], repo.shas[2]),
                 'table': block_diff(parse_blocks(TABLE_A)[0], parse_blocks(TABLE_B)[0]),
                 'timeline': session.timeline(),
+                'messages': {'a': messages_json(session, repo.shas[1]), 'b': messages_json(session, repo.shas[2])},
             }
         finally:
             session.close()
+        (Path(d) / 'rich').mkdir()
+        rich = Repo(Path(d) / 'rich')
+        sha = rich.commit('thrds: init rich', {'thrds.yml': _threads({'plan': {'state': 'draft'}}), '01-plan.md': RICH})
+        with closing(Session(rich.d)) as session:
+            data['rich'] = messages_json(session, sha)
+        text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+        for k, sha in enumerate(rich.shas):
+            text = text.replace(sha, 'f' * 40)
+        data = json.loads(text)
         text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
         for k, sha in enumerate(repo.shas):
             text = text.replace(sha, f'{k:x}' * 40)

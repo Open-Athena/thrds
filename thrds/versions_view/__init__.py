@@ -7,6 +7,9 @@ Endpoints, all read-only:
 - ``GET /api/revisions``: ``{"session", "revisions": [{sha, parent, time, author, message, kind, refs, summary}]}``,
   newest first.
 - ``GET /api/snapshot/<sha>``: ``{"sha", "layout", "threads", "emoji"}``, every block rendered unchanged.
+- ``GET /api/messages/<sha>``: ``{"sha", "platform", "me", "emoji", "unicode", "threads": [{slug, file, state, target,
+  messages: [{md, sender, icon, ids, payload}]}]}``, each message as stored and, on a Slack session, as `post` would
+  send it (`messages_json`).
 - ``GET /api/diff?b=<sha>[&a=<sha>][&ws=1]``: `thrds.versions.diff` (``a`` defaults to ``b``'s first parent).
 - ``GET /api/lines?b=<sha>[&a=<sha>]``: ``{"files": [{a, b, patch}]}``, the raw per-file unified diffs.
 - ``GET /api/history?sha=<sha>&slug=<slug>&i=<index>``: ``{"versions": […]}``, one message's versions.
@@ -19,10 +22,15 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import re
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import emoji as emoji_lib
+
+from ..slack import SlackClient
 from ..versions import Session, VersionsError, diff, resolve
 
 # The preview server's 3077 and `rewrite review`'s 3078, plus one.
@@ -44,6 +52,60 @@ def snapshot_json(session: Session, sha: str) -> dict:
     snap = session.snapshot(sha)
     d = diff(snap, snap)
     return {"sha": sha, "layout": snap.layout, "threads": d["threads"], "emoji": d["emoji"]}
+
+
+_EMOJI_NAME = re.compile(r":([a-z0-9_+'-]+):")
+
+
+def _emoji_names(o: object) -> set[str]:
+    """The emoji ``o`` (a payload) names: ``emoji`` elements, and ``:name:`` in its text."""
+    if isinstance(o, dict):
+        own = {o['name']} if o.get('type') == 'emoji' and isinstance(o.get('name'), str) else set()
+        return own.union(*(_emoji_names(v) for v in o.values()))
+    if isinstance(o, list):
+        return set().union(*(_emoji_names(v) for v in o))
+    return set(_EMOJI_NAME.findall(o)) if isinstance(o, str) else set()
+
+
+def _git_user(repo: Path) -> str | None:
+    r = subprocess.run(['git', 'config', 'user.name'], cwd=repo, capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
+def messages_json(session: Session, sha: str) -> dict:
+    """The session at ``sha`` message by message, for the viewer's `slack`, `source` and `blocks` views.
+
+    Each message has its Markdown (``md``), ``sender`` and ``icon`` (as in the diff), ``ids`` (``<remote>:<ts>``), and,
+    on a Slack session, ``payload``: the body `SlackClient.post` would send for it (`message_payload`), built offline.
+    Others' replies get one too, though thrds never sends them, so they draw the same way. ``me`` is the session repo's
+    git ``user.name``, which the `slack` view shows on the session's own messages. ``emoji`` maps a custom emoji to its
+    file; ``unicode`` maps each standard emoji a payload names to its character, since Slack's payloads carry only
+    names."""
+    snap = session.snapshot(sha)
+    platform = session.state(sha).get('platform')
+    client = SlackClient(token='', channel='') if platform == 'slack' else None
+    threads = []
+    for t in snap.threads:
+        messages = [
+            {
+                'md': m.md,
+                'sender': m.sender,
+                'icon': m.icon,
+                'ids': list(m.ids),
+                'payload': client.message_payload(m.md) if client is not None and t.error is None else None,
+            }
+            for m in t.messages
+        ]
+        threads.append({'slug': t.slug, 'file': t.file, 'state': t.state, 'target': t.target, 'messages': messages})
+    names = _emoji_names([m['payload'] for t in threads for m in t['messages']])
+    unicode = {
+        n: c for n in sorted(names - set(snap.emoji))
+        if (c := emoji_lib.emojize(f':{n}:', language='alias')) != f':{n}:'
+    }
+    return {
+        'sha': sha, 'platform': platform, 'me': _git_user(session.repo), 'emoji': snap.emoji, 'unicode': unicode,
+        'threads': threads,
+    }
 
 
 def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type[BaseHTTPRequestHandler]:
@@ -83,6 +145,9 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
             elif route.startswith("snapshot/"):
                 sha = resolve(repo, route[len("snapshot/"):])
                 self._json(200, snapshot_json(session, sha), _IMMUTABLE)
+            elif route.startswith("messages/"):
+                sha = resolve(repo, route[len("messages/"):])
+                self._json(200, messages_json(session, sha), _IMMUTABLE)
             elif route == "diff":
                 b = resolve(repo, q["b"])
                 a = resolve(repo, q["a"]) if q.get("a") else None

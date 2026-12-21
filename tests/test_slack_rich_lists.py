@@ -7,6 +7,8 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import pytest
+
 from thrds.core import ActionType, Thread, sync
 from thrds.slack import SlackClient
 from thrds.richblocks import block
@@ -48,6 +50,20 @@ def test_post_sends_a_list_as_rich_text_and_reads_it_back():
     data = client.payload('chat.postMessage')
     assert (data['text'], data['blocks']) == (WIRE, [block(LIST)])
     assert read_back(client, ts) == LIST
+
+
+@pytest.mark.parametrize('content', [
+    LIST,
+    'Plain **prose**, no list.',
+    f'Before:\n- a\n\n{TABLE}\n\nAfter:\n1. b\n\n![card]({CARD})',
+    f'Prose, then an image.\n\n![card]({CARD})',
+])
+def test_message_payload_is_what_post_sends(content):
+    """`message_payload` (what the version viewer shows) is `post`'s body: the request, less its channel."""
+    client = _FakeSlackClient()
+    client.post(content)
+    sent = {k: v for k, v in client.payload('chat.postMessage').items() if k != 'channel'}
+    assert (client.message_payload(content), client.endpoints()) == (sent, ['chat.postMessage'])
 
 
 def test_post_list_with_a_table_and_an_image():

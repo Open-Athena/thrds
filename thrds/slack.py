@@ -1066,23 +1066,7 @@ class SlackClient:
                 "('Also send to channel') only applies to a thread reply."
             )
         content = self._fold_images_into_content(content, images)
-        resolved_raw = raw if raw is not None else self.raw
-        # Raw consumers send wire mrkdwn verbatim — no image or table lifting either.
-        body, image_refs = (content, []) if resolved_raw else split_trailing_images(content)
-        segments = [] if resolved_raw else split_tables(body)
-        tables = any(isinstance(seg, Table) for seg in segments)
-        rich = self._rich(segments)
-        wire = content if resolved_raw else _md_to_slack(_tables_as_text(segments) if tables else body)
-        data: dict = {
-            "channel": self.channel,
-            "text": wire,
-            "unfurl_links": not self._suppress_unfurls,
-            "unfurl_media": not self._suppress_unfurls,
-        }
-        if tables or rich:
-            self._lift_blocks(data, content, wire, segments, image_refs, self.table_wrap if table_wrap is None else table_wrap, rich)
-        else:
-            self._attach_chrome(data, content, wire)
+        data: dict = {"channel": self.channel, **self.message_payload(content, raw=raw, table_wrap=table_wrap)}
         resolved_username = username if username is not None else self.username
         if resolved_username is not None:
             data["username"] = resolved_username
@@ -1114,8 +1098,6 @@ class SlackClient:
                 f"(xoxb-…): Slack ignores `chat.postMessage` sender customization "
                 f"on user (xoxp-…) tokens. Use a bot token, or drop the override."
             )
-        if not (tables or rich) and (image_refs or len(wire) > SLACK_MESSAGE_LIMIT):
-            self._lift_image_blocks(data, image_refs)
         if thread_id is not None:
             data["thread_ts"] = thread_id
             if broadcast:
@@ -1132,6 +1114,31 @@ class SlackClient:
         # Return the ORIGINAL markdown as `content` — that's the local source
         # of truth, and callers (state.py, tests) compare against it directly.
         return Message(id=result["ts"], content=content)
+
+    def message_payload(self, content: str, *, raw: bool | None = None, table_wrap: bool | None = None) -> dict:
+        """The body `post` sends for ``content``: ``text``, ``blocks`` when it has any, and the unfurl flags. No
+        channel, sender, thread or metadata, and nothing is sent; the version viewer shows it (`thrds.versions_view`).
+
+        ``raw`` and ``table_wrap`` override the client's defaults, as on `post`."""
+        resolved_raw = raw if raw is not None else self.raw
+        # Raw consumers send wire mrkdwn verbatim — no image or table lifting either.
+        body, image_refs = (content, []) if resolved_raw else split_trailing_images(content)
+        segments = [] if resolved_raw else split_tables(body)
+        tables = any(isinstance(seg, Table) for seg in segments)
+        rich = self._rich(segments)
+        wire = content if resolved_raw else _md_to_slack(_tables_as_text(segments) if tables else body)
+        data: dict = {
+            "text": wire,
+            "unfurl_links": not self._suppress_unfurls,
+            "unfurl_media": not self._suppress_unfurls,
+        }
+        if tables or rich:
+            self._lift_blocks(data, content, wire, segments, image_refs, self.table_wrap if table_wrap is None else table_wrap, rich)
+        else:
+            self._attach_chrome(data, content, wire)
+            if image_refs or len(wire) > SLACK_MESSAGE_LIMIT:
+                self._lift_image_blocks(data, image_refs)
+        return data
 
     def edit(
         self,

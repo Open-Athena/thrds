@@ -1163,6 +1163,10 @@ class Session:
                 return data if isinstance(data, dict) else {}
         return {}
 
+    def state(self, sha: str) -> dict:
+        """``thrds.yml`` (or legacy ``thrds.json``) at commit ``sha``; empty when the tree has neither."""
+        return {} if sha == EMPTY_TREE else self._state(sha, self.git.tree(sha))
+
     def snapshot(self, sha: str) -> Snapshot:
         """The session at commit ``sha``. A session whose ``thrds.yml`` isn't tracked (capture) finds its doc by
         ``doc_hint``; a tree with neither thread files nor a known doc, but exactly one ``.md``, uses that."""

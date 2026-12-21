@@ -6,7 +6,16 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 
 - **Done**: `-H/--host` (below), and the revision-switch crash (`ts` `e294609`, bundle vendored on `py`; checked in Chrome 159 on a demo session: switching revisions keeps the page, no console errors).
 - **Done**: GitHub-style highlights (below; `ts` `3b83038`, bundle vendored on `py`).
-- **Not started**: the Slack-like view, and the other ways to draw a revision.
+- **Done** (2026-12-21): the `view` axis, with the Slack-like view, `source` and `blocks`, and the rail as a drawer on phones (`ts` `2b9d123`, bundle vendored on `py`). What was built, and where it differs from the proposal below:
+  - **API**: `GET /api/messages/<sha>` (`thrds.versions_view.messages_json`): each message's Markdown, sender, icon, ids and, on a Slack session, `payload`, the body `post` would send, built offline by `SlackClient.message_payload` (factored out of `post`; `test_message_payload_is_what_post_sends`). Also `me` (the session repo's git `user.name`), custom emoji files, and characters for the standard emoji payloads name. Tests: `test_messages_carry_markdown_and_the_slack_payload`, `test_messages_name_the_emoji_a_payload_uses`.
+  - **`view`** (`?view`, `v` cycles; buttons beside the modes): `compact` (as before), `slack`, `source`, `blocks` (`src/version-view/views.tsx`). They work in `rendered` and `split`. `lines` diffs the files in every view, so the view buttons are disabled there.
+  - **Changes** are marked per message, from the diff's alignment: a bar on the left, green added, red removed, amber edited. In `rendered` the after side shows, with a removed message faded in place and not counted in "N replies". The bars are always on; they don't change how the message itself looks.
+  - **`slack`**: the thread pane (title "Thread" and the target channel), each message's avatar, name and time, "N replies", then the replies, with consecutive messages from one sender grouped as Slack groups them. Bodies are the payload's Block Kit through `plan-view`'s `BlockView`, which now draws `table` blocks. Lato 15px, Slack's light and dark colors. `split` shows a pane per side.
+  - **Names and avatars**: the session's own messages show `me`, others' their `@name` or sender profile; avatars are a sender profile's icon, else an initial on a color picked from the name. Nothing is fetched from Slack, so real names and photos for others are still open (record them at `push` / `pull` if wanted).
+  - **Times** come from a message's prod id, else its staging id; a draft has none.
+  - **Not done**: the channel view (the OP in the channel with its "N replies" row): the thread pane alone shows what readers read.
+  - **Phones** (≤ 760px): one column; the rail opens from a "☰ revisions" button and closes on picking a revision; panes and split sides stack.
+  - **Checked** in Chrome (dark mode) on a session with lists, a table, nested items and an edited reply: `slack` in `rendered` and `split`, `blocks` in `split`, and at 390px wide (in an iframe; the window wouldn't shrink that far). Not checked from a second device.
 
 - **`slck versions -H/--host`** (default `127.0.0.1`) binds another address, e.g. the laptop's tailnet IP, so a phone on the tailnet can open the viewer. Test: `test_serve_binds_the_host_given`.
 - `versions_cli.err` is now a plain function. The old `partial(print, file=sys.stderr)` captured stderr at import, so CliRunner's `r.stderr` never saw it: the trap `cli.err`'s docstring describes.
