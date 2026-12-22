@@ -354,7 +354,7 @@ describe("views: slack, source, blocks", () => {
   });
 
   it("names: a sender's, without its @; else the session's", () => {
-    const m = (sender: string | null): SnapMessage => ({ md: "", sender, icon: null, ids: [], payload: null });
+    const m = (sender: string | null): SnapMessage => ({ md: "", sender, icon: null, ids: [], reactions: [], payload: null });
     expect([nameOf(m("@alice"), "Me"), nameOf(m("Bot profile"), "Me"), nameOf(m(null), "Me"), nameOf(m(null), null)]).toEqual(["alice", "Bot profile", "Me", "you"]);
   });
 

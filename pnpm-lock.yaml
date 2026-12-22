@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       yaml:
-        specifier: ^2
+        specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
       '@floating-ui/react':
