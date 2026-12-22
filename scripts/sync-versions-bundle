@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Vendor the version viewer (built from the `ts` branch) into `thrds/versions_view/dist/`, and write the TS-side
-# fixture of real diff JSON into that checkout, so the viewer is tested against what `thrds.versions` emits.
+# Vendor the version viewer and the diff engine's command (built from the `ts` branch) into
+# `thrds/versions_view/dist/`: the page, and `engine.mjs`, which `slck versions log` / `diff` run through node.
 #
 #   scripts/sync-versions-bundle [<ts-checkout>]
 #
 # Default source: wt/ts. Builds `pnpm build:versions` there, replaces `thrds/versions_view/dist/` wholesale, and
-# writes `thrds/versions_view/BUNDLE_PROVENANCE` (source, commit + dirty flag, build date). Then regenerates the
-# checkout's `tests/fixtures/versions-diff.json` (`scripts/versions_ts_fixtures.py`); a diff there means the diff
-# format moved and the viewer may need to follow.
+# writes `thrds/versions_view/BUNDLE_PROVENANCE` (source, commit + dirty flag, build date).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,10 +26,7 @@ sha="$(git -C "$src" rev-parse HEAD)"
 dirty=""
 [ -n "$(git -C "$src" status --porcelain -- src)" ] && dirty=" (dirty)"
 {
-  echo "source: thrds \`ts\` branch (src/version-view/main.tsx, \`pnpm build:versions\`)"
+  echo "source: thrds \`ts\` branch (src/version-view/main.tsx and src/versions/cli.ts, \`pnpm build:versions\`)"
   echo "commit: $sha$dirty"
   echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } > "$root/thrds/versions_view/BUNDLE_PROVENANCE"
-
-(cd "$root" && python scripts/versions_ts_fixtures.py "$src/tests/fixtures")
-git -C "$src" status --short -- tests/fixtures >&2

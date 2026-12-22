@@ -12,9 +12,11 @@ import pytest
 from click.testing import CliRunner
 
 from thrds.cli import slack_cli
-from thrds.versions import Session
+from thrds.reactions import split as split_reactions
 from thrds.richblocks import block
-from thrds.versions_view import messages_json, serve
+from thrds.slack import SlackClient
+from thrds.versions import Session, engine, raw_json
+from thrds.versions_view import serve
 from tests.test_versions import Repo, _threads, build_demo
 
 
@@ -51,49 +53,20 @@ def _json(url: str) -> tuple[int, dict]:
     return status, json.loads(body)
 
 
-def test_revisions(repo, server):
-    status, body = _json(f'{server}/api/revisions')
-    assert (status, body['session'], [(r['sha'], r['summary']) for r in body['revisions']]) == (200, 'demo', [
-        (repo.shas[5], 'alpha → alpha2'),
-        (repo.shas[4], 'alpha: state draft → posted, target – → #general'),
-        (repo.shas[3], 'beta: moved 02 → 01 · alpha: moved 01 → 02'),
-        (repo.shas[2], 'alpha: 2 messages edited · beta: +1 message'),
-        (repo.shas[1], 'split into per-thread files'),
-        (repo.shas[0], '3 threads: preamble, alpha, beta'),
-    ])
-
-
-def test_diff_defaults_to_the_parent_and_is_immutable_when_both_shas_are_given(repo, server):
-    a, b = repo.shas[1], repo.shas[2]
-    s1, _, cache1, body1 = _get(f'{server}/api/diff?b={b[:7]}')
-    s2, _, cache2, body2 = _get(f'{server}/api/diff?a={a}&b={b}')
-    d = json.loads(body1)
-    assert (s1, s2, cache1, cache2, d['a'], d['b'], d['summary'], body1 == body2) == (
-        200, 200, 'no-store', 'public, max-age=31536000, immutable', a, b,
-        'alpha: 2 messages edited · beta: +1 message', True,
-    )
-
-
-def test_snapshot_renders_every_block_unchanged(repo, server):
-    status, body = _json(f'{server}/api/snapshot/{repo.shas[2]}')
-    beta = body['threads'][2]
-    assert (status, body['layout'], beta['slug'], [(m['op'], [b['segs'] for b in m['blocks']]) for m in beta['messages']]) == (
-        200, 'threads', 'beta', [
-            ('same', [[{'op': 'eq', 'type': 'text', 'text': 'Beta OP.'}]]),
-            ('same', [[{'op': 'eq', 'type': 'text', 'text': 'Beta reply.'}]]),
-        ],
-    )
-
-
 def _msg(md: str, wire: str | None = None, ids: list[str] | None = None) -> dict:
     payload = {'text': wire or md, 'unfurl_links': False, 'unfurl_media': False}
     return {'md': md, 'sender': None, 'icon': None, 'ids': ids or [], 'reactions': [], 'payload': payload}
 
 
-def test_messages_carry_markdown_and_the_slack_payload(repo, server):
+def _messages(r: Repo, sha: str) -> dict:
+    """The engine's ``messages`` at ``sha``: what the viewer's `slack`, `source` and `blocks` views draw."""
+    with closing(Session(r.d)) as s:
+        return json.loads(engine(raw_json(s, r.d.name), 'messages', sha))
+
+
+def test_messages_carry_markdown_and_the_slack_payload(repo):
     """Each message as stored, and as `post` would send it; `me` is the session repo's git user."""
-    status, body = _json(f'{server}/api/messages/{repo.shas[4]}')
-    assert (status, body) == (200, {
+    assert _messages(repo, repo.shas[4]) == {
         'sha': repo.shas[4], 'platform': 'slack', 'me': 'Test', 'emoji': {}, 'unicode': {},
         'threads': [
             {'slug': 'preamble', 'file': '00-preamble.md', 'state': 'draft', 'target': None, 'messages': [
@@ -108,7 +81,7 @@ def test_messages_carry_markdown_and_the_slack_payload(repo, server):
                 _msg('Alpha reply one, revised.', ids=['prod:1.2']),
             ]},
         ],
-    })
+    }
 
 
 def test_messages_name_the_emoji_a_payload_uses(tmp_path):
@@ -116,8 +89,7 @@ def test_messages_name_the_emoji_a_payload_uses(tmp_path):
     r = Repo(tmp_path)
     md = 'Plan :tada:\n- one ![:custom:](emoji-custom.png)'
     sha = r.commit('thrds: init', {'thrds.yml': _threads({'plan': {'state': 'draft'}}), '01-plan.md': f'{md}\n'})
-    with closing(Session(r.d)) as session:
-        body = messages_json(session, sha)
+    body = _messages(r, sha)
     payload = {'text': 'Plan :tada:\n- one :custom:', 'unfurl_links': False, 'unfurl_media': False, 'blocks': [block(md)]}
     assert (body['emoji'], body['unicode'], body['threads'][0]['messages']) == (
         {'custom': 'emoji-custom.png'}, {'tada': '🎉'}, [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'reactions': [], 'payload': payload}],
@@ -129,24 +101,40 @@ def test_a_reactions_line_is_listed_not_sent(tmp_path):
     r = Repo(tmp_path)
     md = 'Pick one\n\n<!-- reactions: one +1 custom -->'
     sha = r.commit('thrds: init', {'thrds.yml': _threads({'poll': {'state': 'draft'}}), '01-poll.md': f'{md}\n'})
-    with closing(Session(r.d)) as session:
-        body = messages_json(session, sha)
+    body = _messages(r, sha)
     assert (body['unicode'], body['threads'][0]['messages']) == (
         {'+1': '👍', 'one': '1️⃣'},
         [{'md': md, 'sender': None, 'icon': None, 'ids': [], 'reactions': ['one', '+1', 'custom'], 'payload': {'text': 'Pick one', 'unfurl_links': False, 'unfurl_media': False}}],
     )
 
 
-def test_lines(repo, server):
-    status, body = _json(f'{server}/api/lines?b={repo.shas[3]}')
-    assert (status, [(f['a'], f['b']) for f in body['files']]) == (
-        200, [('02-beta.md', '01-beta.md'), ('01-alpha.md', '02-alpha.md')],
-    )
+# Every shape `push` turns into Block Kit or mrkdwn, so the check below covers each path through `message_payload`.
+SHAPES = [
+    'Plain text with **bold**, _italic_, ~~struck~~, `code` and a [link](https://example.com/a).',
+    '# A heading\n\nA paragraph after it.\n\n> a quote\n> on two lines',
+    '- one\n- two\n    - nested under two\n        - deeper\n- three',
+    '1. first\n2. second\n    - a bullet under second\n3. third',
+    'Before the table:\n\n| name | n |\n|:---|---:|\n| x | 1 |\n| **y** | 2 |\n\nAfter it.',
+    'Some code:\n\n```py\nx = 1\nprint(x)\n```',
+    'Shipped :tada: :+1: and a custom ![:custom:](emoji-custom.png) one',
+    'Hi <@U0000001> in <#C0000001>, cc <!subteam^S0000001> <!here>',
+    'With a chart:\n\n![chart](https://img.example/c.png)',
+    'Pick one\n\n<!-- reactions: one +1 -->',
+    '---\n\nAfter a rule.',
+]
 
 
-def test_history(repo, server):
-    status, body = _json(f'{server}/api/history?sha={repo.shas[5]}&slug=alpha2&i=1')
-    assert (status, [v['sha'] for v in body['versions']]) == (200, [repo.shas[0], repo.shas[2]])
+def test_the_viewer_draws_the_payload_push_sends(tmp_path):
+    """The viewer's Slack payloads come from the TS engine's port of `message_payload`; `push` sends the Python one.
+    They must agree, message by message, or the `slack` view shows something other than what readers will get."""
+    r = Repo(tmp_path)
+    sha = r.commit('thrds: init', {
+        'thrds.yml': _threads({'shapes': {'state': 'draft'}}),
+        '01-shapes.md': '\n\n+++\n\n'.join(SHAPES) + '\n',
+    })
+    client = SlackClient(token='', channel='')
+    [thread] = _messages(r, sha)['threads']
+    assert [m['payload'] for m in thread['messages']] == [client.message_payload(split_reactions(md)[0]) for md in SHAPES]
 
 
 def test_blob(repo, server):
@@ -185,7 +173,6 @@ def test_raw_is_the_history_the_page_computes_from_and_polls_as_304s(repo, serve
 
 
 def test_raw_sends_a_binary_blob_byte_for_byte(tmp_path):
-    from thrds.versions_view import raw_json
     from tests.test_versions import _git
     r = Repo(tmp_path)
     png = bytes(range(256))
@@ -199,10 +186,10 @@ def test_raw_sends_a_binary_blob_byte_for_byte(tmp_path):
 
 
 @pytest.mark.parametrize('path, status, error', [
-    ('/api/diff?b=--output=x', 404, "not a revision: '--output=x'"),
-    ('/api/diff?b=deadbeef', 404, None),
+    ('/api/blob/--output=x/00-preamble.md', 404, "not a revision: '--output=x'"),
+    ('/api/blob/deadbeef/00-preamble.md', 404, None),
     ('/api/blob/HEAD/..%2Fx', 400, "bad request: not a session file: '../x'"),
-    ('/api/diff', 400, "bad request: 'b'"),
+    ('/api/diff?b=HEAD', 404, 'no endpoint /api/diff'),
     ('/api/nope', 404, 'no endpoint /api/nope'),
 ])
 def test_bad_requests(server, path, status, error):
@@ -248,6 +235,16 @@ def test_diff_range(repo, monkeypatch):
         '   target: None → #general',
         '',
     ])
+
+
+def test_diff_json(repo, monkeypatch):
+    monkeypatch.chdir(repo.d)
+    r = CliRunner().invoke(slack_cli, ['versions', 'diff', '-j', repo.shas[2][:7]])
+    d = json.loads(r.output)
+    assert (r.exit_code, d['a'], d['b'], d['summary'], [(t['slug'], t['op']) for t in d['threads']]) == (
+        0, repo.shas[1], repo.shas[2], 'alpha: 2 messages edited · beta: +1 message',
+        [('preamble', 'same'), ('alpha', 'edit'), ('beta', 'edit')],
+    )
 
 
 def test_diff_rejects_an_option_shaped_revision(repo, monkeypatch):

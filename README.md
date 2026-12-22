@@ -311,7 +311,9 @@ e41d0c2  2026-12-19 14:05  edit     alpha → alpha2  (HEAD)
 6f2d9b1  2026-12-19 14:02  edit     alpha: 2 messages edited · beta: +1 message
 ```
 
-Threads are aligned by slug, so a renumber or a `migrate` is an event and not a delete-and-re-add. Messages are aligned by the `msg_ts` `thrds.yml` records once posted, otherwise by similarity: an edit, a rewrite (removed + added) and a move each read as what they are. Within a message, prose diffs by word (a link's URL counts even when its text is unchanged), tables by cell, code by line. The viewer renders the session as Slack shows it, with the changes inline or side by side, and one message's versions in a side panel. Its URL holds the view (`?a&b&mode&t&m`), and without `b` it follows `HEAD`, so it can stay open while an agent iterates.
+Threads are aligned by slug, so a renumber or a `migrate` is an event and not a delete-and-re-add. Messages are aligned by the `msg_ts` `thrds.yml` records once posted, otherwise by similarity: an edit, a rewrite (removed + added) and a move each read as what they are. Within a message, prose diffs by word (a link's URL counts even when its text is unchanged), tables by cell, code by line. The viewer renders the session as Slack shows it, with the changes inline or side by side, and one message's versions in a side panel. A slightly edited line shows as one line with its changes marked; a heavily rewritten one as its old line above its new one (the `merge` and `pair` thresholds, beside the modes). Its URL holds the view (`?a&b&mode&t&m&merge&pair`), and without `b` it follows `HEAD`, so it can stay open while an agent iterates.
+
+The diff runs in TypeScript: the viewer's page computes it from the raw history the local server sends, and `log` / `diff` run the same engine (vendored with the viewer) through `node`, which must be on `PATH`.
 
 ### `THRDS_NO_PUSH`
 
