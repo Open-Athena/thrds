@@ -39,6 +39,19 @@ Asked for after the viewer showed a rewritten list item as a fully struck-out re
 - Tables, code, and images draw as before.
 - Tests: `test_rewritten_items_pair_for_word_highlights` (Python), "GitHub-style highlights" in `tests/version-view.test.tsx`. Checked in Chrome on a demo session, rendered and split, dark mode.
 
+## Similarity thresholds replace the toggle (planned, 2026-12-22)
+
+The checkbox changed three things at once: the colors, merged vs. stacked lines in one column, and how loosely a rewritten line pairs with the old one. Comparing the four combinations on a demo session, the user preferred the background colors, clearly so side by side. Precedent: code diffs (GitHub, GitLab, VS Code, `delta`) stack old above new; prose diffs (GitHub's rich diff for Markdown, Track Changes, Google Docs suggestions, `git diff --word-diff`) merge into one line. For prose, which one reads best depends on how much of the line changed.
+
+- **Colors**: the background style (subtle line background, bright changed words) is the only style, in every layout. Merged lines keep strikethrough on removed words.
+- **Per line pair, by similarity `s`** (the word ratio the diff already computes):
+  - `s ≥ merge`: one merged line, removed words struck through, added words after them.
+  - `pair ≤ s < merge`: old line above new line, changed words highlighted. In `split`, each side shows its line.
+  - `s < pair`: the whole old line and the whole new line, no word highlights.
+- **Controls**: `merge` and `pair` as percentages, in the URL (`?merge=75&pair=20`; `merge=never` stacks every pair), falling back to the last values in localStorage, then to defaults. Today's one-column default is merge 50 / pair 50; GitHub's unified view is merge never / pair 20. The default merge value gets picked from real examples once the engine reports similarity per pair (around 75).
+- **Layouts** stay `rendered` / `split` / `lines`. The checkbox, `?gh` and `g` go away; `merge` only applies in `rendered`.
+- **Engine**: the TS port (`specs/version-viewer.md` Phase 2) takes `pair` and `merge` as parameters and reports each pair's similarity, so the page can re-threshold without refetching.
+
 ## A Slack-like view (optional)
 
 The author wants to see a draft as its readers will see it in Slack, not only as message bodies inside the viewer's frame.
