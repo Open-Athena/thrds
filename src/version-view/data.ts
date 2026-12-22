@@ -4,7 +4,10 @@
  *
  * - `engineApi`: the page computes everything itself with the TS engine (`src/versions/`), from a session's raw history
  *   (`Raw`: commits, trees, blobs). Locally that's the Python server's `/api/raw`; hosted, a gist cloned over git.
- * - `httpApi`: a server computes it and the page fetches JSON (`/api/diff`, …), e.g. a Worker running the same engine.
+ * - `httpApi`: a server computes it and the page fetches JSON (`/api/diff`, …): the hosted Worker, running the same
+ *   engine.
+ *
+ * `blobUrl` is where an image file at a commit loads from (custom emoji, local images).
  *
  * `pair` (removed/added blocks at this word ratio get word highlights) is an engine parameter, so it's part of every
  * call that depends on it; `merge` is display-only (`render.tsx`'s `MergeAt`) and never reaches here.
@@ -29,7 +32,14 @@ export interface Api {
   lines(a: string, b: string): Promise<{ files: LinesFile[] }>;
   history(sha: string, slug: string, index: number, pair: number): Promise<{ versions: HistoryVersion[] }>;
   messages(sha: string): Promise<Messages>;
+  blobUrl(sha: string, file: string): string;
 }
+
+/** A server's `/api/blob/<sha>/<file>`. */
+export const serverBlobs =
+  (base = "") =>
+  (sha: string, file: string): string =>
+    `${base}/api/blob/${sha}/${encodeURIComponent(file)}`;
 
 /** A session's raw history, as `/api/raw` serves it. */
 export interface Raw extends RawHistory {
@@ -56,8 +66,9 @@ export function rawLoader(base = ""): RawLoader {
 }
 
 /** The viewer's API computed in the page, from the history `load` returns. Each `pair` value gets its own engine
- * session (sessions cache snapshots and diffs); a new history replaces them all. */
-export function engineApi(load: RawLoader): Api {
+ * session (sessions cache snapshots and diffs); a new history replaces them all. Images load from `blobUrl` (default:
+ * the server's `/api/blob`), which may read the history through `raw` (the last one loaded, if any). */
+export function engineApi(load: RawLoader, blobUrl: (sha: string, file: string, raw: Raw | null) => string = serverBlobs()): Api {
   let raw: Raw | null = null;
   let sessions = new Map<number, Session>();
   const refresh = async (): Promise<Raw> => {
@@ -101,6 +112,7 @@ export function engineApi(load: RawLoader): Api {
       const s = session(r, PAIR_DEFAULT);
       return messagesJson(s, s.resolve(sha), { me: r.me }) as unknown as Messages;
     },
+    blobUrl: (sha, file) => blobUrl(sha, file, raw),
   };
 }
 
@@ -120,6 +132,7 @@ export function httpApi(base = ""): Api {
     lines: (a, b) => getJson(`${base}/api/lines?a=${a}&b=${b}`),
     history: (sha, slug, index, pair) => getJson(`${base}/api/history?sha=${sha}&slug=${encodeURIComponent(slug)}&i=${index}${q(pair)}`),
     messages: (sha) => (sha === EMPTY_TREE ? Promise.resolve(noMessages(sha)) : getJson(`${base}/api/messages/${sha}`)),
+    blobUrl: serverBlobs(base),
   };
 }
 

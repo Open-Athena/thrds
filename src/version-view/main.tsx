@@ -1,11 +1,10 @@
 /**
- * The version viewer `slck versions` serves: a session's timeline on the left (a drawer on phones), the diff between
+ * The version viewer (`slck versions` serves it; the hosted site mounts it over a gist): a session's timeline on the left (a drawer on phones), the diff between
  * two revisions in the main pane (`mode`: `rendered`, `split` or `lines`), and one message's history on the right. A
  * revision draws in one of four `view`s: `compact` (`render.tsx`), or `slack`, `source`, `blocks` (`views.tsx`). All
  * state is in the URL (`?a&b&t&m&mode&view&ws&merge&pair`); without `b` it follows `HEAD`, so the page keeps up while
- * an agent commits. `merge` and `pair` also persist in localStorage. The page computes diffs itself from the server's
- * raw history (`data.ts`); `?compute=server` asks the server for computed JSON instead. Bundled with its dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python
- * package.
+ * an agent commits. `merge` and `pair` also persist in localStorage. Where the data comes from is the caller's `Api`
+ * (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,7 +13,7 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
-import { engineApi, httpApi, PAIR_DEFAULT, rawLoader, type Api } from "./data.js";
+import { PAIR_DEFAULT, type Api } from "./data.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
@@ -45,7 +44,8 @@ const PARAMS = {
   pair: stringParam(),
 };
 
-const api: Api = new URLSearchParams(location.search).get("compute") === "server" ? httpApi() : engineApi(rawLoader());
+/** Set once, by `mount`. */
+let api: Api;
 
 /** `merge` choices: percent, or `never` (an edited line always shows old above new). */
 const MERGES = ["50", "60", "70", "80", "90", "never"];
@@ -358,7 +358,7 @@ const STOPS: Record<Mode, string> = {
 /** Change stops in the `slack`, `source` and `blocks` views, in either mode. */
 const VIEW_STOPS = ".tvs-msg[data-change], .tvx-card[data-change]:not(.tvx-row .tvx-card), .tvx-row[data-change], .tvv-thread-head[data-change]";
 
-const blob: Blob = (sha, file) => `${location.origin}/api/blob/${sha}/${encodeURIComponent(file)}`;
+const blob: Blob = (sha, file) => api.blobUrl(sha, file);
 
 
 function App(): ReactNode {
@@ -411,13 +411,13 @@ function App(): ReactNode {
   }, [revisions, filter]);
 
   const emoji = useMemo<EmojiMap>(
-    () => Object.fromEntries(Object.entries(d?.emoji ?? {}).map(([name, e]) => [name, `${location.origin}/api/blob/${e.sha}/${encodeURIComponent(e.file)}`])),
+    () => Object.fromEntries(Object.entries(d?.emoji ?? {}).map(([name, e]) => [name, api.blobUrl(e.sha, e.file)])),
     [d],
   );
   const srcAt =
     (sha: string): ImageSrc =>
     (ref) =>
-      /^https?:\/\//.test(ref.url) ? ref.url : `/api/blob/${sha}/${encodeURIComponent(ref.url)}`;
+      /^https?:\/\//.test(ref.url) ? ref.url : api.blobUrl(sha, ref.url);
   const src: ImageSrc = (ref, which) => srcAt(which === "a" ? (d?.a ?? "") : (d?.b ?? ""))(ref, which);
 
   const select = (r: Revision, shift: boolean) => {
@@ -588,15 +588,18 @@ function App(): ReactNode {
   );
 }
 
-const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={client}>
-      <HotkeysProvider config={{ storageKey: "thrds-versions-kbd" }}>
-        <App />
-        <ShortcutsModal />
-      </HotkeysProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+/** Render the viewer into `el`, reading through `source`. */
+export function mount(source: Api, el: HTMLElement = document.getElementById("root")!): void {
+  api = source;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+  createRoot(el).render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <HotkeysProvider config={{ storageKey: "thrds-versions-kbd" }}>
+          <App />
+          <ShortcutsModal />
+        </HotkeysProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}

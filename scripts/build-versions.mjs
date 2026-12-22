@@ -8,7 +8,7 @@ import { build } from "esbuild";
 const out = "dist/versions";
 await mkdir(out, { recursive: true });
 await build({
-  entryPoints: ["src/version-view/main.tsx"],
+  entryPoints: ["src/version-view/local.tsx"],
   bundle: true,
   minify: true,
   format: "iife",
