@@ -26,7 +26,7 @@ sha="$(git -C "$src" rev-parse HEAD)"
 dirty=""
 [ -n "$(git -C "$src" status --porcelain -- src)" ] && dirty=" (dirty)"
 {
-  echo "source: thrds \`ts\` branch (src/version-view/main.tsx and src/versions/cli.ts, \`pnpm build:versions\`)"
+  echo "source: thrds \`ts\` branch (src/version-view/local.tsx and src/versions/cli.ts, \`pnpm build:versions\`)"
   echo "commit: $sha$dirty"
   echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } > "$root/thrds/versions_view/BUNDLE_PROVENANCE"
