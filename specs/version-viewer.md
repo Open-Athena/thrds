@@ -122,11 +122,16 @@ The diff is pure data (`SnapshotDiff`), separate from rendering. It's unit-teste
 
 ### Phase 2: hosted viewer for gist-mirrored sessions
 
-- A static site (Cloudflare Workers + Assets) at e.g. `/g/<gist_id>`. It reads the gist's revisions client-side through the GitHub API (`GET /gists/{id}/commits`, `GET /gists/{id}/{sha}`), and nothing is stored server-side.
-- Unauthenticated GitHub API calls are limited to 60 an hour. Options:
-  - a token the user pastes, kept in `localStorage`;
-  - and/or a Worker proxy that caches revisions by sha (immutable, so it can cache forever).
-- Needs snapshot parsing and the diff in TS, by porting `threadfile` / `doc` splitting and the diff from Phase 1. Fixture snapshots shared between the Python and TS test suites keep the two in step.
+- A static site (Cloudflare Workers + Assets) at e.g. `/g/<gist_id>`. It reads the gist's history client-side, and nothing is stored server-side.
+- **Not through the REST API** (checked 2026-12-21): `GET /gists/{id}/commits` gives each revision's `version`, `committed_at`, `change_status` and `user`, but no commit message, so the timeline would lose its kinds (`thrds: push`, `pull`, …) and messages. It is also limited to 60 unauthenticated calls an hour.
+- **Through git instead.** `https://gist.github.com/<id>.git` serves git's smart HTTP protocol (200 on `info/refs?service=git-upload-pack`) but sends no `Access-Control-Allow-Origin`, so a page can't read it directly. The Worker proxies exactly those two endpoints (`GET <id>.git/info/refs?service=git-upload-pack`, `POST <id>.git/git-upload-pack`) for an id of 20 or 32 hex digits, so it is not an open proxy. The page clones with isomorphic-git into IndexedDB: full history with messages, no token, no REST rate limit, and a later visit fetches only new commits.
+- The page computes revisions, snapshots and diffs itself, behind the same interface as the local server's `/api/*` calls, so `main.tsx` reads from either source.
+- Needs snapshot parsing and the diff in TS, by porting `threadfile` / `doc` splitting and the diff from Phase 1. Fixture snapshots shared between the Python and TS test suites keep the two in step. The port covers:
+  - parsing: `md.parse_doc` / `parse_thread` (`+++` splits, frontmatter senders), `threadfile` names, the pre-migrate `=== slug` layout, `tableblock` (tables and `rich_text` inline elements), `imageblock`, the reactions line, and `thrds.yml`;
+  - the diff: `align`, `difflib.SequenceMatcher`'s ratio (word pairing at 0.5, and 0.2 for stacked highlights), inline, table, block, message and thread diffs, `summary`, and per-message history;
+  - renames: Python asks `git diff -M`; the port pairs a removed thread file with an added one by content similarity, so fixtures should keep to clear-cut renames;
+  - the `slack` and `blocks` views' payloads (`SlackClient.message_payload`: mrkdwn, sections, lists, tables, image blocks);
+  - the `lines` view, from a JS line diff in place of `git diff` (display only, so it needn't match git's hunks).
 - `slck open` gains `--viewer`, which opens the hosted URL for the session's gist.
 - Secret gists are readable by anyone with the id, so the viewer adds no exposure beyond the gist itself. It should say so on the page.
 
@@ -147,4 +152,5 @@ The diff is pure data (`SnapshotDiff`), separate from rendering. It's unit-teste
 - **Where the diff is computed.** Computing it in Python for Phase 1 means porting it to TS for Phase 2. Writing it in TS from the start, with Phase 1's server shipping only snapshots, avoids the port but keeps the CLI from printing semantic diffs. A `slck diff --semantic` would want the Python one.
 - **Message identity.** Messages that haven't been posted have no id, so a reorder plus an edit within one revision is ambiguous. Is similarity-based pairing good enough, or should thrds write a stable per-message id (an HTML comment, like the `<!-- table: … -->` style comments) at `push`?
 - **Refs in the gist.** Should `push` and `fetch` also push the remote-tracking refs (`staging`, `prod`, `upstream`) to the gist, so the hosted viewer can show "live in staging / prod"? Gists are plain git repos, but whether extra refs survive there needs a probe.
-- **Hosting.** The domain for Phase 2, and whether an OG image of a rendered revision is worth adding.
+- **Hosting.** The domain for Phase 2 (and the Cloudflare account it deploys from), and whether an OG image of a rendered revision is worth adding.
+- **`--no-gist` sessions** (like the motivating case) have no gist, so the hosted viewer can't show them; they keep `slck versions`.
