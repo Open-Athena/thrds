@@ -399,6 +399,10 @@ const { client, writes } = fakeChannel({
 
 `fakeChannel` behaves like a Slack channel: it assigns ts, keeps threads and metadata, and answers `message_not_found` / `thread_not_found`. It records every write. `intercept` injects failures: throw `timeoutError()` to simulate a post that timed out. To run `d1Store` against real SQL, use `sqliteD1(new DatabaseSync(":memory:"))` (from `/d1`).
 
+## Hosted version viewer
+
+[`site/`](site/README.md) hosts the viewer `slck versions` serves, for a session's gist. It's a Cloudflare Worker, one deployment per org, that shows that org's gists at `/g/<gist id>`. It isn't part of the npm package.
+
 ## Development
 
 `tests/fixtures/sync.json` is shared with the Python impl as the cross-language contract for the sync algorithm (`git checkout py -- tests/fixtures/` to pull updates).

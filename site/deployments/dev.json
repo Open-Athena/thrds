@@ -1,0 +1,6 @@
+{
+  "workerName": "thrds-dev",
+  "owners": ["*"],
+  "rateLimit": { "namespaceId": "7300", "limit": 120, "period": 60 },
+  "port": 3192
+}

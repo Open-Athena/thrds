@@ -1,0 +1,6 @@
+{
+  "workerName": "thrds-oa",
+  "domain": "thrds.oa.dev",
+  "owners": ["ryan-williams"],
+  "rateLimit": { "namespaceId": "7301", "limit": 120, "period": 60 }
+}

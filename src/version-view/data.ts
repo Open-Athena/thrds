@@ -118,7 +118,7 @@ export function engineApi(load: RawLoader, blobUrl: (sha: string, file: string, 
 
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
-  const body = await r.json();
+  const body = (await r.json()) as (T & { error?: undefined }) | { error?: string } | null;
   if (!r.ok) throw new Error(body?.error ?? `${r.status} ${r.statusText}`);
   return body as T;
 }
