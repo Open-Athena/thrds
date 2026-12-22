@@ -5,7 +5,7 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 ## Status
 
 - **Done**: `-H/--host` (below), and the revision-switch crash (`ts` `e294609`, bundle vendored on `py`; checked in Chrome 159 on a demo session: switching revisions keeps the page, no console errors).
-- **Done**: GitHub-style highlights (below; `ts` `3b83038`, bundle vendored on `py`).
+- **Done**: GitHub-style highlights (below; `ts` `3b83038`, bundle vendored on `py`), since replaced by `merge` / `pair` thresholds (below, 2026-12-22).
 - **Done** (2026-12-21): the `view` axis, with the Slack-like view, `source` and `blocks`, and the rail as a drawer on phones (`ts` `2b9d123`, bundle vendored on `py`). What was built, and where it differs from the proposal below:
   - **API**: `GET /api/messages/<sha>` (`thrds.versions_view.messages_json`): each message's Markdown, sender, icon, ids and, on a Slack session, `payload`, the body `post` would send, built offline by `SlackClient.message_payload` (factored out of `post`; `test_message_payload_is_what_post_sends`). Also `me` (the session repo's git `user.name`), custom emoji files, and characters for the standard emoji payloads name. Tests: `test_messages_carry_markdown_and_the_slack_payload`, `test_messages_name_the_emoji_a_payload_uses`.
   - **`view`** (`?view`, `v` cycles; buttons beside the modes): `compact` (as before), `slack`, `source`, `blocks` (`src/version-view/views.tsx`). They work in `rendered` and `split`. `lines` diffs the files in every view, so the view buttons are disabled there.
@@ -29,7 +29,7 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 - **Test (TFFP)**: render the rail with `scrollIntoView` stubbed to return a Promise. Change `b`, and assert the rail re-renders without throwing.
 - **Workaround until fixed**: reload after selecting. The URL already holds `b`, and a fresh load runs the effect only once.
 
-## GitHub-style highlights (done)
+## GitHub-style highlights (done, then replaced by thresholds)
 
 Asked for after the viewer showed a rewritten list item as a fully struck-out red line plus a fully green one: highlight like GitHub, the whole changed line in a subtle red or green, and only the words that changed in a brighter one.
 
@@ -39,18 +39,21 @@ Asked for after the viewer showed a rewritten list item as a fully struck-out re
 - Tables, code, and images draw as before.
 - Tests: `test_rewritten_items_pair_for_word_highlights` (Python), "GitHub-style highlights" in `tests/version-view.test.tsx`. Checked in Chrome on a demo session, rendered and split, dark mode.
 
-## Similarity thresholds replace the toggle (planned, 2026-12-22)
+## Similarity thresholds replace the toggle (done, 2026-12-22)
 
 The checkbox changed three things at once: the colors, merged vs. stacked lines in one column, and how loosely a rewritten line pairs with the old one. Comparing the four combinations on a demo session, the user preferred the background colors, clearly so side by side. Precedent: code diffs (GitHub, GitLab, VS Code, `delta`) stack old above new; prose diffs (GitHub's rich diff for Markdown, Track Changes, Google Docs suggestions, `git diff --word-diff`) merge into one line. For prose, which one reads best depends on how much of the line changed.
 
 - **Colors**: the background style (subtle line background, bright changed words) is the only style, in every layout. Merged lines keep strikethrough on removed words.
-- **Per line pair, by similarity `s`** (the word ratio the diff already computes):
-  - `s ≥ merge`: one merged line, removed words struck through, added words after them.
-  - `pair ≤ s < merge`: old line above new line, changed words highlighted. In `split`, each side shows its line.
+- **Per line pair, by similarity `s`** (the word ratio; the engine reports it as `sim` with `scores: true`):
+  - `s ≥ merge`, `rendered` only: one merged line, removed words struck through, added words after them.
+  - `pair ≤ s < merge`: old line above new line, changed words highlighted. In `split`, each side shows its own line, however similar.
   - `s < pair`: the whole old line and the whole new line, no word highlights.
-- **Controls**: `merge` and `pair` as percentages, in the URL (`?merge=75&pair=20`; `merge=never` stacks every pair), falling back to the last values in localStorage, then to defaults. Today's one-column default is merge 50 / pair 50; GitHub's unified view is merge never / pair 20. The default merge value gets picked from real examples once the engine reports similarity per pair (around 75).
-- **Layouts** stay `rendered` / `split` / `lines`. The checkbox, `?gh` and `g` go away; `merge` only applies in `rendered`.
-- **Engine**: the TS port (`specs/version-viewer.md` Phase 2) takes `pair` and `merge` as parameters and reports each pair's similarity, so the page can re-threshold without refetching.
+- **`merge`** is display-only (`render.tsx`'s `MergeAt` context): choices 50–90% and `never`. It starts at 50 because below the engine's own edit threshold (`DEFAULTS.merge`, 0.5, or the containment rule) a pair is a removed and an added block, never an edit. Default **70%**: across five real sessions (174 edited prose blocks), 57% of edits are ≥ 90% similar, 22% 80–90, 6% 70–80, 4% 60–70, 8% 50–60, and a few lower that pair by containment; at 70% 85% of them merge.
+- **`pair`** is an engine parameter (`Session({pair})`), so changing it recomputes: choices 10–50%, default 20%. Each value gets its own cached engine session in the page.
+- **Controls**: two selects beside the modes, in the URL (`?merge=70&pair=20`, `merge=never`), falling back to localStorage (`thrds-versions-thresholds`), then the defaults. `merge` is disabled outside `rendered`, `pair` in `lines`. The checkbox, `?gh` and `g` are gone.
+- **Where**: `ts` `93524bb` (with the page computing diffs itself, `specs/version-viewer.md` Phase 2) and `abfe7d8`; bundle vendored on `py`.
+- **Tests**: "highlights: merged or stacked by similarity" in `tests/version-view.test.tsx` (below the threshold stacks; at it merges; split never merges; no `sim` merges unless merging is off; removed/added pairs).
+- **Checked** in Chrome on a demo session: a 0.78-similar edit merged at 70%, stacked with `merge=never`; a rewrite stacked with word highlights; `pair` restored from localStorage after a reload without URL params; split, lines and the slack view; no console errors.
 
 ## A Slack-like view (optional)
 

@@ -122,6 +122,9 @@ The diff is pure data (`SnapshotDiff`), separate from rendering. It's unit-teste
 
 ### Phase 2: hosted viewer for gist-mirrored sessions
 
+- **Status** (2026-12-22):
+  - Done: the TS engine (`@open-athena/thrds/versions`, `src/versions/` on `ts`, checked against Python-generated fixtures); the local page computes everything itself from `GET /api/raw` (commits, trees and blobs, polled by `ETag`; `py` `14d2bdc`, `ts` `93524bb`), behind `data.ts`'s `Api` (`engineApi`, or `httpApi` with `?compute=server` for the Python endpoints). Diffing every consecutive pair in five real sessions (13–56 commits each) took 0.35s in node.
+  - Next: retire the Python diff (`slck versions diff` through node), then the Worker, its isomorphic-git source, and the `oa` deployment.
 - A static site (Cloudflare Workers + Assets) at e.g. `/g/<gist_id>`. It reads the gist's history client-side, and nothing is stored server-side.
 - **Not through the REST API** (checked 2026-12-21): `GET /gists/{id}/commits` gives each revision's `version`, `committed_at`, `change_status` and `user`, but no commit message, so the timeline would lose its kinds (`thrds: push`, `pull`, …) and messages. It is also limited to 60 unauthenticated calls an hour.
 - **Through git instead.** `https://gist.github.com/<id>.git` serves git's smart HTTP protocol (200 on `info/refs?service=git-upload-pack`) but sends no `Access-Control-Allow-Origin`, so a page can't read it directly. The Worker proxies exactly those two endpoints (`GET <id>.git/info/refs?service=git-upload-pack`, `POST <id>.git/git-upload-pack`) for an id of 20 or 32 hex digits, so it is not an open proxy. The page clones with isomorphic-git into IndexedDB: full history with messages, no token, no REST rate limit, and a later visit fetches only new commits.
