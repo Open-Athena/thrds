@@ -1,6 +1,6 @@
 /**
- * The version viewer's rendering of a diff, against real `thrds.versions` output (`fixtures/versions-diff.json`,
- * written by the Python repo's `scripts/versions_ts_fixtures.py`).
+ * The version viewer's rendering of a diff, against real engine output (`fixtures/versions-diff.json`, recorded from the
+ * Python engine before the diff became TS-only; the engine's own fixtures and `tests/versions/` cover it since).
  */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
