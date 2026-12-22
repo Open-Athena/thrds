@@ -1,9 +1,9 @@
 """A Slack workspace in memory: channels of messages, behind enough of the Web API for session verbs (`init`, `adopt`,
-`push`, `pull`, `archive`, `thread`) to run end to end through a real `SlackClient`.
+`push`, `pull`, `archive`, `thread`, `promote`, `watch`) to run end to end through a real `SlackClient`.
 
 Messages are stored as Slack stores them for these shapes: the ``text`` (and ``blocks``, ``metadata``) as sent, a
-``user``, and a ``thread_ts`` on replies. Reads compute what Slack adds (a parent's ``thread_ts`` and ``reply_count``).
-`calls` records every write, so tests can assert exactly which messages a verb touched.
+``user``, a ``thread_ts`` on replies, and ``reactions``. Reads compute what Slack adds (a parent's ``thread_ts`` and
+``reply_count``). `calls` records every write, so tests can assert exactly which messages a verb touched.
 """
 from __future__ import annotations
 
@@ -16,7 +16,10 @@ SELF_DM = 'D0SELF'
 
 NEEDS = {'conversations.open': 'im:write', 'users.conversations': 'im:read'}
 
-WRITES = {'chat.postMessage', 'chat.update', 'chat.delete', 'conversations.open', 'conversations.create', 'conversations.archive'}
+WRITES = {
+    'chat.postMessage', 'chat.update', 'chat.delete', 'conversations.open', 'conversations.create',
+    'conversations.archive', 'reactions.add', 'reactions.remove',
+}
 
 
 class FakeWorkspace(SlackClient):
@@ -29,6 +32,7 @@ class FakeWorkspace(SlackClient):
         self.channels: dict[str, dict[str, dict]] = {SELF_DM: {}}
         self.names = {'U0PAT': 'pat'}
         self.calls: list[tuple[str, dict]] = []
+        self.archived: set[str] = set()
         self.n = 0
 
     def add(self, channel: str, text: str, *, user: str = ME, thread_ts: str | None = None) -> str:
@@ -41,9 +45,28 @@ class FakeWorkspace(SlackClient):
         self.channels.setdefault(channel, {})[ts] = msg
         return ts
 
+    def react(self, channel: str, ts: str, name: str, *, user: str = ME) -> None:
+        """``user`` reacts to message ``ts`` with ``name``, as tapping it in Slack does."""
+        reactions = self.channels[channel][ts].setdefault('reactions', [])
+        r = next((r for r in reactions if r['name'] == name), None)
+        if r is None:
+            r = {'name': name, 'users': [], 'count': 0}
+            reactions.append(r)
+        if user not in r['users']:
+            r['users'].append(user)
+            r['count'] += 1
+
+    def unreact(self, channel: str, ts: str, name: str, *, user: str = ME) -> None:
+        msg = self.channels[channel][ts]
+        for r in msg.get('reactions', []):
+            if r['name'] == name and user in r['users']:
+                r['users'].remove(user)
+                r['count'] -= 1
+        msg['reactions'] = [r for r in msg.get('reactions', []) if r['count']]
+
     def writes(self) -> list[tuple[str, str | None]]:
         """Each write as ``(endpoint, ts)``: which messages a verb touched, in order."""
-        return [(e, d.get('ts')) for e, d in self.calls if e in WRITES]
+        return [(e, d.get('ts', d.get('timestamp'))) for e, d in self.calls if e in WRITES]
 
     def texts(self, channel: str, root: str) -> list[str]:
         return [m['text'] for m in self._thread(channel, root)]
@@ -78,6 +101,8 @@ class FakeWorkspace(SlackClient):
                 return {'channels': [{'id': 'D0PAT', 'user': 'U0PAT'}], 'response_metadata': {'next_cursor': 'p2'}}
             return {'channels': [{'id': SELF_DM, 'user': self.user}]}
         if endpoint == 'users.info':
+            if data['user'] not in self.names:
+                raise SlackApiError(endpoint, 'user_not_found')
             return {'user': {'id': data['user'], 'name': self.names[data['user']]}}
         if endpoint == 'chat.getPermalink':
             return {'permalink': f"https://ex.slack.com/archives/{data['channel']}/p{data['message_ts'].replace('.', '')}"}
@@ -114,4 +139,13 @@ class FakeWorkspace(SlackClient):
         if endpoint == 'chat.delete':
             del ch[data['ts']]
             return {'ts': data['ts'], 'channel': data['channel']}
+        if endpoint == 'reactions.add':
+            self.react(data['channel'], data['timestamp'], data['name'], user=self.user)
+            return {}
+        if endpoint == 'reactions.remove':
+            self.unreact(data['channel'], data['timestamp'], data['name'], user=self.user)
+            return {}
+        if endpoint == 'conversations.archive':
+            self.archived.add(data['channel'])
+            return {}
         raise NotImplementedError(endpoint)

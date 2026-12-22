@@ -168,6 +168,17 @@ def _make_slack_client() -> SlackClient:
     return SlackClient(token=token, channel="")
 
 
+def _bot_user_id() -> str | None:
+    """The Slack app's bot user (`U…`), from `auth.test` on ``THRDS_SLACK_BOT_TOKEN``; ``None`` without one.
+
+    Who a `slck watch` command mentions (`specs/reactions.md` §3). The session verbs run on a user token, which
+    `auth.test` says nothing about the app for; the bot token *is* the app's identity, so this needs no scope and
+    no name matching.
+    """
+    token = os.environ.get(SLACK_BOT_TOKEN_ENV)
+    return SlackClient(token=token, channel='').bot_ids[0] if token else None
+
+
 def _notify_promoted(client: SlackClient, slug: str, channel: str, message_ts: str) -> None:
     """DM the user that ``slug`` just went out, via the bot token if configured.
 
@@ -629,6 +640,30 @@ def _resolve_channel(client, ref: str) -> str:
             f'{len(channels)}): {preview}'
         )
     return cid
+
+
+_CHANNEL_MENTION = re.compile(r'<#(?P<channel>[A-Z0-9]+)(?:\|[^>]*)?>')
+_LINK = re.compile(r'<(?P<url>https?://[^>|]+)(?:\|[^>]*)?>')
+
+
+def _parse_destination(client, ref: str) -> ThreadTarget:
+    """Where ``ref`` aims a thread: a channel (``#name``, an id, Slack's ``<#C…|name>`` mention, or a link to it), or
+    a thread (a link to one of its messages, `chrome.ts_from_permalink`). The same destinations a chrome line takes,
+    in the forms a command typed in Slack arrives in (Slack wraps a pasted link in ``<…>``)."""
+    if (m := _CHANNEL_MENTION.fullmatch(ref)) is not None:
+        return ThreadTarget(channel=m['channel'])
+    if (m := _LINK.fullmatch(ref)) is not None:
+        ref = m['url']
+    if ref.startswith(('http://', 'https://')):
+        channel, ts = ts_from_permalink(ref)
+        if channel is None:
+            raise click.UsageError(f'{ref} is not a link to a Slack channel or message')
+        return ThreadTarget(channel=channel, thread_ts=ts)
+    return ThreadTarget(channel=_resolve_channel(client, ref))
+
+
+def _where(target: ThreadTarget) -> str:
+    return target.channel + (f' @ {target.thread_ts}' if target.thread_ts else '')
 
 
 def _channel_url(channel_id: str) -> str:
@@ -2621,6 +2656,50 @@ def slack_reopen(to_state: str, slug: str):
     _autocommit(Path.cwd(), [str(STATE_PATH)], f'thrds: reopen {slug}')
 
 
+@slack_cli.command("retarget")
+@click.argument('slug')
+@click.argument('destination')
+def slack_retarget(slug: str, destination: str):
+    """Aim thread SLUG at DESTINATION: a channel (`#name`, an id, or a link to it), or a thread (a link to one of its
+    messages), whose replies it then joins.
+
+    What editing its staged chrome line in Slack does, from here. Records the target in `thrds.yml` and re-renders
+    the chrome line on the staged OP, so the next `pull` doesn't read the old target back from it. A posted or
+    dropped thread's target is a record of where it went: `reopen` it first.
+    """
+    state = _load_state(expected_platform='slack')
+    _require_per_thread(state)
+    _retarget(_make_slack_client(), state, slug, destination)
+
+
+def _retarget(client: SlackClient, state: SessionState, slug: str, destination: str) -> None:
+    """`slck retarget`, for ``state``."""
+    session_dir = Path.cwd()
+    try:
+        tf, _ = find_thread(session_dir, slug)
+    except ValueError as e:
+        raise click.UsageError(str(e))
+    entry = state.thread(slug)
+    if entry.is_terminal:
+        raise click.UsageError(
+            f'{slug} is {entry.state}; its target records where it went. `slck reopen {slug}` to aim it elsewhere.'
+        )
+    target = _parse_destination(client, destination)
+    was, own = state.target_for(slug), entry.target
+    entry.target = target
+    try:
+        # Chrome first: once the staged line names the new target, a `pull` applies it even if this never saves.
+        restaged = not state.staging_archived and client.restage_chrome(state, slug, tf.name)
+    except Exception:
+        entry.target = own
+        raise
+    state.save()
+    err(f"retargeted {slug} → {_where(target)}" + (f" (was {_where(was)})" if was is not None else ''))
+    if restaged:
+        err('  updated the chrome line on its staged OP')
+    _autocommit(session_dir, [str(STATE_PATH)], f'thrds: retarget {slug} → {_where(target)}')
+
+
 @slack_cli.command("status")
 def slack_status():
     """List this session's threads: file, state, destination, posted permalink, others' reactions.
@@ -3022,9 +3101,11 @@ def slack_permalink(channel: str, ts: str):
 
 from .rewrite_cli import rewrite_cli  # noqa: E402
 from .slack_app_cli import app_cli  # noqa: E402
+from .watch_cli import watch_cmd  # noqa: E402
 
 slack_cli.add_command(rewrite_cli)
 slack_cli.add_command(app_cli)
+slack_cli.add_command(watch_cmd)
 
 
 # ============================================================================

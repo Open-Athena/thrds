@@ -181,6 +181,12 @@ class RemotePointer:
     `archive` leaves alone unless told otherwise. ``reactions`` is what others
     reacted to our messages there with, as ``pull`` last saw it (message ts →
     emoji name → usernames): a record, never pushed (`specs/reactions.md` §2).
+
+    Two fields are `slck watch`'s bookmarks on a staging thread
+    (`specs/reactions.md` §3), so a restarted watcher doesn't act twice:
+    ``mark`` is the root's ready mark when it last acted on it (``ready`` for
+    🟢, ``draft`` for 🔴), and ``watched`` the newest command reply it has
+    handled there (replies up to it are never run again).
     """
     ts: str | None = None
     msg_ts: list[str] | None = None
@@ -189,10 +195,13 @@ class RemotePointer:
     url: str | None = None
     adopted: bool | None = None
     reactions: dict[str, dict[str, list[str]]] | None = None
+    mark: str | None = None
+    watched: str | None = None
 
     def __post_init__(self) -> None:
         _require_ts_str('ts', self.ts)
         _require_ts_str('thread_ts', self.thread_ts)
+        _require_ts_str('watched', self.watched)
         for v in self.msg_ts or ():
             _require_ts_str('msg_ts', v)
 
@@ -359,6 +368,11 @@ class SessionState:
     session scope — usually left ``None`` (env-scoped is the common case for
     user-namespaced private channels).
 
+    ``bot_user`` is the Slack app's bot user, as `slck watch` last resolved it
+    (`specs/reactions.md` §3). A staging reply typed in Slack that starts by
+    mentioning it is an instruction to the watcher, so `pull` leaves it out of
+    the thread's file and `push` leaves it in place.
+
     ``staging_kind`` says what ``staging_channel`` is: ``None`` for a private
     channel thrds created (the default; `archive` archives it), ``'dm'`` for
     the token owner's self-DM (`slck init -s dm`), ``'channel'`` for an
@@ -388,6 +402,7 @@ class SessionState:
     prod_preamble_ts: dict[str, str] = field(default_factory=dict)                   # channel → preamble ts
     workspace_emoji: dict[str, str] = field(default_factory=dict)                    # custom emoji name → local filename (relative to session dir)
     channel_names: dict[str, str] = field(default_factory=dict)                      # channel id → name; a display-only cache, so a rename just goes stale
+    bot_user: str | None = None                                                      # the Slack app's bot user (`U…`): a staging reply that starts by mentioning it is a `slck watch` command, not draft content; `watch` records it
     threads: dict[str, ThreadEntry] = field(default_factory=dict)                    # slug → per-thread state (per-thread model; see `threads_legacy`)
     staging_chrome: StagingChrome = field(default_factory=StagingChrome)             # the default staging remote's chrome (session-level knob)
     remotes: dict[str, dict] = field(default_factory=dict)                           # remotes config: name → {role, channel, chrome}; see `thrds.remotes.resolve`

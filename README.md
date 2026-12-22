@@ -42,6 +42,8 @@ slck fetch [staging|prod]...           # record Slack's state in staging/prod/up
 slck diff [<slug>]                     # local vs. Slack per thread; classified once fetched
 slck status                            # per-thread state, destination, permalink, others' reactions
 slck promote cw-mpu                    # post ONE thread to its target (plan + confirm; re-promotes gated)
+slck retarget cw-mpu '#marin-alerts'   # aim a thread elsewhere (a channel, or a link to a thread to reply into)
+slck watch                             # act on 🟢 / 🔴 and `@thrds push|retarget|archive` in staging (confirms here)
 slck drop cw-summary                   # mark a thread abandoned without posting
 slck reopen cw-mpu                     # un-finalize a posted/dropped thread
 slck reorder                           # renumber thread files to a gapless 01..NN
@@ -106,6 +108,18 @@ thrds slack permalink #foo 1783.1        # get workspace permalink URL
 
 **Reactions.** A message's last line can list the reactions you want on it: `<!-- reactions: one two three -->` (Slack names, with or without colons, or the emoji themselves). `push` and `promote` converge your own reactions to that list after the content: they add what's missing in the listed order (so a poll's `1️⃣…9️⃣` show in order) and remove your others; `<!-- reactions: -->` removes them all. A message without the line keeps whatever reactions you tapped by hand, and `pull` writes the line for them. Others' reactions are never touched (Slack allows no one to). The line is an HTML comment, so gists don't show it, and it's never sent. `push -n` lists the changes (`react [0] +one -eyes`). Needs `reactions:write`. Others' reactions on a posted thread are a record instead: `pull` keeps them in `thrds.yml` (who reacted with what, per message), so an approval survives the message being deleted, and `status` shows them. See [`specs/reactions.md`](specs/reactions.md).
 
+**Ready-state controls: `slck watch`.** From Slack, a staged thread can say it's ready, and be sent:
+
+| in the staging thread | `slck watch` does |
+| --- | --- |
+| 🟢 on the OP | marks it `ready` and arms its promote: prints the plan, asks y/N in its terminal |
+| 🔴 on the OP | marks it `draft`; a `push` is refused while it's there (🔴 wins over 🟢) |
+| reply `@thrds push` | the same promote, plan and prompt |
+| reply `@thrds retarget #chan` (or a link to a channel or a message) | `slck retarget` |
+| reply `@thrds archive` | `slck archive`, asking first; the watch ends once staging is gone |
+
+Nothing is posted without a `y` at the watcher's prompt, and `watch` has no `-y`: a tap in Slack never publishes by itself. A promote also needs the thread's file to hold what its staged copy does (else `pull` or `push` first), so what goes out is what was reviewed. It polls every 20 s (`-i`; `-o` polls once), backing off while Slack rate-limits it, and records each mark change and command it acted on in the thread's staging pointer in `thrds.yml`, so a restart doesn't repeat one. No hosted bot: it runs where the session lives. Commands mention the app's bot user, which `watch` finds from `THRDS_SLACK_BOT_TOKEN` and records in `thrds.yml`; from then on `pull` leaves command replies out of the thread's file and `push` leaves them in place, and a 🟢 / 🔴 you tap on a staged OP stays out of its `<!-- reactions: … -->` line. `slck retarget` also rewrites the staged OP's chrome line, so the next `pull` doesn't read the old target back. See [`specs/reactions.md`](specs/reactions.md) §3.
+
 **Links Slack adds.** Slack makes some bare domains into links on its own, even inside a code span (`x.io`, `SlackClient.post`; `README.md` and `setup.py` stayed text in testing), and does the same to an email address or a bare URL. Read-back writes each one back as its plain text, and `sync` compares `[x.io](http://x.io)`, `[a@b.co](mailto:a@b.co)` and `<https://x.io/a>` as their plain text too, so a message containing one doesn't re-edit on every run. Slack still shows them as links.
 
 **Headings, dividers and task lists.** Slack stores a Markdown heading (from a `markdown` block, or rich text pasted into its composer) as a `header` block with a `level`, and `---` as a `divider` block, splitting the rest into several `rich_text` blocks. Read-back takes every block in order: a `header` as a `#` heading of its level, a `divider` as `---`, a checklist as `- [ ]` / `- [x]`, and a code block with its language. Sending them is not done yet: a doc's `#` heading or `---` still goes out as literal mrkdwn text.
@@ -165,7 +179,7 @@ Metadata visibility is app-scoped, so `recover` needs no additional scope.
 
 #### `THRDS_SLACK_BOT_TOKEN` — get notified when a thread goes out
 
-`promote` posts **as you**, and Slack marks your own messages read as it posts them — so a prod post is silent by default. Set `THRDS_SLACK_BOT_TOKEN` to a bot token and `promote` DMs you a link to the post it just made (from the app, which is what makes it a real notification). Setup: add bot scope `chat:write` + reinstall, and enable **App Home → Show Tabs → Messages tab** (no `im:write` needed — passing your `U…` id as the channel opens the DM implicitly). Unset → `promote` says so and carries on; DM failure warns but never fails the post it's reporting on.
+`promote` posts **as you**, and Slack marks your own messages read as it posts them — so a prod post is silent by default. Set `THRDS_SLACK_BOT_TOKEN` to a bot token and `promote` DMs you a link to the post it just made (from the app, which is what makes it a real notification). Setup: add bot scope `chat:write` + reinstall, and enable **App Home → Show Tabs → Messages tab** (no `im:write` needed — passing your `U…` id as the channel opens the DM implicitly). Unset → `promote` says so and carries on; DM failure warns but never fails the post it's reporting on. The same token is how `slck watch` finds the bot user its `@thrds` commands mention (`auth.test`, no scope needed).
 
 #### App manifests — `slck app`
 

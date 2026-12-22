@@ -7,6 +7,7 @@ import re
 import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
@@ -79,6 +80,7 @@ from .tableblock import (
 from .tracking import STAGING
 from .md import resolve_messages
 from .reactions import join as join_reactions, strip as strip_reactions
+from .watch import is_command, is_mark
 from .threadfile import (
     SLUG_RE,
     dedupe_thread_filename,
@@ -679,6 +681,10 @@ class SlackClient:
         # Every message's reactions as last read (ts → Slack's `reactions`), for `pull` to record others' (§2 of
         # `specs/reactions.md`); reads fill it, nothing writes state from here.
         self.observed_reactions: dict[str, list[dict]] = {}
+        # Set while a staging thread is read or synced (`_staging_controls`): `slck watch`'s controls there aren't
+        # the draft's. `_command_bot` is the app's bot user (`SessionState.bot_user`), whose mention starts a command.
+        self._controls: bool = False
+        self._command_bot: str | None = None
         self._channels_by_name_cache: dict[str, str] | None = None
         # Lazy-upload de-dup (`specs/slack-lazy-image-upload.md`), reset per
         # `sync`: `sha → file_id`, so one image uploads once per push. The path
@@ -934,8 +940,9 @@ class SlackClient:
                 # set; human messages carry `user`. Match either so our own
                 # bot's posts are correctly marked editable.
                 editable=(
-                    m.get("user") == user_id
-                    or (bot_id is not None and m.get("bot_id") == bot_id)
+                    (m.get("user") == user_id or (bot_id is not None and m.get("bot_id") == bot_id))
+                    # A command for the watcher is the user's own, but not the draft's: never edited or deleted.
+                    and not is_command(m, self._command_bot)
                 ),
                 # Sender fields for `SenderChangePolicy` mismatch detection.
                 # `username` is only set on user-token posts with an override
@@ -955,6 +962,22 @@ class SlackClient:
         if self._skip_op and messages:
             messages = messages[1:]
         return messages
+
+    @contextmanager
+    def _staging_controls(self, state: SessionState) -> Iterator[None]:
+        """Reading or syncing a staging thread: `slck watch`'s controls there (`thrds.watch`) aren't the draft's.
+
+        A command reply (``@thrds push``) is read as someone else's message: `pull` leaves it out of the file, and
+        `push` neither edits nor deletes it. The OP's 🟢 and 🔴 aren't own reactions: `pull` doesn't write them into
+        its reactions line (which would carry a ready mark on to the posted message), and `push` neither removes them
+        while converging that line nor adds them from it.
+        """
+        prev = self._controls, self._command_bot
+        self._controls, self._command_bot = True, state.bot_user
+        try:
+            yield
+        finally:
+            self._controls, self._command_bot = prev
 
     def _observe_reactions(self, raw: list[dict]) -> None:
         for m in raw:
@@ -985,9 +1008,13 @@ class SlackClient:
             return user_id
 
     def _own_reactions(self, raw: dict) -> tuple[str, ...]:
-        """The names of the reactions this identity has on a raw message, in Slack's order."""
+        """The names of the reactions this identity has on a raw message, in Slack's order; on a staged OP, not its
+        ready mark (`_staging_controls`)."""
         user_id, _ = self.bot_ids
-        return tuple(r["name"] for r in raw.get("reactions") or [] if user_id in (r.get("users") or []))
+        names = tuple(r["name"] for r in raw.get("reactions") or [] if user_id in (r.get("users") or []))
+        if self._controls and raw.get("thread_ts", raw["ts"]) == raw["ts"]:
+            return tuple(n for n in names if not is_mark(n))
+        return names
 
     def add_reaction(self, message_id: str, name: str) -> None:
         """React to ``message_id`` with ``name`` (``reactions:write``); already reacted is fine."""
@@ -2156,6 +2183,9 @@ class SlackClient:
         Returns ``(op_ts, sync_result)``.
         """
         ours, wanted = strip_reactions([m for m in thread.messages if m.author is None])
+        if self._controls and wanted and wanted[0] is not None:
+            # A staged OP's 🟢 / 🔴 are `slck watch`'s (`_staging_controls`); a promote still adds them.
+            wanted[0] = tuple(n for n in wanted[0] if not is_mark(n))
         if not ours:
             raise ValueError(
                 f"Thread {thread.slug!r}: no ours messages to sync — every "
@@ -2434,6 +2464,32 @@ class SlackClient:
         self.edit(op_ts, content)
         return True
 
+    def restage_chrome(self, state: SessionState, slug: str, filename: str) -> bool:
+        """Re-render the chrome line on ``slug``'s staged OP from ``state``, keeping the body Slack has.
+
+        For a target changed outside a push (`slck retarget`, ``@thrds retarget``): `pull` reads a draft's chrome
+        line back as its target, so a line still naming the old one would undo the change. The body is re-sent as
+        read back, not from the file, which may hold edits not pushed yet. Returns whether an edit was issued.
+        """
+        remote = remotes.resolve(state)[STAGING]
+        entry = state.threads.get(slug)
+        p = entry.remotes.get(remote.name) if entry is not None else None
+        op_ts = p.ts if p is not None else None
+        if op_ts is None or remote.channel is None:
+            return False
+        prev_channel, self.channel = self.channel, remote.channel
+        try:
+            result = self._request("conversations.replies", {"channel": self.channel, "ts": op_ts, "limit": 1}, method="GET")
+            content = self._message_markdown((result.get("messages") or [{}])[0], self.table_wrap)
+            line = self._chrome_for_threads([DocThread(slug=slug, messages=[DocMessage(content)])], state, {slug: filename}, remote.chrome).get(slug)
+            if line is None:
+                return False
+            self._chrome_by_content = {content: line}
+            return self._reconcile_chrome(op_ts, content, pace=0.0, jitter=0.0)
+        finally:
+            self.channel = prev_channel
+            self._chrome_by_content = None
+
     def _target_urls(self, state: SessionState, slugs: list[str]) -> dict[str, str]:
         """slug → permalink of the message each reply-targeted thread answers.
 
@@ -2584,6 +2640,9 @@ class SlackClient:
 
         prev_channel = self.channel
         self.channel = channel
+        # `_staging_controls`, spanning the `try` below.
+        prev_controls = self._controls, self._command_bot
+        self._controls, self._command_bot = True, state.bot_user
         self._resolve_channel_names(state, [t.slug for t in phase2_doc.threads])
         # Chrome is staging-only by construction: it's attached here and
         # nowhere in `promote_thread`, so a prod post can't carry it.
@@ -2668,6 +2727,7 @@ class SlackClient:
             )
         finally:
             self.channel = prev_channel
+            self._controls, self._command_bot = prev_controls
             self._chrome_by_content = None
             self._chrome_by_slug = None
             self._finalized_content = set()
@@ -2928,7 +2988,10 @@ class SlackClient:
             "ts": thread_ts,
         }, method="GET")
         self._observe_reactions(result.get("messages", []))
-        return [self._raw_to_doc_message(m) for m in result.get("messages", [])]
+        return [
+            self._raw_to_doc_message(m) for m in result.get("messages", [])
+            if not is_command(m, self._command_bot)
+        ]
 
     def _reverse_cross_refs(
         self,
@@ -3389,7 +3452,8 @@ class SlackClient:
                 for slug, e in sorted(state.threads.items())
                 if (p := e.remotes.get(remote.name)) is not None and p.ts is not None
             }
-            doc = self._pull_doc(remote.channel, None, roots, only=only)
+            with self._staging_controls(state):
+                doc = self._pull_doc(remote.channel, None, roots, only=only)
         else:
             out: list[DocThread] = []
             for slug, entry in sorted(state.threads.items()):
@@ -3553,13 +3617,9 @@ class SlackClient:
                         if channel is not None else None
                     ),
                 )
-                adopted.append(AdoptedThread(
-                    slug=slug,
-                    filename=name,
-                    thread=DocThread(
-                        messages=self._pull_thread_docmessages(ts), slug=slug,
-                    ),
-                ))
+                with self._staging_controls(state):
+                    messages = self._pull_thread_docmessages(ts)
+                adopted.append(AdoptedThread(slug=slug, filename=name, thread=DocThread(messages=messages, slug=slug)))
         finally:
             self.channel = prev_channel
         return adopted
