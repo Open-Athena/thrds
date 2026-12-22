@@ -124,6 +124,12 @@ describe("diffs", () => {
       [shas[2], "alpha", 1, "edit"],
     ]);
   });
+
+  it("a message that isn't there has no history", () => {
+    const at = shas[5]!.slice(0, 7);
+    expect(() => session.history(shas[5]!, "nope", 0)).toThrow(new RangeError(`no message nope #0 at ${at}`));
+    expect(() => session.history(shas[5]!, "alpha2", 99)).toThrow(new RangeError(`no message alpha2 #99 at ${at}`));
+  });
 });
 
 describe("blocks", () => {

@@ -397,6 +397,9 @@ export class Session {
     const chain = this.chain();
     const pos = chain.findIndex((r) => r.sha === sha);
     if (pos < 0) throw new Error(`${sha.slice(0, 7)} isn't on HEAD's first-parent chain`);
+    if (this.snapshot(sha).threads.find((t) => t.slug === slug)?.messages[index] === undefined) {
+      throw new RangeError(`no message ${slug} #${index} at ${sha.slice(0, 7)}`);
+    }
     const found: [string, string, number][] = [];
     let s = slug;
     let i = index;
