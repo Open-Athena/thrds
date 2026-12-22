@@ -2048,7 +2048,21 @@ def slack_archive(adopted: bool, force: bool, yes: bool):
     Idempotent — subsequent invocations no-op via the ``state.staging_archived``
     flag. Auto-commits + pushes the flag change to the gist mirror.
     """
-    state = _load_state(expected_platform='slack')
+    _archive(_load_state(expected_platform='slack'), adopted=adopted, force=force, yes=yes)
+
+
+def _archive(
+    state: SessionState,
+    *,
+    adopted: bool,
+    force: bool,
+    yes: bool,
+    client: SlackClient | None = None,
+    ask: bool = False,
+) -> None:
+    """`slck archive`, for ``state``. ``ask`` confirms before archiving a staging PC too (``@thrds archive``: an
+    instruction typed in Slack never takes effect without one); staging thrds didn't create always asks unless
+    ``yes``."""
     if state.staging_channel is None:
         err("No staging PC to archive.")
         return
@@ -2061,10 +2075,12 @@ def slack_archive(adopted: bool, force: bool, yes: bool):
             f"{len(pending)} thread(s) still pending: {', '.join(pending)}. "
             f"Promote or drop them first, or pass -f to archive anyway."
         )
-    client = _make_slack_client()
+    client = client or _make_slack_client()
     if state.staging_kind is not None:
         _clear_staging(client, state, adopted, yes)
         return
+    if ask:
+        click.confirm(f'Archive the {state.staging_label}?', abort=True, err=True)
     client.archive_channel(state.staging_channel)
     state.staging_archived = True
     state.save()
@@ -2253,7 +2269,22 @@ def slack_promote(channel: str | None, force: bool, dry_run: bool, thread_ts: st
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
+    _promote(state, slug, channel=channel, thread_ts=thread_ts, force=force, dry_run=dry_run, yes=yes)
 
+
+def _promote(
+    state: SessionState,
+    slug: str,
+    *,
+    channel: str | None = None,
+    thread_ts: str | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+    yes: bool = False,
+    client: SlackClient | None = None,
+) -> None:
+    """`slck promote`, for ``state``: resolve the target, print the plan, gate, ask (unless ``yes``), post. A
+    declined prompt raises `click.Abort`."""
     try:
         tf, parsed = find_thread(Path.cwd(), slug)
     except ValueError as e:
@@ -2275,7 +2306,7 @@ def slack_promote(channel: str | None, force: bool, dry_run: bool, thread_ts: st
             f'prod_channel, before promoting.'
         )
 
-    client = _make_slack_client()
+    client = client or _make_slack_client()
     resolved = _resolve_channel(client, target.channel)
     target = ThreadTarget(channel=resolved, thread_ts=target.thread_ts)
 
