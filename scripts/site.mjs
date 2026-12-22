@@ -6,8 +6,9 @@
 //
 // `domain` (a custom domain on a zone in the same Cloudflare account) is left out for local-only deployments; `owners`
 // are the GitHub logins whose gists it shows (`*`: any); `rateLimit` is `{namespaceId, limit, period}` per client IP;
-// `port` is `wrangler dev`'s. The Cloudflare account comes from `CLOUDFLARE_ACCOUNT_ID` (and the credentials from
-// `CLOUDFLARE_API_TOKEN`), never from these files.
+// `port` is `wrangler dev`'s. The Cloudflare account and credentials come from the environment, never from these files:
+// `CLOUDFLARE_ACCOUNT_ID_<NAME>` and `CLOUDFLARE_API_TOKEN_<NAME>` (e.g. `_OA`, since each org is its own account), else
+// the unsuffixed `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN`.
 //
 //   node scripts/site.mjs build            # the page, into site/dist/
 //   node scripts/site.mjs config <name>    # site/deployments/generated/<name>/wrangler.json
@@ -71,8 +72,18 @@ async function config(name) {
   return out;
 }
 
-function wrangler(...args) {
-  const r = spawnSync(resolve(root, "node_modules/.bin/wrangler"), args, { stdio: "inherit", cwd: root });
+/** The environment for deployment `name`: its own Cloudflare account and token, when it has them. */
+function cloudflareEnv(name) {
+  const suffix = name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  const env = { ...process.env };
+  for (const v of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]) {
+    if (process.env[`${v}_${suffix}`]) env[v] = process.env[`${v}_${suffix}`];
+  }
+  return env;
+}
+
+function wrangler(name, ...args) {
+  const r = spawnSync(resolve(root, "node_modules/.bin/wrangler"), args, { stdio: "inherit", cwd: root, env: cloudflareEnv(name) });
   process.exit(r.status ?? 1);
 }
 
@@ -81,10 +92,10 @@ if (cmd === "build") await build();
 else if (cmd === "config" && name) console.log(await config(name));
 else if (cmd === "dev") {
   await build();
-  wrangler("dev", "-c", await config(name ?? "dev"));
+  wrangler(name ?? "dev", "dev", "-c", await config(name ?? "dev"));
 } else if (cmd === "deploy" && name) {
   await build();
-  wrangler("deploy", "-c", await config(name));
+  wrangler(name, "deploy", "-c", await config(name));
 } else {
   console.error("usage: site.mjs build | config <name> | dev [name] | deploy <name>");
   process.exit(2);

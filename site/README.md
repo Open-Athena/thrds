@@ -48,7 +48,7 @@ The Worker's clone and compute cost CPU time. The default `git` mode costs it al
 
 - `domain` is a custom domain on a zone in the same Cloudflare account. Leave it out for a local-only deployment (`dev.json`, which allows any owner with `"*"`).
 - `port` sets `wrangler dev`'s port.
-- The account and credentials come from `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment, never from these files.
+- The account and credentials come from the environment, never from these files: `CLOUDFLARE_ACCOUNT_ID_<NAME>` and `CLOUDFLARE_API_TOKEN_<NAME>` (e.g. `_OA`, since each org is its own Cloudflare account), else the unsuffixed `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN`. The token needs Workers Scripts: Edit on the account and Workers Routes: Edit on the domain's zone.
 
 ```bash
 pnpm site build            # the page, into site/dist/
