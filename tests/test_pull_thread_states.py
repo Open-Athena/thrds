@@ -12,16 +12,17 @@ import pytest
 
 from thrds import DocMessage, DocThread, SessionState, ThreadEntry
 from thrds.remotes import Remote
-from thrds.slack import SlackClient
+from thrds.slack import SlackApiError, SlackClient
 from thrds.state import RemotePointer
 
 
 class _FakeSlackClient(SlackClient):
     """SlackClient with `_request` stubbed: replies keyed by (channel, ts)."""
 
-    def __init__(self, replies: dict[tuple[str, str], list[dict]]):
+    def __init__(self, replies: dict[tuple[str, str], list[dict]], gone: set[tuple[str, str]] = frozenset()):
         super().__init__(token='x', channel='C_INIT')
         self._replies = replies
+        self._gone = gone
         self.reply_calls: list[tuple[str, str]] = []
 
     def _request(self, endpoint, data=None, method='POST'):
@@ -30,6 +31,8 @@ class _FakeSlackClient(SlackClient):
         if endpoint == 'conversations.replies':
             key = (data['channel'], data['ts'])
             self.reply_calls.append(key)
+            if key in self._gone:
+                raise SlackApiError(endpoint, 'thread_not_found')
             return {'ok': True, 'messages': self._replies.get(key, [])}
         raise NotImplementedError(f'no handler for {endpoint}')
 
@@ -119,6 +122,23 @@ def test_prod_role_reads_only_our_own_messages_from_the_pointer_channel():
         ]),
     ]
     assert client.reply_calls == [('C0PROD', '9.9')]
+
+
+def test_prod_role_skips_a_posted_thread_deleted_in_slack(capsys):
+    """A posted thread deleted in Slack (by hand, or by another session) makes `conversations.replies` answer
+    `thread_not_found`. The pull goes on without it, as when only our messages are gone, and says which."""
+    client = _FakeSlackClient(
+        {('C0PROD', '7.7'): [_msg('7.7', 'Beta OP.')]},
+        gone={('C0PROD', '9.9')},
+    )
+    beta = ThreadEntry(state='posted', remotes={'prod': RemotePointer(ts='7.7', msg_ts=['7.7'], channel='C0PROD')})
+    threads = client.pull_thread_states(PROD, _state(alpha=_posted(), beta=beta))
+    assert threads == [
+        DocThread(slug='beta', messages=[DocMessage(content='Beta OP.')]),
+    ]
+    assert capsys.readouterr().err.splitlines() == [
+        "warning: alpha: its posted thread (9.9 in C0PROD) is gone from Slack; not pulled",
+    ]
 
 
 def test_prod_role_skips_a_thread_whose_upstream_moved_back_to_staging():

@@ -4,6 +4,7 @@ import hashlib
 import json
 import random
 import re
+import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
@@ -3407,6 +3408,15 @@ class SlackClient:
                 prev_channel, self.channel = self.channel, channel
                 try:
                     msgs = [m for m in self.list_messages(root) if m.id in own]
+                except SlackApiError as e:
+                    # Deleted in Slack: like a thread whose messages are all gone, there's nothing to pull.
+                    if e.code != 'thread_not_found':
+                        raise
+                    print(
+                        f"warning: {slug}: its posted thread ({root} in {channel}) is gone from Slack; not pulled",
+                        file=sys.stderr,
+                    )
+                    continue
                 finally:
                     self.channel = prev_channel
                 if not msgs:
