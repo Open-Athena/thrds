@@ -1,0 +1,2203 @@
+{
+ "session": "capture",
+ "docHint": "notes.md",
+ "raw": {
+  "revisions": [
+   {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "parent": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "edit",
+    "refs": [
+     "HEAD"
+    ]
+   },
+   {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: capture",
+    "refs": []
+   }
+  ],
+  "trees": {
+   "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8": {
+    "README.md": "a4b87a6803d78efedb0d9a63c96a4d610be6b256",
+    "notes.md": "0c6563b9175f7d356498793b9ab9258d6359c7d3"
+   },
+   "a2d88510f6b600fef1086e25f11ec8274a37793b": {
+    "README.md": "a4b87a6803d78efedb0d9a63c96a4d610be6b256",
+    "notes.md": "5d36a4160a656f93c507b15c5e894fff1145386d"
+   }
+  },
+  "blobs": {
+   "a4b87a6803d78efedb0d9a63c96a4d610be6b256": "Not a doc.\n",
+   "0c6563b9175f7d356498793b9ab9258d6359c7d3": "Captured, edited.\n\n=== a\n\nA, edited.\n\n=== b\n\nB.\n",
+   "5d36a4160a656f93c507b15c5e894fff1145386d": "Captured.\n\n=== a\n\nA.\n"
+  }
+ },
+ "out": {
+  "timeline": [
+   {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "parent": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "edit",
+    "kind": "edit",
+    "refs": [
+     "HEAD"
+    ],
+    "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+   },
+   {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: capture",
+    "kind": "capture",
+    "refs": [],
+    "summary": "2 threads: preamble, a"
+   }
+  ],
+  "snapshots": {
+   "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8": {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "layout": "doc",
+    "threads": [
+     {
+      "slug": "preamble",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Captured, edited."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 0,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 0,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      }
+     },
+     {
+      "slug": "a",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "A, edited."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      }
+     },
+     {
+      "slug": "b",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "B."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 2,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 2,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      }
+     }
+    ],
+    "emoji": {}
+   },
+   "a2d88510f6b600fef1086e25f11ec8274a37793b": {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "layout": "doc",
+    "threads": [
+     {
+      "slug": "preamble",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Captured."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 0,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 0,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      }
+     },
+     {
+      "slug": "a",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "A."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "notes.md",
+       "state": null,
+       "target": null
+      }
+     }
+    ],
+    "emoji": {}
+   }
+  },
+  "messages": {
+   "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8": {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "platform": null,
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "preamble",
+      "file": "notes.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Captured, edited.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "a",
+      "file": "notes.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "A, edited.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "b",
+      "file": "notes.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "B.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     }
+    ]
+   },
+   "a2d88510f6b600fef1086e25f11ec8274a37793b": {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "platform": null,
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "preamble",
+      "file": "notes.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Captured.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "a",
+      "file": "notes.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "A.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "diffs": [
+   {
+    "a": null,
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "ws": false,
+    "diff": {
+     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "b",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "B."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "ws": true,
+    "diff": {
+     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "b",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "B."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "ws": false,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "2 threads: preamble, a"
+    }
+   },
+   {
+    "a": null,
+    "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "ws": true,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "2 threads: preamble, a"
+    }
+   },
+   {
+    "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "ws": false,
+    "diff": {
+     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "b",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "B."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+    }
+   },
+   {
+    "a": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "ws": false,
+    "diff": {
+     "a": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+     "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Captured, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "A, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "b",
+       "op": "del",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "B."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {}
+      }
+     ],
+     "emoji": {},
+     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · -b"
+    }
+   },
+   {
+    "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "ws": false,
+    "diff": {
+     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+     "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Captured."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Captured, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "a",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "A."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "A, edited."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "b",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "B."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "notes.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+    }
+   }
+  ],
+  "lines": [
+   {
+    "a": null,
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "files": [
+     {
+      "a": "notes.md",
+      "b": "notes.md",
+      "patch": "diff --git a/notes.md b/notes.md\nindex 5d36a41..0c6563b 100644\n--- a/notes.md\n+++ b/notes.md\n@@ -1,5 +1,9 @@\n-Captured.\n+Captured, edited.\n \n === a\n \n-A.\n+A, edited.\n+\n+=== b\n+\n+B.\n"
+     }
+    ]
+   },
+   {
+    "a": null,
+    "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "files": [
+     {
+      "a": null,
+      "b": "README.md",
+      "patch": "diff --git a/README.md b/README.md\nnew file mode 100644\nindex 0000000..a4b87a6\n--- /dev/null\n+++ b/README.md\n@@ -0,0 +1 @@\n+Not a doc.\n"
+     },
+     {
+      "a": null,
+      "b": "notes.md",
+      "patch": "diff --git a/notes.md b/notes.md\nnew file mode 100644\nindex 0000000..5d36a41\n--- /dev/null\n+++ b/notes.md\n@@ -0,0 +1,5 @@\n+Captured.\n+\n+=== a\n+\n+A.\n"
+     }
+    ]
+   },
+   {
+    "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "files": [
+     {
+      "a": "notes.md",
+      "b": "notes.md",
+      "patch": "diff --git a/notes.md b/notes.md\nindex 5d36a41..0c6563b 100644\n--- a/notes.md\n+++ b/notes.md\n@@ -1,5 +1,9 @@\n-Captured.\n+Captured, edited.\n \n === a\n \n-A.\n+A, edited.\n+\n+=== b\n+\n+B.\n"
+     }
+    ]
+   },
+   {
+    "a": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "files": [
+     {
+      "a": "notes.md",
+      "b": "notes.md",
+      "patch": "diff --git a/notes.md b/notes.md\nindex 0c6563b..5d36a41 100644\n--- a/notes.md\n+++ b/notes.md\n@@ -1,9 +1,5 @@\n-Captured, edited.\n+Captured.\n \n === a\n \n-A, edited.\n-\n-=== b\n-\n-B.\n+A.\n"
+     }
+    ]
+   },
+   {
+    "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "files": [
+     {
+      "a": "notes.md",
+      "b": "notes.md",
+      "patch": "diff --git a/notes.md b/notes.md\nindex 5d36a41..0c6563b 100644\n--- a/notes.md\n+++ b/notes.md\n@@ -1,5 +1,9 @@\n-Captured.\n+Captured, edited.\n \n === a\n \n-A.\n+A, edited.\n+\n+=== b\n+\n+B.\n"
+     }
+    ]
+   }
+  ],
+  "history": [
+   {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "slug": "a",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+      "time": 1796083320,
+      "message": "edit",
+      "kind": "edit",
+      "slug": "a",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "A, edited."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "slug": "b",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+      "time": 1796083320,
+      "message": "edit",
+      "kind": "edit",
+      "slug": "b",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "B."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+    "slug": "preamble",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+      "time": 1796083320,
+      "message": "edit",
+      "kind": "edit",
+      "slug": "preamble",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Captured, edited."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "slug": "a",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+      "time": 1796083260,
+      "message": "thrds: capture",
+      "kind": "capture",
+      "slug": "a",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "A."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+    "slug": "preamble",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+      "time": 1796083260,
+      "message": "thrds: capture",
+      "kind": "capture",
+      "slug": "preamble",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Captured."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   }
+  ],
+  "thresholds": [
+   {
+    "options": {
+     "merge": 0.3,
+     "containment": 0.9,
+     "minContained": 3,
+     "pair": 0.5
+    },
+    "diffs": [
+     {
+      "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+      "diff": {
+       "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+       "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Captured."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Captured, edited."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "a",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "A."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "A, edited."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "b",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "B."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 2,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+      }
+     },
+     {
+      "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Captured."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "a",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "A."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "2 threads: preamble, a"
+      }
+     }
+    ]
+   },
+   {
+    "options": {
+     "merge": 0.8,
+     "containment": 0.5,
+     "minContained": 8,
+     "pair": 0.05
+    },
+    "diffs": [
+     {
+      "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+      "diff": {
+       "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+       "b": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Captured."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Captured, edited."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "a",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "A."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "A, edited."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "b",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "B."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 2,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+      }
+     },
+     {
+      "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "a2d88510f6b600fef1086e25f11ec8274a37793b",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Captured."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 0,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "a",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "A."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "notes.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "2 threads: preamble, a"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

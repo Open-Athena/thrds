@@ -1,0 +1,6673 @@
+{
+ "session": "errors",
+ "docHint": null,
+ "raw": {
+  "revisions": [
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "parent": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "time": 1796083440,
+    "author": "Test",
+    "message": "fix them",
+    "refs": [
+     "HEAD"
+    ]
+   },
+   {
+    "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "parent": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "time": 1796083380,
+    "author": "Test",
+    "message": "thrds: migrate",
+    "refs": []
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "parent": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "fix the doc",
+    "refs": []
+   },
+   {
+    "sha": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: init broken",
+    "refs": []
+   }
+  ],
+  "trees": {
+   "54e0a1d58cf73f2f04639cb76e7545312a21105f": {
+    "01-one.md": "d4838de8a18191ceddae9ccb006eee311102960e",
+    "02-two.md": "064fa10c52da66702b5476ab357feeaef508b17f",
+    "03-three.md": "1a58bf6ddea4c3eb8d5ccc2dcf8963e7a205f3a2",
+    "04-four.md": "552e675911743cc5cf6a1a9955e5e3649aadf991",
+    "thrds.yml": "1af5b6d3e92f57afb0a2d95da6b42dcddc53f3fb"
+   },
+   "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321": {
+    "01-one.md": "6a237853ed6448c87825adaeb5d04637633cf95e",
+    "02-two.md": "8e0b747db537a985a49fa80a96b08236774ba494",
+    "03-three.md": "c6b91fdc8a491b3f0f679de5ff7ac459b9572267",
+    "04-four.md": "0ccf76d06bfdb9e50309e7623ce8a288c6dc3bb6",
+    "thrds.yml": "1af5b6d3e92f57afb0a2d95da6b42dcddc53f3fb"
+   },
+   "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21": {
+    "doc.md": "c0e48bc6deb999110a03d91fd1a6e5c6a1b21ae1",
+    "thrds.json": "327e22f769099690bce4ed01fde68408402717b2"
+   },
+   "b50b6519e55f3c726776a2c492a7f5b995cd373e": {
+    "doc.md": "a4915d35ed40dacb6b63a973a95b4b6419331fde",
+    "thrds.json": "327e22f769099690bce4ed01fde68408402717b2"
+   }
+  },
+  "blobs": {
+   "d4838de8a18191ceddae9ccb006eee311102960e": "One OP.\n\n+++\n\nReply now.\n",
+   "064fa10c52da66702b5476ab357feeaef508b17f": "Two OP.\n",
+   "1a58bf6ddea4c3eb8d5ccc2dcf8963e7a205f3a2": "Three.\n",
+   "552e675911743cc5cf6a1a9955e5e3649aadf991": "Four.\n",
+   "1af5b6d3e92f57afb0a2d95da6b42dcddc53f3fb": "session_id: sid\nplatform: slack\nthreads:\n  one:\n    state: draft\n",
+   "6a237853ed6448c87825adaeb5d04637633cf95e": "One OP.\n\n+++\n\n",
+   "8e0b747db537a985a49fa80a96b08236774ba494": "---\nop_sender: nobody\n---\n\nTwo OP.\n",
+   "c6b91fdc8a491b3f0f679de5ff7ac459b9572267": "=== three\n\nOld syntax.\n",
+   "0ccf76d06bfdb9e50309e7623ce8a288c6dc3bb6": "---\nchannel: C1\nbogus: x\n---\n\nFour.\n",
+   "c0e48bc6deb999110a03d91fd1a6e5c6a1b21ae1": "Preamble.\n\n=== one\n\nOne OP.\n\n+++\n\nReply.\n\n===\n\nUnslugged OP.\n",
+   "327e22f769099690bce4ed01fde68408402717b2": "{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}",
+   "a4915d35ed40dacb6b63a973a95b4b6419331fde": "Preamble.\n\n=== one\n\nOne OP.\n\n+++ bad delimiter\n\nReply.\n"
+  }
+ },
+ "out": {
+  "timeline": [
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "parent": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "time": 1796083440,
+    "author": "Test",
+    "message": "fix them",
+    "kind": "edit",
+    "refs": [
+     "HEAD"
+    ],
+    "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
+   },
+   {
+    "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "parent": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "time": 1796083380,
+    "author": "Test",
+    "message": "thrds: migrate",
+    "kind": "migrate",
+    "refs": [],
+    "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "parent": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "fix the doc",
+    "kind": "edit",
+    "refs": [],
+    "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
+   },
+   {
+    "sha": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: init broken",
+    "kind": "init",
+    "refs": [],
+    "summary": "1 thread: doc"
+   }
+  ],
+  "snapshots": {
+   "54e0a1d58cf73f2f04639cb76e7545312a21105f": {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "layout": "threads",
+    "threads": [
+     {
+      "slug": "one",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "One OP."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       },
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Reply now."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 1,
+        "b": 1,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "01-one.md",
+       "state": "draft",
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "01-one.md",
+       "state": "draft",
+       "target": null
+      }
+     },
+     {
+      "slug": "two",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Two OP."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 2,
+       "file": "02-two.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 2,
+       "file": "02-two.md",
+       "state": null,
+       "target": null
+      }
+     },
+     {
+      "slug": "three",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Three."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 3,
+       "file": "03-three.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 3,
+       "file": "03-three.md",
+       "state": null,
+       "target": null
+      }
+     },
+     {
+      "slug": "four",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Four."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 4,
+       "file": "04-four.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 4,
+       "file": "04-four.md",
+       "state": null,
+       "target": null
+      }
+     }
+    ],
+    "emoji": {}
+   },
+   "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321": {
+    "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "layout": "threads",
+    "threads": [
+     {
+      "slug": "one",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "One OP."
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "+++"
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "01-one.md",
+       "state": "draft",
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "01-one.md",
+       "state": "draft",
+       "target": null
+      },
+      "error": "Thread 'one': reply 1 is empty"
+     },
+     {
+      "slug": "two",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "rule",
+          "md": "---"
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "op_sender: nobody"
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "rule",
+          "md": "---"
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Two OP."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 2,
+       "file": "02-two.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 2,
+       "file": "02-two.md",
+       "state": null,
+       "target": null
+      },
+      "error": "Undefined sender ref(s): ['nobody']; declare via `sender.<name>.name` / `sender.<name>.avatar` frontmatter keys"
+     },
+     {
+      "slug": "three",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "=== three"
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Old syntax."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 3,
+       "file": "03-three.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 3,
+       "file": "03-three.md",
+       "state": null,
+       "target": null
+      },
+      "error": "Thread 'three': unexpected `===` at line 0: one file is one thread; `===` (multi-thread-per-file) was retired — split into `NN-slug.md` files via `thrds slack migrate`"
+     },
+     {
+      "slug": "four",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "rule",
+          "md": "---"
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "channel: C1\nbogus: x"
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "rule",
+          "md": "---"
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Four."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 4,
+       "file": "04-four.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": 4,
+       "file": "04-four.md",
+       "state": null,
+       "target": null
+      },
+      "error": "Unknown frontmatter keys: ['bogus']"
+     }
+    ],
+    "emoji": {}
+   },
+   "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21": {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "layout": "doc",
+    "threads": [
+     {
+      "slug": "preamble",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Preamble."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 0,
+       "file": "doc.md",
+       "state": "draft",
+       "target": "C5"
+      },
+      "after": {
+       "index": 0,
+       "file": "doc.md",
+       "state": "draft",
+       "target": "C5"
+      }
+     },
+     {
+      "slug": "one",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "One OP."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       },
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Reply."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 1,
+        "b": 1,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "doc.md",
+       "state": "posted",
+       "target": "C5"
+      },
+      "after": {
+       "index": 1,
+       "file": "doc.md",
+       "state": "posted",
+       "target": "C5"
+      }
+     },
+     {
+      "slug": "thread-2",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Unslugged OP."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 2,
+       "file": "doc.md",
+       "state": "draft",
+       "target": "C5"
+      },
+      "after": {
+       "index": 2,
+       "file": "doc.md",
+       "state": "draft",
+       "target": "C5"
+      }
+     }
+    ],
+    "emoji": {}
+   },
+   "b50b6519e55f3c726776a2c492a7f5b995cd373e": {
+    "sha": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "layout": "doc",
+    "threads": [
+     {
+      "slug": "doc",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Preamble."
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "=== one"
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "One OP."
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "+++ bad delimiter"
+           }
+          ]
+         },
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Reply."
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": null,
+       "file": "doc.md",
+       "state": null,
+       "target": null
+      },
+      "after": {
+       "index": null,
+       "file": "doc.md",
+       "state": null,
+       "target": null
+      },
+      "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+     }
+    ],
+    "emoji": {}
+   }
+  },
+  "messages": {
+   "54e0a1d58cf73f2f04639cb76e7545312a21105f": {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "platform": "slack",
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "one",
+      "file": "01-one.md",
+      "state": "draft",
+      "target": null,
+      "messages": [
+       {
+        "md": "One OP.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "One OP.",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       },
+       {
+        "md": "Reply now.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Reply now.",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     },
+     {
+      "slug": "two",
+      "file": "02-two.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Two OP.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Two OP.",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     },
+     {
+      "slug": "three",
+      "file": "03-three.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Three.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Three.",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     },
+     {
+      "slug": "four",
+      "file": "04-four.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Four.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Four.",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321": {
+    "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "platform": "slack",
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "one",
+      "file": "01-one.md",
+      "state": "draft",
+      "target": null,
+      "messages": [
+       {
+        "md": "One OP.\n\n+++\n\n",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "two",
+      "file": "02-two.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "---\nop_sender: nobody\n---\n\nTwo OP.\n",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "three",
+      "file": "03-three.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "=== three\n\nOld syntax.\n",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "four",
+      "file": "04-four.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "---\nchannel: C1\nbogus: x\n---\n\nFour.\n",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     }
+    ]
+   },
+   "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21": {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "platform": null,
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "preamble",
+      "file": "doc.md",
+      "state": "draft",
+      "target": "C5",
+      "messages": [
+       {
+        "md": "Preamble.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "one",
+      "file": "doc.md",
+      "state": "posted",
+      "target": "C5",
+      "messages": [
+       {
+        "md": "One OP.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       },
+       {
+        "md": "Reply.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     },
+     {
+      "slug": "thread-2",
+      "file": "doc.md",
+      "state": "draft",
+      "target": "C5",
+      "messages": [
+       {
+        "md": "Unslugged OP.",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     }
+    ]
+   },
+   "b50b6519e55f3c726776a2c492a7f5b995cd373e": {
+    "sha": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "platform": null,
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "doc",
+      "file": "doc.md",
+      "state": null,
+      "target": null,
+      "messages": [
+       {
+        "md": "Preamble.\n\n=== one\n\nOne OP.\n\n+++ bad delimiter\n\nReply.\n",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "diffs": [
+   {
+    "a": null,
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "ws": false,
+    "diff": {
+     "a": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+     "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "+++"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply now."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       }
+      },
+      {
+       "slug": "two",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "op_sender: nobody"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "three",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "=== three"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Old syntax."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Three."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "four",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "channel: C1\nbogus: x"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
+    }
+   },
+   {
+    "a": null,
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "ws": true,
+    "diff": {
+     "a": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+     "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "+++"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply now."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       }
+      },
+      {
+       "slug": "two",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "op_sender: nobody"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "three",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "=== three"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Old syntax."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Three."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "four",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "channel: C1\nbogus: x"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
+    }
+   },
+   {
+    "a": null,
+    "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "ws": false,
+    "diff": {
+     "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+     "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [
+        {
+         "type": "state",
+         "from": "posted",
+         "to": "draft"
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "+++"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "doc.md",
+        "state": "posted",
+        "target": "C5"
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       },
+       "error": "Thread 'one': reply 1 is empty"
+      },
+      {
+       "slug": "two",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "preamble",
+         "to": "two"
+        },
+        {
+         "type": "renumber",
+         "from": 0,
+         "to": 2
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "op_sender: nobody"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Undefined sender ref(s): ['nobody']; declare via `sender.<name>.name` / `sender.<name>.avatar` frontmatter keys"
+      },
+      {
+       "slug": "three",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "thread-2",
+         "to": "three"
+        },
+        {
+         "type": "renumber",
+         "from": 2,
+         "to": 3
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Unslugged OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "=== three"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Old syntax."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Thread 'three': unexpected `===` at line 0: one file is one thread; `===` (multi-thread-per-file) was retired — split into `NN-slug.md` files via `thrds slack migrate`"
+      },
+      {
+       "slug": "four",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "channel: C1\nbogus: x"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Unknown frontmatter keys: ['bogus']"
+      }
+     ],
+     "emoji": {},
+     "layout": [
+      "doc",
+      "threads"
+     ],
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "ws": true,
+    "diff": {
+     "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+     "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [
+        {
+         "type": "state",
+         "from": "posted",
+         "to": "draft"
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "+++"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "doc.md",
+        "state": "posted",
+        "target": "C5"
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       },
+       "error": "Thread 'one': reply 1 is empty"
+      },
+      {
+       "slug": "two",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "preamble",
+         "to": "two"
+        },
+        {
+         "type": "renumber",
+         "from": 0,
+         "to": 2
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "op_sender: nobody"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Undefined sender ref(s): ['nobody']; declare via `sender.<name>.name` / `sender.<name>.avatar` frontmatter keys"
+      },
+      {
+       "slug": "three",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "thread-2",
+         "to": "three"
+        },
+        {
+         "type": "renumber",
+         "from": 2,
+         "to": 3
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Unslugged OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "=== three"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Old syntax."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Thread 'three': unexpected `===` at line 0: one file is one thread; `===` (multi-thread-per-file) was retired — split into `NN-slug.md` files via `thrds slack migrate`"
+      },
+      {
+       "slug": "four",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "channel: C1\nbogus: x"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "rule",
+           "md": "---"
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Unknown frontmatter keys: ['bogus']"
+      }
+     ],
+     "emoji": {},
+     "layout": [
+      "doc",
+      "threads"
+     ],
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "ws": false,
+    "diff": {
+     "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "doc",
+         "to": "preamble"
+        },
+        {
+         "type": "state",
+         "from": null,
+         "to": "draft"
+        },
+        {
+         "type": "target",
+         "from": null,
+         "to": "C5"
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       }
+      },
+      {
+       "slug": "one",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "doc.md",
+        "state": "posted",
+        "target": "C5"
+       }
+      },
+      {
+       "slug": "thread-2",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Unslugged OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "ws": true,
+    "diff": {
+     "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+     "threads": [
+      {
+       "slug": "preamble",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "doc",
+         "to": "preamble"
+        },
+        {
+         "type": "state",
+         "from": null,
+         "to": "draft"
+        },
+        {
+         "type": "target",
+         "from": null,
+         "to": "C5"
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 0,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       }
+      },
+      {
+       "slug": "one",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "doc.md",
+        "state": "posted",
+        "target": "C5"
+       }
+      },
+      {
+       "slug": "thread-2",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Unslugged OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
+    }
+   },
+   {
+    "a": null,
+    "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "ws": false,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "threads": [
+      {
+       "slug": "doc",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+      }
+     ],
+     "emoji": {},
+     "summary": "1 thread: doc"
+    }
+   },
+   {
+    "a": null,
+    "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "ws": true,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "threads": [
+      {
+       "slug": "doc",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+      }
+     ],
+     "emoji": {},
+     "summary": "1 thread: doc"
+    }
+   },
+   {
+    "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "ws": false,
+    "diff": {
+     "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "doc",
+         "to": "one"
+        },
+        {
+         "type": "state",
+         "from": null,
+         "to": "draft"
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply now."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       }
+      },
+      {
+       "slug": "two",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "three",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Three."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "four",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "layout": [
+      "doc",
+      "threads"
+     ],
+     "summary": "split into per-thread files · doc → one: state – → draft, +2 messages, -1 message · +two (1 message) · +three (1 message) · +four (1 message)"
+    }
+   },
+   {
+    "a": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "ws": false,
+    "diff": {
+     "a": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+     "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+     "threads": [
+      {
+       "slug": "doc",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "one",
+         "to": "doc"
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply now."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "=== one"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "+++ bad delimiter"
+            }
+           ]
+          },
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": null,
+        "file": "doc.md",
+        "state": null,
+        "target": null
+       },
+       "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+      },
+      {
+       "slug": "two",
+       "op": "del",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       },
+       "after": {}
+      },
+      {
+       "slug": "three",
+       "op": "del",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Three."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       },
+       "after": {}
+      },
+      {
+       "slug": "four",
+       "op": "del",
+       "events": [],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       },
+       "after": {}
+      }
+     ],
+     "emoji": {},
+     "layout": [
+      "threads",
+      "doc"
+     ],
+     "summary": "one → doc: state draft → –, +1 message, -2 messages · -two · -three · -four"
+    }
+   },
+   {
+    "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "ws": false,
+    "diff": {
+     "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+     "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+     "threads": [
+      {
+       "slug": "one",
+       "op": "edit",
+       "events": [
+        {
+         "type": "state",
+         "from": "posted",
+         "to": "draft"
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "same",
+         "blocks": [
+          {
+           "op": "same",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "One OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Reply."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Reply now."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "doc.md",
+        "state": "posted",
+        "target": "C5"
+       },
+       "after": {
+        "index": 1,
+        "file": "01-one.md",
+        "state": "draft",
+        "target": null
+       }
+      },
+      {
+       "slug": "two",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "preamble",
+         "to": "two"
+        },
+        {
+         "type": "renumber",
+         "from": 0,
+         "to": 2
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Preamble."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Two OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 0,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 2,
+        "file": "02-two.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "three",
+       "op": "edit",
+       "events": [
+        {
+         "type": "rename",
+         "from": "thread-2",
+         "to": "three"
+        },
+        {
+         "type": "renumber",
+         "from": 2,
+         "to": 3
+        },
+        {
+         "type": "state",
+         "from": "draft",
+         "to": null
+        },
+        {
+         "type": "target",
+         "from": "C5",
+         "to": null
+        }
+       ],
+       "messages": [
+        {
+         "op": "del",
+         "blocks": [
+          {
+           "op": "del",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Unslugged OP."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": null,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Three."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 2,
+        "file": "doc.md",
+        "state": "draft",
+        "target": "C5"
+       },
+       "after": {
+        "index": 3,
+        "file": "03-three.md",
+        "state": null,
+        "target": null
+       }
+      },
+      {
+       "slug": "four",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Four."
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 4,
+        "file": "04-four.md",
+        "state": null,
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "layout": [
+      "doc",
+      "threads"
+     ],
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, +1 message, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+    }
+   }
+  ],
+  "lines": [
+   {
+    "a": null,
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "files": [
+     {
+      "a": "01-one.md",
+      "b": "01-one.md",
+      "patch": "diff --git a/01-one.md b/01-one.md\nindex 6a23785..d4838de 100644\n--- a/01-one.md\n+++ b/01-one.md\n@@ -2,3 +2,4 @@ One OP.\n \n +++\n \n+Reply now.\n"
+     },
+     {
+      "a": "02-two.md",
+      "b": "02-two.md",
+      "patch": "diff --git a/02-two.md b/02-two.md\nindex 8e0b747..064fa10 100644\n--- a/02-two.md\n+++ b/02-two.md\n@@ -1,5 +1 @@\n----\n-op_sender: nobody\n----\n-\n Two OP.\n"
+     },
+     {
+      "a": "03-three.md",
+      "b": "03-three.md",
+      "patch": "diff --git a/03-three.md b/03-three.md\nindex c6b91fd..1a58bf6 100644\n--- a/03-three.md\n+++ b/03-three.md\n@@ -1,3 +1 @@\n-=== three\n-\n-Old syntax.\n+Three.\n"
+     },
+     {
+      "a": "04-four.md",
+      "b": "04-four.md",
+      "patch": "diff --git a/04-four.md b/04-four.md\nindex 0ccf76d..552e675 100644\n--- a/04-four.md\n+++ b/04-four.md\n@@ -1,6 +1 @@\n----\n-channel: C1\n-bogus: x\n----\n-\n Four.\n"
+     }
+    ]
+   },
+   {
+    "a": null,
+    "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+    "files": [
+     {
+      "a": null,
+      "b": "01-one.md",
+      "patch": "diff --git a/01-one.md b/01-one.md\nnew file mode 100644\nindex 0000000..6a23785\n--- /dev/null\n+++ b/01-one.md\n@@ -0,0 +1,4 @@\n+One OP.\n+\n++++\n+\n"
+     },
+     {
+      "a": null,
+      "b": "02-two.md",
+      "patch": "diff --git a/02-two.md b/02-two.md\nnew file mode 100644\nindex 0000000..8e0b747\n--- /dev/null\n+++ b/02-two.md\n@@ -0,0 +1,5 @@\n+---\n+op_sender: nobody\n+---\n+\n+Two OP.\n"
+     },
+     {
+      "a": null,
+      "b": "03-three.md",
+      "patch": "diff --git a/03-three.md b/03-three.md\nnew file mode 100644\nindex 0000000..c6b91fd\n--- /dev/null\n+++ b/03-three.md\n@@ -0,0 +1,3 @@\n+=== three\n+\n+Old syntax.\n"
+     },
+     {
+      "a": null,
+      "b": "04-four.md",
+      "patch": "diff --git a/04-four.md b/04-four.md\nnew file mode 100644\nindex 0000000..0ccf76d\n--- /dev/null\n+++ b/04-four.md\n@@ -0,0 +1,6 @@\n+---\n+channel: C1\n+bogus: x\n+---\n+\n+Four.\n"
+     },
+     {
+      "a": "doc.md",
+      "b": null,
+      "patch": "diff --git a/doc.md b/doc.md\ndeleted file mode 100644\nindex c0e48bc..0000000\n--- a/doc.md\n+++ /dev/null\n@@ -1,13 +0,0 @@\n-Preamble.\n-\n-=== one\n-\n-One OP.\n-\n-+++\n-\n-Reply.\n-\n-===\n-\n-Unslugged OP.\n"
+     },
+     {
+      "a": "thrds.json",
+      "b": null,
+      "patch": "diff --git a/thrds.json b/thrds.json\ndeleted file mode 100644\nindex 327e22f..0000000\n--- a/thrds.json\n+++ /dev/null\n@@ -1 +0,0 @@\n-{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}\n\\ No newline at end of file\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.yml",
+      "patch": "diff --git a/thrds.yml b/thrds.yml\nnew file mode 100644\nindex 0000000..1af5b6d\n--- /dev/null\n+++ b/thrds.yml\n@@ -0,0 +1,5 @@\n+session_id: sid\n+platform: slack\n+threads:\n+  one:\n+    state: draft\n"
+     }
+    ]
+   },
+   {
+    "a": null,
+    "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "files": [
+     {
+      "a": "doc.md",
+      "b": "doc.md",
+      "patch": "diff --git a/doc.md b/doc.md\nindex a4915d3..c0e48bc 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -4,6 +4,10 @@ Preamble.\n \n One OP.\n \n-+++ bad delimiter\n++++\n \n Reply.\n+\n+===\n+\n+Unslugged OP.\n"
+     }
+    ]
+   },
+   {
+    "a": null,
+    "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "files": [
+     {
+      "a": null,
+      "b": "doc.md",
+      "patch": "diff --git a/doc.md b/doc.md\nnew file mode 100644\nindex 0000000..a4915d3\n--- /dev/null\n+++ b/doc.md\n@@ -0,0 +1,9 @@\n+Preamble.\n+\n+=== one\n+\n+One OP.\n+\n++++ bad delimiter\n+\n+Reply.\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.json",
+      "patch": "diff --git a/thrds.json b/thrds.json\nnew file mode 100644\nindex 0000000..327e22f\n--- /dev/null\n+++ b/thrds.json\n@@ -0,0 +1 @@\n+{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}\n\\ No newline at end of file\n"
+     }
+    ]
+   },
+   {
+    "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "files": [
+     {
+      "a": null,
+      "b": "01-one.md",
+      "patch": "diff --git a/01-one.md b/01-one.md\nnew file mode 100644\nindex 0000000..d4838de\n--- /dev/null\n+++ b/01-one.md\n@@ -0,0 +1,5 @@\n+One OP.\n+\n++++\n+\n+Reply now.\n"
+     },
+     {
+      "a": null,
+      "b": "02-two.md",
+      "patch": "diff --git a/02-two.md b/02-two.md\nnew file mode 100644\nindex 0000000..064fa10\n--- /dev/null\n+++ b/02-two.md\n@@ -0,0 +1 @@\n+Two OP.\n"
+     },
+     {
+      "a": null,
+      "b": "03-three.md",
+      "patch": "diff --git a/03-three.md b/03-three.md\nnew file mode 100644\nindex 0000000..1a58bf6\n--- /dev/null\n+++ b/03-three.md\n@@ -0,0 +1 @@\n+Three.\n"
+     },
+     {
+      "a": null,
+      "b": "04-four.md",
+      "patch": "diff --git a/04-four.md b/04-four.md\nnew file mode 100644\nindex 0000000..552e675\n--- /dev/null\n+++ b/04-four.md\n@@ -0,0 +1 @@\n+Four.\n"
+     },
+     {
+      "a": "doc.md",
+      "b": null,
+      "patch": "diff --git a/doc.md b/doc.md\ndeleted file mode 100644\nindex a4915d3..0000000\n--- a/doc.md\n+++ /dev/null\n@@ -1,9 +0,0 @@\n-Preamble.\n-\n-=== one\n-\n-One OP.\n-\n-+++ bad delimiter\n-\n-Reply.\n"
+     },
+     {
+      "a": "thrds.json",
+      "b": null,
+      "patch": "diff --git a/thrds.json b/thrds.json\ndeleted file mode 100644\nindex 327e22f..0000000\n--- a/thrds.json\n+++ /dev/null\n@@ -1 +0,0 @@\n-{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}\n\\ No newline at end of file\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.yml",
+      "patch": "diff --git a/thrds.yml b/thrds.yml\nnew file mode 100644\nindex 0000000..1af5b6d\n--- /dev/null\n+++ b/thrds.yml\n@@ -0,0 +1,5 @@\n+session_id: sid\n+platform: slack\n+threads:\n+  one:\n+    state: draft\n"
+     }
+    ]
+   },
+   {
+    "a": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+    "files": [
+     {
+      "a": "01-one.md",
+      "b": null,
+      "patch": "diff --git a/01-one.md b/01-one.md\ndeleted file mode 100644\nindex d4838de..0000000\n--- a/01-one.md\n+++ /dev/null\n@@ -1,5 +0,0 @@\n-One OP.\n-\n-+++\n-\n-Reply now.\n"
+     },
+     {
+      "a": "02-two.md",
+      "b": null,
+      "patch": "diff --git a/02-two.md b/02-two.md\ndeleted file mode 100644\nindex 064fa10..0000000\n--- a/02-two.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-Two OP.\n"
+     },
+     {
+      "a": "03-three.md",
+      "b": null,
+      "patch": "diff --git a/03-three.md b/03-three.md\ndeleted file mode 100644\nindex 1a58bf6..0000000\n--- a/03-three.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-Three.\n"
+     },
+     {
+      "a": "04-four.md",
+      "b": null,
+      "patch": "diff --git a/04-four.md b/04-four.md\ndeleted file mode 100644\nindex 552e675..0000000\n--- a/04-four.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-Four.\n"
+     },
+     {
+      "a": null,
+      "b": "doc.md",
+      "patch": "diff --git a/doc.md b/doc.md\nnew file mode 100644\nindex 0000000..a4915d3\n--- /dev/null\n+++ b/doc.md\n@@ -0,0 +1,9 @@\n+Preamble.\n+\n+=== one\n+\n+One OP.\n+\n++++ bad delimiter\n+\n+Reply.\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.json",
+      "patch": "diff --git a/thrds.json b/thrds.json\nnew file mode 100644\nindex 0000000..327e22f\n--- /dev/null\n+++ b/thrds.json\n@@ -0,0 +1 @@\n+{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}\n\\ No newline at end of file\n"
+     },
+     {
+      "a": "thrds.yml",
+      "b": null,
+      "patch": "diff --git a/thrds.yml b/thrds.yml\ndeleted file mode 100644\nindex 1af5b6d..0000000\n--- a/thrds.yml\n+++ /dev/null\n@@ -1,5 +0,0 @@\n-session_id: sid\n-platform: slack\n-threads:\n-  one:\n-    state: draft\n"
+     }
+    ]
+   },
+   {
+    "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "files": [
+     {
+      "a": null,
+      "b": "01-one.md",
+      "patch": "diff --git a/01-one.md b/01-one.md\nnew file mode 100644\nindex 0000000..d4838de\n--- /dev/null\n+++ b/01-one.md\n@@ -0,0 +1,5 @@\n+One OP.\n+\n++++\n+\n+Reply now.\n"
+     },
+     {
+      "a": null,
+      "b": "02-two.md",
+      "patch": "diff --git a/02-two.md b/02-two.md\nnew file mode 100644\nindex 0000000..064fa10\n--- /dev/null\n+++ b/02-two.md\n@@ -0,0 +1 @@\n+Two OP.\n"
+     },
+     {
+      "a": null,
+      "b": "03-three.md",
+      "patch": "diff --git a/03-three.md b/03-three.md\nnew file mode 100644\nindex 0000000..1a58bf6\n--- /dev/null\n+++ b/03-three.md\n@@ -0,0 +1 @@\n+Three.\n"
+     },
+     {
+      "a": null,
+      "b": "04-four.md",
+      "patch": "diff --git a/04-four.md b/04-four.md\nnew file mode 100644\nindex 0000000..552e675\n--- /dev/null\n+++ b/04-four.md\n@@ -0,0 +1 @@\n+Four.\n"
+     },
+     {
+      "a": "doc.md",
+      "b": null,
+      "patch": "diff --git a/doc.md b/doc.md\ndeleted file mode 100644\nindex c0e48bc..0000000\n--- a/doc.md\n+++ /dev/null\n@@ -1,13 +0,0 @@\n-Preamble.\n-\n-=== one\n-\n-One OP.\n-\n-+++\n-\n-Reply.\n-\n-===\n-\n-Unslugged OP.\n"
+     },
+     {
+      "a": "thrds.json",
+      "b": null,
+      "patch": "diff --git a/thrds.json b/thrds.json\ndeleted file mode 100644\nindex 327e22f..0000000\n--- a/thrds.json\n+++ /dev/null\n@@ -1 +0,0 @@\n-{\"doc_path\": \"doc.md\", \"prod_channel\": \"C5\", \"prod_threads\": {\"C5\": [\"one\"]}}\n\\ No newline at end of file\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.yml",
+      "patch": "diff --git a/thrds.yml b/thrds.yml\nnew file mode 100644\nindex 0000000..1af5b6d\n--- /dev/null\n+++ b/thrds.yml\n@@ -0,0 +1,5 @@\n+session_id: sid\n+platform: slack\n+threads:\n+  one:\n+    state: draft\n"
+     }
+    ]
+   }
+  ],
+  "history": [
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "slug": "four",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "four",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Four."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "slug": "one",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "time": 1796083320,
+      "message": "fix the doc",
+      "kind": "edit",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+      "time": 1796083380,
+      "message": "thrds: migrate",
+      "kind": "migrate",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "same",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        },
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "+++"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "same",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        },
+        {
+         "op": "del",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "del",
+           "type": "text",
+           "text": "+++"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "slug": "one",
+    "i": 1,
+    "versions": [
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "one",
+      "index": 1,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Reply now."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "slug": "three",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "three",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Three."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+    "slug": "two",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+      "time": 1796083380,
+      "message": "thrds: migrate",
+      "kind": "migrate",
+      "slug": "two",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "rule",
+         "md": "---"
+        },
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "op_sender: nobody"
+          }
+         ]
+        },
+        {
+         "op": "ins",
+         "kind": "rule",
+         "md": "---"
+        },
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Two OP."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "two",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "del",
+         "kind": "rule",
+         "md": "---"
+        },
+        {
+         "op": "del",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "del",
+           "type": "text",
+           "text": "op_sender: nobody"
+          }
+         ]
+        },
+        {
+         "op": "del",
+         "kind": "rule",
+         "md": "---"
+        },
+        {
+         "op": "same",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "Two OP."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "slug": "one",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "time": 1796083320,
+      "message": "fix the doc",
+      "kind": "edit",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+      "time": 1796083380,
+      "message": "thrds: migrate",
+      "kind": "migrate",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "same",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        },
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "+++"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "time": 1796083440,
+      "message": "fix them",
+      "kind": "edit",
+      "slug": "one",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "same",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "One OP."
+          }
+         ]
+        },
+        {
+         "op": "del",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "del",
+           "type": "text",
+           "text": "+++"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "slug": "one",
+    "i": 1,
+    "versions": [
+     {
+      "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "time": 1796083320,
+      "message": "fix the doc",
+      "kind": "edit",
+      "slug": "one",
+      "index": 1,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Reply."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "slug": "preamble",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "time": 1796083320,
+      "message": "fix the doc",
+      "kind": "edit",
+      "slug": "preamble",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Preamble."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+    "slug": "thread-2",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "time": 1796083320,
+      "message": "fix the doc",
+      "kind": "edit",
+      "slug": "thread-2",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Unslugged OP."
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   }
+  ],
+  "thresholds": [
+   {
+    "options": {
+     "merge": 0.3,
+     "containment": 0.9,
+     "minContained": 3,
+     "pair": 0.5
+    },
+    "diffs": [
+     {
+      "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "diff": {
+       "a": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+       "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+       "threads": [
+        {
+         "slug": "one",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "same",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "+++"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply now."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         }
+        },
+        {
+         "slug": "two",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "op_sender: nobody"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "same",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "Two OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "three",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "=== three"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Old syntax."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Three."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "four",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "channel: C1\nbogus: x"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
+      }
+     },
+     {
+      "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+      "diff": {
+       "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+       "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+       "threads": [
+        {
+         "slug": "one",
+         "op": "edit",
+         "events": [
+          {
+           "type": "state",
+           "from": "posted",
+           "to": "draft"
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "same",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "+++"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 1,
+           "b": null,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "doc.md",
+          "state": "posted",
+          "target": "C5"
+         },
+         "after": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         },
+         "error": "Thread 'one': reply 1 is empty"
+        },
+        {
+         "slug": "two",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "preamble",
+           "to": "two"
+          },
+          {
+           "type": "renumber",
+           "from": 0,
+           "to": 2
+          },
+          {
+           "type": "state",
+           "from": "draft",
+           "to": null
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "op_sender: nobody"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Two OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 0,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         },
+         "after": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Undefined sender ref(s): ['nobody']; declare via `sender.<name>.name` / `sender.<name>.avatar` frontmatter keys"
+        },
+        {
+         "slug": "three",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "thread-2",
+           "to": "three"
+          },
+          {
+           "type": "renumber",
+           "from": 2,
+           "to": 3
+          },
+          {
+           "type": "state",
+           "from": "draft",
+           "to": null
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Unslugged OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "=== three"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Old syntax."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 2,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         },
+         "after": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Thread 'three': unexpected `===` at line 0: one file is one thread; `===` (multi-thread-per-file) was retired — split into `NN-slug.md` files via `thrds slack migrate`"
+        },
+        {
+         "slug": "four",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "channel: C1\nbogus: x"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Unknown frontmatter keys: ['bogus']"
+        }
+       ],
+       "emoji": {},
+       "layout": [
+        "doc",
+        "threads"
+       ],
+       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+      }
+     },
+     {
+      "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "diff": {
+       "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+       "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "doc",
+           "to": "preamble"
+          },
+          {
+           "type": "state",
+           "from": null,
+           "to": "draft"
+          },
+          {
+           "type": "target",
+           "from": null,
+           "to": "C5"
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "=== one"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "+++ bad delimiter"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": null,
+          "file": "doc.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 0,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         }
+        },
+        {
+         "slug": "one",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "doc.md",
+          "state": "posted",
+          "target": "C5"
+         }
+        },
+        {
+         "slug": "thread-2",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Unslugged OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 2,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
+      }
+     },
+     {
+      "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+       "threads": [
+        {
+         "slug": "doc",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "=== one"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "+++ bad delimiter"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": null,
+          "file": "doc.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+        }
+       ],
+       "emoji": {},
+       "summary": "1 thread: doc"
+      }
+     }
+    ]
+   },
+   {
+    "options": {
+     "merge": 0.8,
+     "containment": 0.5,
+     "minContained": 8,
+     "pair": 0.05
+    },
+    "diffs": [
+     {
+      "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+      "diff": {
+       "a": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+       "b": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
+       "threads": [
+        {
+         "slug": "one",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "same",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "+++"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply now."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         }
+        },
+        {
+         "slug": "two",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "op_sender: nobody"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Two OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Two OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "three",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "=== three"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Old syntax."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Three."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         }
+        },
+        {
+         "slug": "four",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "channel: C1\nbogus: x"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "one: 1 message edited, +1 message · two: +1 message, -1 message · three: +1 message, -1 message · four: +1 message, -1 message"
+      }
+     },
+     {
+      "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+      "diff": {
+       "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+       "b": "7c92a6e5f8d2e4d4df07c71f4816aa554bbf1321",
+       "threads": [
+        {
+         "slug": "one",
+         "op": "edit",
+         "events": [
+          {
+           "type": "state",
+           "from": "posted",
+           "to": "draft"
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "same",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "+++"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 1,
+           "b": null,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "doc.md",
+          "state": "posted",
+          "target": "C5"
+         },
+         "after": {
+          "index": 1,
+          "file": "01-one.md",
+          "state": "draft",
+          "target": null
+         },
+         "error": "Thread 'one': reply 1 is empty"
+        },
+        {
+         "slug": "two",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "preamble",
+           "to": "two"
+          },
+          {
+           "type": "renumber",
+           "from": 0,
+           "to": 2
+          },
+          {
+           "type": "state",
+           "from": "draft",
+           "to": null
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "op_sender: nobody"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Two OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 0,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         },
+         "after": {
+          "index": 2,
+          "file": "02-two.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Undefined sender ref(s): ['nobody']; declare via `sender.<name>.name` / `sender.<name>.avatar` frontmatter keys"
+        },
+        {
+         "slug": "three",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "thread-2",
+           "to": "three"
+          },
+          {
+           "type": "renumber",
+           "from": 2,
+           "to": 3
+          },
+          {
+           "type": "state",
+           "from": "draft",
+           "to": null
+          },
+          {
+           "type": "target",
+           "from": "C5",
+           "to": null
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Unslugged OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "=== three"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Old syntax."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 2,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         },
+         "after": {
+          "index": 3,
+          "file": "03-three.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Thread 'three': unexpected `===` at line 0: one file is one thread; `===` (multi-thread-per-file) was retired — split into `NN-slug.md` files via `thrds slack migrate`"
+        },
+        {
+         "slug": "four",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "channel: C1\nbogus: x"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "rule",
+             "md": "---"
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Four."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 4,
+          "file": "04-four.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Unknown frontmatter keys: ['bogus']"
+        }
+       ],
+       "emoji": {},
+       "layout": [
+        "doc",
+        "threads"
+       ],
+       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+      }
+     },
+     {
+      "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+      "diff": {
+       "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+       "b": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
+       "threads": [
+        {
+         "slug": "preamble",
+         "op": "edit",
+         "events": [
+          {
+           "type": "rename",
+           "from": "doc",
+           "to": "preamble"
+          },
+          {
+           "type": "state",
+           "from": null,
+           "to": "draft"
+          },
+          {
+           "type": "target",
+           "from": null,
+           "to": "C5"
+          }
+         ],
+         "messages": [
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "=== one"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "+++ bad delimiter"
+              }
+             ]
+            },
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": null,
+          "file": "doc.md",
+          "state": null,
+          "target": null
+         },
+         "after": {
+          "index": 0,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         }
+        },
+        {
+         "slug": "one",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "doc.md",
+          "state": "posted",
+          "target": "C5"
+         }
+        },
+        {
+         "slug": "thread-2",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Unslugged OP."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 2,
+          "file": "doc.md",
+          "state": "draft",
+          "target": "C5"
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
+      }
+     },
+     {
+      "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
+       "threads": [
+        {
+         "slug": "doc",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Preamble."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "=== one"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "One OP."
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "+++ bad delimiter"
+              }
+             ]
+            },
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Reply."
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": null,
+          "file": "doc.md",
+          "state": null,
+          "target": null
+         },
+         "error": "Thread 'one': malformed reply delimiter '+++ bad delimiter' — use `+++`, `+++ @author` (foreign), or `+++ as <sender>` (custom sender)"
+        }
+       ],
+       "emoji": {},
+       "summary": "1 thread: doc"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

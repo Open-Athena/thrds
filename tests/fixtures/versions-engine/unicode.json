@@ -1,0 +1,1935 @@
+{
+ "session": "unicode",
+ "docHint": null,
+ "raw": {
+  "revisions": [
+   {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "parent": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "edit unicode",
+    "refs": [
+     "HEAD"
+    ]
+   },
+   {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: init unicode",
+    "refs": []
+   }
+  ],
+  "trees": {
+   "0c5d006d5e55f76a2e071792594f758c7fd3d6b9": {
+    "01-u.md": "f212944698ba032c094994fcaa00ea301b0897a4",
+    "thrds.yml": "97d182006c8efbe113c60d1960db997d72ec1489"
+   },
+   "e44ee0f45f6b6df00b78c46bbda446f22e1648ef": {
+    "01-u.md": "c99ed0de9efa302d95402e106a5fefcd05f97679",
+    "thrds.yml": "97d182006c8efbe113c60d1960db997d72ec1489"
+   }
+  },
+  "blobs": {
+   "f212944698ba032c094994fcaa00ea301b0897a4": "Café naïf — résumé 日本語 テキスト 🎉 done!\n\n+++\n\nÜber Straße：fine ½ ³ nbsp\n",
+   "97d182006c8efbe113c60d1960db997d72ec1489": "session_id: sid\nplatform: slack\nthreads:\n  u:\n    state: draft\n",
+   "c99ed0de9efa302d95402e106a5fefcd05f97679": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n\n+++\n\nÜber straße：ﬁne ½ ² nbsp\n"
+  }
+ },
+ "out": {
+  "timeline": [
+   {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "parent": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "time": 1796083320,
+    "author": "Test",
+    "message": "edit unicode",
+    "kind": "edit",
+    "refs": [
+     "HEAD"
+    ],
+    "summary": "u: 2 messages edited"
+   },
+   {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "parent": null,
+    "time": 1796083260,
+    "author": "Test",
+    "message": "thrds: init unicode",
+    "kind": "init",
+    "refs": [],
+    "summary": "1 thread: u"
+   }
+  ],
+  "snapshots": {
+   "0c5d006d5e55f76a2e071792594f758c7fd3d6b9": {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "layout": "threads",
+    "threads": [
+     {
+      "slug": "u",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Café naïf — résumé 日本語 テキスト 🎉 done!"
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       },
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Über Straße：fine ½ ³nbsp"
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 1,
+        "b": 1,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "01-u.md",
+       "state": "draft",
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "01-u.md",
+       "state": "draft",
+       "target": null
+      }
+     }
+    ],
+    "emoji": {}
+   },
+   "e44ee0f45f6b6df00b78c46bbda446f22e1648ef": {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "layout": "threads",
+    "threads": [
+     {
+      "slug": "u",
+      "op": "same",
+      "events": [],
+      "messages": [
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 0,
+        "b": 0,
+        "moved": false
+       },
+       {
+        "op": "same",
+        "blocks": [
+         {
+          "op": "same",
+          "kind": "para",
+          "segs": [
+           {
+            "op": "eq",
+            "type": "text",
+            "text": "Über straße：ﬁne ½ ²nbsp"
+           }
+          ]
+         }
+        ],
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "a": 1,
+        "b": 1,
+        "moved": false
+       }
+      ],
+      "before": {
+       "index": 1,
+       "file": "01-u.md",
+       "state": "draft",
+       "target": null
+      },
+      "after": {
+       "index": 1,
+       "file": "01-u.md",
+       "state": "draft",
+       "target": null
+      }
+     }
+    ],
+    "emoji": {}
+   }
+  },
+  "messages": {
+   "0c5d006d5e55f76a2e071792594f758c7fd3d6b9": {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "platform": "slack",
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "u",
+      "file": "01-u.md",
+      "state": "draft",
+      "target": null,
+      "messages": [
+       {
+        "md": "Café naïf — résumé 日本語 テキスト 🎉 done!",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Café naïf — résumé 日本語 テキスト 🎉 done!",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       },
+       {
+        "md": "Über Straße：fine ½ ³ nbsp",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Über Straße：fine ½ ³ nbsp",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "e44ee0f45f6b6df00b78c46bbda446f22e1648ef": {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "platform": "slack",
+    "me": "Test",
+    "emoji": {},
+    "unicode": {},
+    "threads": [
+     {
+      "slug": "u",
+      "file": "01-u.md",
+      "state": "draft",
+      "target": null,
+      "messages": [
+       {
+        "md": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       },
+       {
+        "md": "Über straße：ﬁne ½ ² nbsp",
+        "sender": null,
+        "icon": null,
+        "ids": [],
+        "reactions": [],
+        "payload": {
+         "text": "Über straße：ﬁne ½ ² nbsp",
+         "unfurl_links": false,
+         "unfurl_media": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "diffs": [
+   {
+    "a": null,
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "ws": false,
+    "diff": {
+     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Café "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "naïve "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "naïf "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "— résumé 日本語 テキスト "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "🎉🎉 "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "🎉 "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "done"
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "…"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "!"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Über "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "straße：ﬁne ½ ²"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Straße：fine ½ ³"
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "u: 2 messages edited"
+    }
+   },
+   {
+    "a": null,
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "ws": true,
+    "diff": {
+     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Café "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "naïve "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "naïf "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "— résumé 日本語 テキスト "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "🎉🎉 "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "🎉 "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "done"
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "…"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "!"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Über "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "straße：ﬁne ½ ²"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Straße：fine ½ ³"
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "u: 2 messages edited"
+    }
+   },
+   {
+    "a": null,
+    "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "ws": false,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Über straße：ﬁne ½ ²nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "1 thread: u"
+    }
+   },
+   {
+    "a": null,
+    "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "ws": true,
+    "diff": {
+     "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "ins",
+       "events": [],
+       "messages": [
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "ins",
+         "blocks": [
+          {
+           "op": "ins",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Über straße：ﬁne ½ ²nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": null,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {},
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "1 thread: u"
+    }
+   },
+   {
+    "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "ws": false,
+    "diff": {
+     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Café "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "naïve "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "naïf "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "— résumé 日本語 テキスト "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "🎉🎉 "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "🎉 "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "done"
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "…"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "!"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Über "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "straße：ﬁne ½ ²"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Straße：fine ½ ³"
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "u: 2 messages edited"
+    }
+   },
+   {
+    "a": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "ws": false,
+    "diff": {
+     "a": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+     "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Café "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "naïf "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "naïve "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "— résumé 日本語 テキスト "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "🎉 "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "🎉🎉 "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "done"
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "!"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "…"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Über "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "Straße：fine ½ ³"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "straße：ﬁne ½ ²"
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "u: 2 messages edited"
+    }
+   },
+   {
+    "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "ws": false,
+    "diff": {
+     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+     "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+     "threads": [
+      {
+       "slug": "u",
+       "op": "edit",
+       "events": [],
+       "messages": [
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Café "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "naïve "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "naïf "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "— résumé 日本語 テキスト "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "🎉🎉 "
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "🎉 "
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "done"
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "…"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "!"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 0,
+         "b": 0,
+         "moved": false
+        },
+        {
+         "op": "edit",
+         "blocks": [
+          {
+           "op": "edit",
+           "kind": "para",
+           "segs": [
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "Über "
+            },
+            {
+             "op": "del",
+             "type": "text",
+             "text": "straße：ﬁne ½ ²"
+            },
+            {
+             "op": "ins",
+             "type": "text",
+             "text": "Straße：fine ½ ³"
+            },
+            {
+             "op": "eq",
+             "type": "text",
+             "text": "nbsp"
+            }
+           ]
+          }
+         ],
+         "sender": null,
+         "icon": null,
+         "ids": [],
+         "a": 1,
+         "b": 1,
+         "moved": false
+        }
+       ],
+       "before": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       },
+       "after": {
+        "index": 1,
+        "file": "01-u.md",
+        "state": "draft",
+        "target": null
+       }
+      }
+     ],
+     "emoji": {},
+     "summary": "u: 2 messages edited"
+    }
+   }
+  ],
+  "lines": [
+   {
+    "a": null,
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "files": [
+     {
+      "a": "01-u.md",
+      "b": "01-u.md",
+      "patch": "diff --git a/01-u.md b/01-u.md\nindex c99ed0d..f212944 100644\n--- a/01-u.md\n+++ b/01-u.md\n@@ -1,5 +1,5 @@\n-Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n+Café naïf — résumé 日本語 テキスト 🎉 done!\n \n +++\n \n-Über straße：ﬁne ½ ² nbsp\n+Über Straße：fine ½ ³ nbsp\n"
+     }
+    ]
+   },
+   {
+    "a": null,
+    "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "files": [
+     {
+      "a": null,
+      "b": "01-u.md",
+      "patch": "diff --git a/01-u.md b/01-u.md\nnew file mode 100644\nindex 0000000..c99ed0d\n--- /dev/null\n+++ b/01-u.md\n@@ -0,0 +1,5 @@\n+Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n+\n++++\n+\n+Über straße：ﬁne ½ ² nbsp\n"
+     },
+     {
+      "a": null,
+      "b": "thrds.yml",
+      "patch": "diff --git a/thrds.yml b/thrds.yml\nnew file mode 100644\nindex 0000000..97d1820\n--- /dev/null\n+++ b/thrds.yml\n@@ -0,0 +1,5 @@\n+session_id: sid\n+platform: slack\n+threads:\n+  u:\n+    state: draft\n"
+     }
+    ]
+   },
+   {
+    "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "files": [
+     {
+      "a": "01-u.md",
+      "b": "01-u.md",
+      "patch": "diff --git a/01-u.md b/01-u.md\nindex c99ed0d..f212944 100644\n--- a/01-u.md\n+++ b/01-u.md\n@@ -1,5 +1,5 @@\n-Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n+Café naïf — résumé 日本語 テキスト 🎉 done!\n \n +++\n \n-Über straße：ﬁne ½ ² nbsp\n+Über Straße：fine ½ ³ nbsp\n"
+     }
+    ]
+   },
+   {
+    "a": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "files": [
+     {
+      "a": "01-u.md",
+      "b": "01-u.md",
+      "patch": "diff --git a/01-u.md b/01-u.md\nindex f212944..c99ed0d 100644\n--- a/01-u.md\n+++ b/01-u.md\n@@ -1,5 +1,5 @@\n-Café naïf — résumé 日本語 テキスト 🎉 done!\n+Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n \n +++\n \n-Über Straße：fine ½ ³ nbsp\n+Über straße：ﬁne ½ ² nbsp\n"
+     }
+    ]
+   },
+   {
+    "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "files": [
+     {
+      "a": "01-u.md",
+      "b": "01-u.md",
+      "patch": "diff --git a/01-u.md b/01-u.md\nindex c99ed0d..f212944 100644\n--- a/01-u.md\n+++ b/01-u.md\n@@ -1,5 +1,5 @@\n-Café naïve — résumé 日本語 テキスト 🎉🎉 done…\n+Café naïf — résumé 日本語 テキスト 🎉 done!\n \n +++\n \n-Über straße：ﬁne ½ ² nbsp\n+Über Straße：fine ½ ³ nbsp\n"
+     }
+    ]
+   }
+  ],
+  "history": [
+   {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "slug": "u",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "time": 1796083260,
+      "message": "thrds: init unicode",
+      "kind": "init",
+      "slug": "u",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "time": 1796083320,
+      "message": "edit unicode",
+      "kind": "edit",
+      "slug": "u",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "edit",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "Café "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "naïve "
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "naïf "
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "— résumé 日本語 テキスト "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "🎉🎉 "
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "🎉 "
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "done"
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "…"
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "!"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+    "slug": "u",
+    "i": 1,
+    "versions": [
+     {
+      "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "time": 1796083260,
+      "message": "thrds: init unicode",
+      "kind": "init",
+      "slug": "u",
+      "index": 1,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Über straße：ﬁne ½ ²nbsp"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "time": 1796083320,
+      "message": "edit unicode",
+      "kind": "edit",
+      "slug": "u",
+      "index": 1,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "edit",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "Über "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "straße：ﬁne ½ ²"
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Straße：fine ½ ³"
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "nbsp"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "slug": "u",
+    "i": 0,
+    "versions": [
+     {
+      "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "time": 1796083260,
+      "message": "thrds: init unicode",
+      "kind": "init",
+      "slug": "u",
+      "index": 0,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "time": 1796083320,
+      "message": "edit unicode",
+      "kind": "edit",
+      "slug": "u",
+      "index": 0,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "edit",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "Café "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "naïve "
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "naïf "
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "— résumé 日本語 テキスト "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "🎉🎉 "
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "🎉 "
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "done"
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "…"
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "!"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   },
+   {
+    "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+    "slug": "u",
+    "i": 1,
+    "versions": [
+     {
+      "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "time": 1796083260,
+      "message": "thrds: init unicode",
+      "kind": "init",
+      "slug": "u",
+      "index": 1,
+      "diff": {
+       "op": "ins",
+       "blocks": [
+        {
+         "op": "ins",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Über straße：ﬁne ½ ²nbsp"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     },
+     {
+      "sha": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "time": 1796083320,
+      "message": "edit unicode",
+      "kind": "edit",
+      "slug": "u",
+      "index": 1,
+      "diff": {
+       "op": "edit",
+       "blocks": [
+        {
+         "op": "edit",
+         "kind": "para",
+         "segs": [
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "Über "
+          },
+          {
+           "op": "del",
+           "type": "text",
+           "text": "straße：ﬁne ½ ²"
+          },
+          {
+           "op": "ins",
+           "type": "text",
+           "text": "Straße：fine ½ ³"
+          },
+          {
+           "op": "eq",
+           "type": "text",
+           "text": "nbsp"
+          }
+         ]
+        }
+       ],
+       "sender": null,
+       "icon": null,
+       "ids": []
+      }
+     }
+    ]
+   }
+  ],
+  "thresholds": [
+   {
+    "options": {
+     "merge": 0.3,
+     "containment": 0.9,
+     "minContained": 3,
+     "pair": 0.5
+    },
+    "diffs": [
+     {
+      "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "diff": {
+       "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+       "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+       "threads": [
+        {
+         "slug": "u",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "edit",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "Café "
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "naïve "
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "naïf "
+              },
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "— résumé 日本語 テキスト "
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "🎉🎉 "
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "🎉 "
+              },
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "done"
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "…"
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "!"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "edit",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "Über "
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "straße：ﬁne ½ ²"
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Straße：fine ½ ³"
+              },
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "nbsp"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 1,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "u: 2 messages edited"
+      }
+     },
+     {
+      "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+       "threads": [
+        {
+         "slug": "u",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Über straße：ﬁne ½ ²nbsp"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "1 thread: u"
+      }
+     }
+    ]
+   },
+   {
+    "options": {
+     "merge": 0.8,
+     "containment": 0.5,
+     "minContained": 8,
+     "pair": 0.05
+    },
+    "diffs": [
+     {
+      "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+      "diff": {
+       "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+       "b": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
+       "threads": [
+        {
+         "slug": "u",
+         "op": "edit",
+         "events": [],
+         "messages": [
+          {
+           "op": "edit",
+           "blocks": [
+            {
+             "op": "edit",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "Café "
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "naïve "
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "naïf "
+              },
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "— résumé 日本語 テキスト "
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "🎉🎉 "
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "🎉 "
+              },
+              {
+               "op": "eq",
+               "type": "text",
+               "text": "done"
+              },
+              {
+               "op": "del",
+               "type": "text",
+               "text": "…"
+              },
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "!"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 0,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "del",
+           "blocks": [
+            {
+             "op": "del",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "del",
+               "type": "text",
+               "text": "Über straße：ﬁne ½ ²nbsp"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": 1,
+           "b": null,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Über Straße：fine ½ ³nbsp"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         },
+         "after": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "u: 1 message edited, +1 message, -1 message"
+      }
+     },
+     {
+      "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+      "diff": {
+       "a": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+       "b": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
+       "threads": [
+        {
+         "slug": "u",
+         "op": "ins",
+         "events": [],
+         "messages": [
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 0,
+           "moved": false
+          },
+          {
+           "op": "ins",
+           "blocks": [
+            {
+             "op": "ins",
+             "kind": "para",
+             "segs": [
+              {
+               "op": "ins",
+               "type": "text",
+               "text": "Über straße：ﬁne ½ ²nbsp"
+              }
+             ]
+            }
+           ],
+           "sender": null,
+           "icon": null,
+           "ids": [],
+           "a": null,
+           "b": 1,
+           "moved": false
+          }
+         ],
+         "before": {},
+         "after": {
+          "index": 1,
+          "file": "01-u.md",
+          "state": "draft",
+          "target": null
+         }
+        }
+       ],
+       "emoji": {},
+       "summary": "1 thread: u"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
