@@ -64,12 +64,12 @@ del.tvv-del { background: var(--tpv-del-bg); color: var(--tpv-del-fg); border-ra
 .tvv-op-ins:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-add-fg); padding-left: 6px; }
 .tvv-op-del:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-del-fg); padding-left: 6px; }
 .tvv-op-edit:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-edit); padding-left: 6px; }
-.tvv-gh { border-radius: 3px; }
-.tvv-gh-del { background: var(--tpv-del-bg); }
-.tvv-gh-ins { background: var(--tpv-add-bg); }
-.tvv-gh del.tvv-del, .tvv-gh ins.tvv-ins { color: inherit; text-decoration: none; }
-.tvv-gh del.tvv-del { background: color-mix(in srgb, var(--tpv-del-fg) 28%, var(--tpv-del-bg)); }
-.tvv-gh ins.tvv-ins { background: color-mix(in srgb, var(--tpv-add-fg) 28%, var(--tpv-add-bg)); }
+.tvv-stacked { border-radius: 3px; }
+.tvv-stacked-del { background: var(--tpv-del-bg); }
+.tvv-stacked-ins { background: var(--tpv-add-bg); }
+.tvv-stacked del.tvv-del, .tvv-stacked ins.tvv-ins { color: inherit; text-decoration: none; }
+.tvv-stacked del.tvv-del { background: color-mix(in srgb, var(--tpv-del-fg) 28%, var(--tpv-del-bg)); }
+.tvv-stacked ins.tvv-ins { background: color-mix(in srgb, var(--tpv-add-fg) 28%, var(--tpv-add-bg)); }
 pre.tvv-code { white-space: pre-wrap; background: var(--tpv-code-bg); border: 1px solid var(--tpv-border); border-radius: 4px; padding: 6px 8px; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tvv-code-ins { display: block; background: var(--tpv-add-bg); color: var(--tpv-add-fg); }
 .tvv-code-del { display: block; background: var(--tpv-del-bg); color: var(--tpv-del-fg); }

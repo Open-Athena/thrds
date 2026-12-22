@@ -186,7 +186,7 @@ describe("highlights: merged or stacked by similarity", () => {
     );
   /** Each stacked line's color, and its text with changed words marked `[-…-]` / `{+…+}`. */
   const lines = (markup: string): [string, string][] =>
-    [...markup.matchAll(/<div class="tvv-block[^"]* tvv-gh tvv-gh-(del|ins)"[^>]*>(.*?)<\/div>/g)].map((m) => [
+    [...markup.matchAll(/<div class="tvv-block[^"]* tvv-stacked tvv-stacked-(del|ins)"[^>]*>(.*?)<\/div>/g)].map((m) => [
       m[1]!,
       m[2]!.replace(/<del class="tvv-del">(.*?)<\/del>/g, "[-$1-]").replace(/<ins class="tvv-ins">(.*?)<\/ins>/g, "{+$1+}").replace(/<[^>]+>/g, ""),
     ]);

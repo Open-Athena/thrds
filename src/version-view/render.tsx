@@ -207,7 +207,7 @@ export const MergeAt = createContext(MERGE_DEFAULT);
 const PROSE_KINDS = new Set(["para", "item", "heading", "quote"]);
 
 /** The lines a changed prose block shows on `side` when it isn't merged: each line's side, its segments, and its color. */
-export function ghLines(block: BlockDiff, side: Side): [Side, Seg[], "del" | "ins"][] {
+export function stackedLines(block: BlockDiff, side: Side): [Side, Seg[], "del" | "ins"][] {
   const segs = block.segs ?? [];
   const whole = segs.map((s) => ({ ...s, op: "eq" as const }));
   switch (block.op) {
@@ -233,8 +233,8 @@ export function BlockDiffView(props: RenderProps & { block: BlockDiff }): ReactN
   if (block.op !== "same" && PROSE_KINDS.has(block.kind) && !merged) {
     return (
       <>
-        {ghLines(block, side).map(([s, segs, op], i) => (
-          <BlockBody key={i} {...props} block={{ ...block, segs, op }} side={s} extra={` tvv-gh tvv-gh-${op}`} />
+        {stackedLines(block, side).map(([s, segs, op], i) => (
+          <BlockBody key={i} {...props} block={{ ...block, segs, op }} side={s} extra={` tvv-stacked tvv-stacked-${op}`} />
         ))}
       </>
     );
