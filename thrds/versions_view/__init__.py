@@ -14,12 +14,15 @@ Endpoints, all read-only:
 - ``GET /api/lines?b=<sha>[&a=<sha>]``: ``{"files": [{a, b, patch}]}``, the raw per-file unified diffs.
 - ``GET /api/history?sha=<sha>&slug=<slug>&i=<index>``: ``{"versions": […]}``, one message's versions.
 - ``GET /api/blob/<sha>/<file>``: a file at a commit (custom emoji, local images).
+- ``GET /api/raw``: the whole history as the page's TS engine reads it (`raw_json`), which then computes everything
+  above in the browser. Its ``ETag`` is the timeline's, so polling it costs a 304 until a commit or ref moves.
 
 Everything addressed by sha is immutable, so those responses may be cached forever. Bound to 127.0.0.1 unless the
 caller names another address.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
 import re
@@ -32,7 +35,7 @@ import emoji as emoji_lib
 
 from ..reactions import split as split_reactions
 from ..slack import SlackClient
-from ..versions import Session, VersionsError, diff, resolve
+from ..versions import Session, VersionsError, diff, resolve, revisions
 
 # The preview server's 3077 and `rewrite review`'s 3078, plus one.
 DEFAULT_PORT = 3079
@@ -81,6 +84,42 @@ def _split_reactions(md: str) -> tuple[str, list[str]]:
 def _git_user(repo: Path) -> str | None:
     r = subprocess.run(['git', 'config', 'user.name'], cwd=repo, capture_output=True, text=True)
     return r.stdout.strip() or None
+
+
+def raw_revisions(session: Session) -> list[dict]:
+    """The commits reachable from ``HEAD``, newest first, as the TS engine's ``RawRevision``s."""
+    return [
+        {'sha': r.sha, 'parent': r.parent, 'time': r.time, 'author': r.author, 'message': r.message, 'refs': list(r.refs)}
+        for r in revisions(session.repo)
+    ]
+
+
+def raw_etag(name: str, session: Session, revs: list[dict]) -> str:
+    """What `raw_json` is a function of: the commits and their refs (trees and blobs follow from the shas)."""
+    key = json.dumps([name, session.doc_hint, revs], sort_keys=True).encode()
+    return f'"{hashlib.sha1(key).hexdigest()}"'
+
+
+def raw_json(session: Session, name: str, revs: list[dict] | None = None) -> dict:
+    """The session's history as the viewer's TS engine reads it (``memorySource``): ``revisions`` (`raw_revisions`),
+    ``trees`` (commit sha → file name → blob id) and ``blobs`` (blob id → text), plus ``session``, ``me`` (the repo's
+    git ``user.name``) and ``docHint``.
+
+    A blob with a NUL byte is binary (an image): it goes as Latin-1, one character per byte, so the engine's NUL test
+    and its byte-wise rename scores see the bytes themselves. Other blobs are UTF-8.
+    """
+    revs = raw_revisions(session) if revs is None else revs
+    trees = {r['sha']: session.git.tree(r['sha']) for r in revs}
+    blobs: dict[str, str] = {}
+    for tree in trees.values():
+        for oid in tree.values():
+            if oid not in blobs:
+                data = session.git.blob(oid)
+                blobs[oid] = data.decode('latin-1') if b'\0' in data else data.decode('utf-8', errors='replace')
+    return {
+        'session': name, 'me': _git_user(session.repo), 'docHint': session.doc_hint,
+        'revisions': revs, 'trees': trees, 'blobs': blobs,
+    }
 
 
 def messages_json(session: Session, sha: str) -> dict:
@@ -154,7 +193,24 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
 
         def _api(self, route: str, q: dict[str, str]) -> None:
             repo = session.repo
-            if route == "revisions":
+            if route == "raw":
+                revs = raw_revisions(session)
+                etag = raw_etag(name, session, revs)
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    return
+                body = json.dumps(raw_json(session, name, revs), ensure_ascii=False).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("ETag", etag)
+                self.end_headers()
+                self.wfile.write(body)
+            elif route == "revisions":
                 self._json(200, {"session": name, "revisions": session.timeline()})
             elif route.startswith("snapshot/"):
                 sha = resolve(repo, route[len("snapshot/"):])

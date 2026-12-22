@@ -154,6 +154,50 @@ def test_blob(repo, server):
     assert (status, ctype, cache, body) == (200, 'text/markdown', 'public, max-age=31536000, immutable', b'Intro line.\n')
 
 
+def test_raw_is_the_history_the_page_computes_from_and_polls_as_304s(repo, server):
+    status, _, cache, body = _get(f'{server}/api/raw')
+    raw = json.loads(body)
+    shas = repo.shas
+    assert (status, cache, sorted(raw), raw['session']) == (
+        200, 'no-cache', ['blobs', 'docHint', 'me', 'revisions', 'session', 'trees'], 'demo',
+    )
+    assert [(r['sha'], r['parent'], r['message'], r['refs']) for r in raw['revisions']] == [
+        (shas[5], shas[4], 'rename alpha', ['HEAD']),
+        (shas[4], shas[3], 'thrds: promote alpha', []),
+        (shas[3], shas[2], 'thrds: reorder', []),
+        (shas[2], shas[1], 'v2: edit alpha, reply in beta', ['upstream', 'staging']),
+        (shas[1], shas[0], 'thrds: migrate demo.md → per-thread files', []),
+        (shas[0], None, 'thrds: init demo', []),
+    ]
+    assert sorted(raw['trees']) == sorted(shas)
+    tree = raw['trees'][shas[2]]
+    assert (sorted(tree), raw['blobs'][tree['00-preamble.md']]) == (
+        ['00-preamble.md', '01-alpha.md', '02-beta.md', 'thrds.yml'], 'Intro line.\n',
+    )
+    assert sorted(raw['blobs']) == sorted({oid for t in raw['trees'].values() for oid in t.values()})
+
+    with urllib.request.urlopen(f'{server}/api/raw') as r:
+        etag = r.headers['ETag']
+    req = urllib.request.Request(f'{server}/api/raw', headers={'If-None-Match': etag})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req)
+    assert (e.value.code, e.value.headers['ETag'], e.value.read()) == (304, etag, b'')
+
+
+def test_raw_sends_a_binary_blob_byte_for_byte(tmp_path):
+    from thrds.versions_view import raw_json
+    from tests.test_versions import _git
+    r = Repo(tmp_path)
+    png = bytes(range(256))
+    (tmp_path / 'img.png').write_bytes(png)
+    _git(tmp_path, 'add', 'img.png')
+    r.commit('add an image', {})
+    with closing(Session(r.d)) as session:
+        raw = raw_json(session, 's')
+    [tree] = raw['trees'].values()
+    assert raw['blobs'][tree['img.png']].encode('latin-1') == png
+
+
 @pytest.mark.parametrize('path, status, error', [
     ('/api/diff?b=--output=x', 404, "not a revision: '--output=x'"),
     ('/api/diff?b=deadbeef', 404, None),
