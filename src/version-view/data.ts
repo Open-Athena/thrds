@@ -1,0 +1,126 @@
+/**
+ * Where the page's data comes from. `Api` is the viewer's API (revisions, diffs, line diffs, a message's history, a
+ * revision's messages), behind one of two implementations:
+ *
+ * - `engineApi`: the page computes everything itself with the TS engine (`src/versions/`), from a session's raw history
+ *   (`Raw`: commits, trees, blobs). Locally that's the Python server's `/api/raw`; hosted, a gist cloned over git.
+ * - `httpApi`: a server computes it and the page fetches JSON (`/api/diff`, …), e.g. a Worker running the same engine.
+ *
+ * `pair` (removed/added blocks at this word ratio get word highlights) is an engine parameter, so it's part of every
+ * call that depends on it; `merge` is display-only (`render.tsx`'s `MergeAt`) and never reaches here.
+ */
+import {
+  diffJson,
+  linesJson,
+  memorySource,
+  messagesJson,
+  revisionsJson,
+  Session,
+  type RawHistory,
+  type RawRevision,
+} from "../versions/index.js";
+import { EMPTY_TREE, noMessages, type HistoryVersion, type LinesFile, type Messages, type Revisions, type SnapshotDiff } from "./types.js";
+
+export const PAIR_DEFAULT = 0.2;
+
+export interface Api {
+  revisions(pair: number): Promise<Revisions>;
+  diff(a: string | undefined, b: string, ws: boolean, pair: number): Promise<SnapshotDiff>;
+  lines(a: string, b: string): Promise<{ files: LinesFile[] }>;
+  history(sha: string, slug: string, index: number, pair: number): Promise<{ versions: HistoryVersion[] }>;
+  messages(sha: string): Promise<Messages>;
+}
+
+/** A session's raw history, as `/api/raw` serves it. */
+export interface Raw extends RawHistory {
+  session: string;
+  me: string | null;
+  docHint: string | null;
+}
+
+/** A fetch of the raw history: `null` when it hasn't changed since the last one (an `ETag` match). */
+export type RawLoader = () => Promise<Raw | null>;
+
+/** `/api/raw` from `base`, skipping the parse when its `ETag` is the last one's (the browser revalidates it, so an
+ * unchanged history costs a 304). */
+export function rawLoader(base = ""): RawLoader {
+  let etag: string | null = null;
+  return async () => {
+    const r = await fetch(`${base}/api/raw`);
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    const tag = r.headers.get("ETag");
+    if (tag !== null && tag === etag) return null;
+    etag = tag;
+    return (await r.json()) as Raw;
+  };
+}
+
+/** The viewer's API computed in the page, from the history `load` returns. Each `pair` value gets its own engine
+ * session (sessions cache snapshots and diffs); a new history replaces them all. */
+export function engineApi(load: RawLoader): Api {
+  let raw: Raw | null = null;
+  let sessions = new Map<number, Session>();
+  const refresh = async (): Promise<Raw> => {
+    const next = await load();
+    if (next !== null) {
+      raw = next;
+      sessions = new Map();
+    }
+    if (raw === null) throw new Error("no history loaded");
+    return raw;
+  };
+  const current = async (): Promise<Raw> => raw ?? refresh();
+  const session = (r: Raw, pair: number): Session => {
+    let s = sessions.get(pair);
+    if (s === undefined) {
+      s = new Session(memorySource(r), { docHint: r.docHint, pair, scores: true });
+      sessions.set(pair, s);
+    }
+    return s;
+  };
+  return {
+    async revisions(pair) {
+      const r = await refresh();
+      return { session: r.session, ...revisionsJson(session(r, pair)) } as Revisions;
+    },
+    async diff(a, b, ws, pair) {
+      const s = session(await current(), pair);
+      return diffJson(s, a === undefined ? null : s.resolve(a), s.resolve(b), ws) as unknown as SnapshotDiff;
+    },
+    async lines(a, b) {
+      const s = session(await current(), PAIR_DEFAULT);
+      return linesJson(s, s.resolve(a), s.resolve(b)) as unknown as { files: LinesFile[] };
+    },
+    async history(sha, slug, index, pair) {
+      const s = session(await current(), pair);
+      return { versions: s.history(s.resolve(sha), slug, index) } as unknown as { versions: HistoryVersion[] };
+    },
+    async messages(sha) {
+      if (sha === EMPTY_TREE) return noMessages(sha);
+      const r = await current();
+      const s = session(r, PAIR_DEFAULT);
+      return messagesJson(s, s.resolve(sha), { me: r.me }) as unknown as Messages;
+    },
+  };
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  const body = await r.json();
+  if (!r.ok) throw new Error(body?.error ?? `${r.status} ${r.statusText}`);
+  return body as T;
+}
+
+/** The viewer's API computed by a server at `base`. */
+export function httpApi(base = ""): Api {
+  const q = (pair: number) => (pair === PAIR_DEFAULT ? "" : `&pair=${pair}`);
+  return {
+    revisions: (pair) => getJson(`${base}/api/revisions${pair === PAIR_DEFAULT ? "" : `?pair=${pair}`}`),
+    diff: (a, b, ws, pair) => getJson(`${base}/api/diff?b=${b}${a ? `&a=${a}` : ""}${ws ? "&ws=1" : ""}${q(pair)}`),
+    lines: (a, b) => getJson(`${base}/api/lines?a=${a}&b=${b}`),
+    history: (sha, slug, index, pair) => getJson(`${base}/api/history?sha=${sha}&slug=${encodeURIComponent(slug)}&i=${index}${q(pair)}`),
+    messages: (sha) => (sha === EMPTY_TREE ? Promise.resolve(noMessages(sha)) : getJson(`${base}/api/messages/${sha}`)),
+  };
+}
+
+export type { RawRevision };

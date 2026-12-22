@@ -66,6 +66,8 @@ export interface BlockDiff {
   segs?: Seg[];
   /** On a removed or added prose block that pairs with a neighbor for word highlights: the inline diff between them. */
   words?: Seg[];
+  /** The word ratio of an edited block's two sides, or of a removed/added pair with `words` (the engine's `scores`). */
+  sim?: number;
   level?: number | [number, number];
   lang?: string;
   lines?: { op: Op; text: string }[];

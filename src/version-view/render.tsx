@@ -190,17 +190,23 @@ export interface RenderProps {
   src: ImageSrc;
 }
 
+/** The default `merge`: an edited prose block whose old and new words are at least this similar draws as one line. */
+export const MERGE_DEFAULT = 0.7;
+
 /**
- * GitHub-style highlights (`?gh`): a changed prose block's lines get a subtle background, red before and green after,
- * and only the words that changed get the bright one. An edited block shows its old line above its new one. A removed
- * or added block shows its `words`, the diff against the neighbor it pairs with (`thrds.versions`' `_word_pairs`), or
- * else no word highlights, since all of it changed.
+ * How a changed prose block (paragraph, item, heading, quote) draws. In `rendered`, an edited block whose `sim` (the
+ * word ratio of its two sides, from the engine's `scores`) is at least `MergeAt` is one line: removed words struck
+ * through, added ones after them. Every other change draws as lines with a subtle background, red before and green
+ * after, and only the changed words bright: an edited block below the threshold (or any edited block in `split`) as
+ * its old line above its new one; a removed or added block with its `words`, the diff against the neighbor it pairs
+ * with (the engine's `pair` threshold), or else no word highlights, since all of it changed. `Infinity` never merges;
+ * a block without `sim` (a server that sends no scores) merges unless merging is off.
  */
-export const GitHubStyle = createContext(false);
+export const MergeAt = createContext(MERGE_DEFAULT);
 
 const PROSE_KINDS = new Set(["para", "item", "heading", "quote"]);
 
-/** The lines a changed prose block shows on `side` in GitHub style: each line's side, its segments, and its color. */
+/** The lines a changed prose block shows on `side` when it isn't merged: each line's side, its segments, and its color. */
 export function ghLines(block: BlockDiff, side: Side): [Side, Seg[], "del" | "ins"][] {
   const segs = block.segs ?? [];
   const whole = segs.map((s) => ({ ...s, op: "eq" as const }));
@@ -220,10 +226,11 @@ export function ghLines(block: BlockDiff, side: Side): [Side, Seg[], "del" | "in
 }
 
 export function BlockDiffView(props: RenderProps & { block: BlockDiff }): ReactNode {
-  const gh = useContext(GitHubStyle);
+  const mergeAt = useContext(MergeAt);
   const { block, side } = props;
   if (!itemShows(block.op, side)) return null;
-  if (gh && block.op !== "same" && PROSE_KINDS.has(block.kind)) {
+  const merged = block.op === "edit" && side === "both" && (block.sim ?? 1) >= mergeAt;
+  if (block.op !== "same" && PROSE_KINDS.has(block.kind) && !merged) {
     return (
       <>
         {ghLines(block, side).map(([s, segs, op], i) => (

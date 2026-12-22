@@ -2,8 +2,9 @@
  * The version viewer `slck versions` serves: a session's timeline on the left (a drawer on phones), the diff between
  * two revisions in the main pane (`mode`: `rendered`, `split` or `lines`), and one message's history on the right. A
  * revision draws in one of four `view`s: `compact` (`render.tsx`), or `slack`, `source`, `blocks` (`views.tsx`). All
- * state is in the URL (`?a&b&t&m&mode&view&ws&gh`); without `b` it follows `HEAD`, so the page keeps up while an agent
- * commits. Bundled with its dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python
+ * state is in the URL (`?a&b&t&m&mode&view&ws&merge&pair`); without `b` it follows `HEAD`, so the page keeps up while
+ * an agent commits. `merge` and `pair` also persist in localStorage. The page computes diffs itself from the server's
+ * raw history (`data.ts`); `?compute=server` asks the server for computed JSON instead. Bundled with its dependencies into `dist/versions/` (`pnpm build:versions`) and vendored into the Python
  * package.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -13,21 +14,17 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
-import { GitHubStyle, itemShows, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
+import { engineApi, httpApi, PAIR_DEFAULT, rawLoader, type Api } from "./data.js";
+import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
 import {
-  EMPTY_TREE,
   MODES,
-  noMessages,
   VIEWS,
   type AlignedMessage,
   type HistoryVersion,
-  type LinesFile,
-  type Messages,
   type Mode,
   type Revision,
-  type Revisions,
   type Side,
   type SnapshotDiff,
   type ThreadDiff,
@@ -44,15 +41,34 @@ const PARAMS = {
   mode: enumParam<Mode>("rendered", MODES),
   view: enumParam<View>("compact", VIEWS),
   ws: boolParam,
-  gh: boolParam,
+  merge: stringParam(),
+  pair: stringParam(),
 };
 
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetch(url);
-  const body = await r.json();
-  if (!r.ok) throw new Error(body?.error ?? `${r.status} ${r.statusText}`);
-  return body as T;
+const api: Api = new URLSearchParams(location.search).get("compute") === "server" ? httpApi() : engineApi(rawLoader());
+
+/** `merge` choices: percent, or `never` (an edited line always shows old above new). */
+const MERGES = ["50", "60", "70", "80", "90", "never"];
+/** `pair` choices, percent; 50 pairs nothing an edit wouldn't already. */
+const PAIRS = ["10", "20", "30", "40", "50"];
+const THRESHOLDS_KEY = "thrds-versions-thresholds";
+
+interface Stored {
+  merge?: string;
+  pair?: string;
 }
+
+function readStored(): Stored {
+  try {
+    return JSON.parse(localStorage.getItem(THRESHOLDS_KEY) ?? "{}") as Stored;
+  } catch {
+    return {};
+  }
+}
+
+const pct = (x: number) => String(Math.round(x * 100));
+/** `merge` as `MergeAt` takes it: a ratio, or `Infinity` for never. */
+const mergeAt = (v: string) => (v === "never" ? Infinity : Number(v) / 100);
 
 const short = (sha: string) => sha.slice(0, 7);
 
@@ -251,7 +267,7 @@ function patchClass(line: string): string {
 function Lines({ a, b }: { a: string; b: string }): ReactNode {
   const q = useQuery({
     queryKey: ["lines", a, b],
-    queryFn: () => getJson<{ files: LinesFile[] }>(`/api/lines?a=${a}&b=${b}`),
+    queryFn: () => api.lines(a, b),
     staleTime: Infinity,
   });
   if (q.error) return <div className="tpv-error">{q.error.message}</div>;
@@ -282,6 +298,7 @@ function History({
   b,
   slug,
   index,
+  pair,
   emoji,
   src,
   onClose,
@@ -290,14 +307,15 @@ function History({
   b: string;
   slug: string;
   index: number;
+  pair: number;
   emoji: EmojiMap;
   src: (sha: string) => ImageSrc;
   onClose: () => void;
   onSelect: (v: HistoryVersion) => void;
 }): ReactNode {
   const q = useQuery({
-    queryKey: ["history", b, slug, index],
-    queryFn: () => getJson<{ versions: HistoryVersion[] }>(`/api/history?sha=${b}&slug=${encodeURIComponent(slug)}&i=${index}`),
+    queryKey: ["history", b, slug, index, pair],
+    queryFn: () => api.history(b, slug, index, pair),
     staleTime: Infinity,
   });
   return (
@@ -342,11 +360,19 @@ const VIEW_STOPS = ".tvs-msg[data-change], .tvx-card[data-change]:not(.tvx-row .
 
 const blob: Blob = (sha, file) => `${location.origin}/api/blob/${sha}/${encodeURIComponent(file)}`;
 
-const getMessages = (sha: string): Promise<Messages> => (sha === EMPTY_TREE ? Promise.resolve(noMessages(sha)) : getJson<Messages>(`/api/messages/${sha}`));
 
 function App(): ReactNode {
   const { values, setValues } = useUrlStates(PARAMS);
-  const { a, b, t, m, mode, view, ws, gh } = values;
+  const { a, b, t, m, mode, view, ws } = values;
+  const [stored, setStored] = useState(readStored);
+  const merge = values.merge ?? stored.merge ?? pct(MERGE_DEFAULT);
+  const pair = Number(values.pair ?? stored.pair ?? pct(PAIR_DEFAULT)) / 100;
+  const setThreshold = (key: keyof Stored, v: string) => {
+    setValues({ [key]: v });
+    const next = { ...stored, [key]: v };
+    setStored(next);
+    localStorage.setItem(THRESHOLDS_KEY, JSON.stringify(next));
+  };
   const [filter, setFilter] = useState("");
   const [drawer, setDrawer] = useState(false);
   const filterRef = useRef<HTMLInputElement | null>(null);
@@ -354,8 +380,8 @@ function App(): ReactNode {
   const stop = useRef(-1);
 
   const revs = useQuery({
-    queryKey: ["revisions"],
-    queryFn: () => getJson<Revisions>("/api/revisions"),
+    queryKey: ["revisions", pair],
+    queryFn: () => api.revisions(pair),
     refetchInterval: 2000,
   });
   const revisions = revs.data?.revisions ?? [];
@@ -367,16 +393,16 @@ function App(): ReactNode {
   // Without `b`, follow HEAD.
   const bSha = b ?? revisions[0]?.sha;
   const diff = useQuery({
-    queryKey: ["diff", a ?? "", bSha, ws],
-    queryFn: () => getJson<SnapshotDiff>(`/api/diff?b=${bSha}${a ? `&a=${a}` : ""}${ws ? "&ws=1" : ""}`),
+    queryKey: ["diff", a ?? "", bSha, ws, pair],
+    queryFn: () => api.diff(a, bSha!, ws, pair),
     enabled: bSha !== undefined,
     staleTime: Infinity,
     placeholderData: (prev) => prev,
   });
   const d = diff.data;
   const drawn = view !== "compact" && mode !== "lines";
-  const msgsA = useQuery({ queryKey: ["messages", d?.a], queryFn: () => getMessages(d!.a), enabled: drawn && d !== undefined, staleTime: Infinity });
-  const msgsB = useQuery({ queryKey: ["messages", d?.b], queryFn: () => getMessages(d!.b), enabled: drawn && d !== undefined, staleTime: Infinity });
+  const msgsA = useQuery({ queryKey: ["messages", d?.a], queryFn: () => api.messages(d!.a), enabled: drawn && d !== undefined, staleTime: Infinity });
+  const msgsB = useQuery({ queryKey: ["messages", d?.b], queryFn: () => api.messages(d!.b), enabled: drawn && d !== undefined, staleTime: Infinity });
 
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -434,7 +460,6 @@ function App(): ReactNode {
     "change:next": { label: "Next change", group: "Diff", defaultBindings: ["n"], handler: () => change(1) },
     "change:prev": { label: "Previous change", group: "Diff", defaultBindings: ["p"], handler: () => change(-1) },
     "diff:ws": { label: "Toggle whitespace changes", group: "Diff", defaultBindings: ["w"], handler: () => setValues({ ws: !ws }) },
-    "diff:gh": { label: "Toggle GitHub-style highlights", group: "Diff", defaultBindings: ["g"], handler: () => setValues({ gh: !gh }) },
     "mode:rendered": { label: "Rendered", group: "Mode", defaultBindings: ["1"], handler: () => setValues({ mode: "rendered" }) },
     "mode:split": { label: "Side by side", group: "Mode", defaultBindings: ["2"], handler: () => setValues({ mode: "split" }) },
     "mode:lines": { label: "Line diff", group: "Mode", defaultBindings: ["3"], handler: () => setValues({ mode: "lines" }) },
@@ -452,7 +477,7 @@ function App(): ReactNode {
   const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }) };
 
   return (
-    <GitHubStyle.Provider value={gh}>
+    <MergeAt.Provider value={mergeAt(merge)}>
       <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}${drawer ? " tvv-drawer-open" : ""}`}>
         <style>{VERSION_VIEW_CSS}</style>
         <Rail
@@ -485,9 +510,26 @@ function App(): ReactNode {
             <label className="tvv-hint">
               <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
             </label>
-            <Tip tip="Changed lines get a subtle background, changed words a bright one; an edited line shows before above after (g)">
+            <Tip tip="An edited line whose old and new words are at least this similar draws as one line, removed words struck through; below it, old above new. One column only.">
               <label className="tvv-hint">
-                <input type="checkbox" checked={gh} onChange={() => setValues({ gh: !gh })} /> GitHub-style
+                merge ≥{" "}
+                <select value={merge} disabled={mode !== "rendered"} onChange={(e) => setThreshold("merge", e.target.value)}>
+                  {MERGES.map((x) => (
+                    <option key={x} value={x}>
+                      {x === "never" ? "never" : `${x}%`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </Tip>
+            <Tip tip="A removed line and an added one at least this similar get their changed words highlighted; below it, each is all red or all green.">
+              <label className="tvv-hint">
+                pair ≥{" "}
+                <select value={pct(pair)} disabled={mode === "lines"} onChange={(e) => setThreshold("pair", e.target.value)}>
+                  {PAIRS.map((x) => (
+                    <option key={x} value={x}>{`${x}%`}</option>
+                  ))}
+                </select>
               </label>
             </Tip>
             <span className="tvv-modes">
@@ -534,6 +576,7 @@ function App(): ReactNode {
             b={bSha}
             slug={t}
             index={m}
+            pair={pair}
             emoji={emoji}
             src={srcAt}
             onClose={() => setValues({ t: undefined, m: null })}
@@ -541,7 +584,7 @@ function App(): ReactNode {
           />
         )}
       </div>
-    </GitHubStyle.Provider>
+    </MergeAt.Provider>
   );
 }
 
