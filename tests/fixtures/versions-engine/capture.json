@@ -46,10 +46,10 @@
     "time": 1796083320,
     "author": "Test",
     "message": "edit",
-    "kind": "edit",
     "refs": [
      "HEAD"
     ],
+    "kind": "edit",
     "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
    },
    {
@@ -58,8 +58,8 @@
     "time": 1796083260,
     "author": "Test",
     "message": "thrds: capture",
-    "kind": "capture",
     "refs": [],
+    "kind": "capture",
     "summary": "2 threads: preamble, a"
    }
   ],
@@ -558,7 +558,9 @@
      ],
      "emoji": {},
      "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
-    }
+    },
+    "text": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n",
+    "full": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n"
    },
    {
     "a": null,
@@ -733,7 +735,9 @@
      ],
      "emoji": {},
      "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
-    }
+    },
+    "text": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n",
+    "full": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n"
    },
    {
     "a": null,
@@ -818,7 +822,9 @@
      ],
      "emoji": {},
      "summary": "2 threads: preamble, a"
-    }
+    },
+    "text": "4b825dc..a2d8851  2 threads: preamble, a\n\n== preamble (notes.md): added\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): added\n-- message 1: added\n   {+A.+}\n",
+    "full": "4b825dc..a2d8851  2 threads: preamble, a\n\n== preamble (notes.md): added\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): added\n-- message 1: added\n   {+A.+}\n"
    },
    {
     "a": null,
@@ -903,7 +909,9 @@
      ],
      "emoji": {},
      "summary": "2 threads: preamble, a"
-    }
+    },
+    "text": "4b825dc..a2d8851  2 threads: preamble, a\n\n== preamble (notes.md): added\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): added\n-- message 1: added\n   {+A.+}\n",
+    "full": "4b825dc..a2d8851  2 threads: preamble, a\n\n== preamble (notes.md): added\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): added\n-- message 1: added\n   {+A.+}\n"
    },
    {
     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
@@ -1078,7 +1086,9 @@
      ],
      "emoji": {},
      "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
-    }
+    },
+    "text": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n",
+    "full": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n"
    },
    {
     "a": "1e473e4b4d268b6865ef9b095fe7c609ff73d3e8",
@@ -1253,7 +1263,9 @@
      ],
      "emoji": {},
      "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · -b"
-    }
+    },
+    "text": "1e473e4..a2d8851  preamble: +1 message, -1 message · a: +1 message, -1 message · -b\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured, edited.-]\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A, edited.-]\n-- message 1: added\n   {+A.+}\n\n== b (notes.md): removed\n-- message 1: removed\n   [-B.-]\n",
+    "full": "1e473e4..a2d8851  preamble: +1 message, -1 message · a: +1 message, -1 message · -b\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured, edited.-]\n-- message 1: added\n   {+Captured.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A, edited.-]\n-- message 1: added\n   {+A.+}\n\n== b (notes.md): removed\n-- message 1: removed\n   [-B.-]\n"
    },
    {
     "a": "a2d88510f6b600fef1086e25f11ec8274a37793b",
@@ -1428,7 +1440,9 @@
      ],
      "emoji": {},
      "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
-    }
+    },
+    "text": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n",
+    "full": "a2d8851..1e473e4  preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)\n\n== preamble (notes.md): edited\n-- message 1: removed\n   [-Captured.-]\n-- message 1: added\n   {+Captured, edited.+}\n\n== a (notes.md): edited\n-- message 1: removed\n   [-A.-]\n-- message 1: added\n   {+A, edited.+}\n\n== b (notes.md): added\n-- message 1: added\n   {+B.+}\n"
    }
   ],
   "lines": [

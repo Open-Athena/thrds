@@ -46,10 +46,10 @@
     "time": 1796083320,
     "author": "Test",
     "message": "edit unicode",
-    "kind": "edit",
     "refs": [
      "HEAD"
     ],
+    "kind": "edit",
     "summary": "u: 2 messages edited"
    },
    {
@@ -58,8 +58,8 @@
     "time": 1796083260,
     "author": "Test",
     "message": "thrds: init unicode",
-    "kind": "init",
     "refs": [],
+    "kind": "init",
     "summary": "1 thread: u"
    }
   ],
@@ -419,7 +419,9 @@
      ],
      "emoji": {},
      "summary": "u: 2 messages edited"
-    }
+    },
+    "text": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n",
+    "full": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n"
    },
    {
     "a": null,
@@ -550,7 +552,9 @@
      ],
      "emoji": {},
      "summary": "u: 2 messages edited"
-    }
+    },
+    "text": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n",
+    "full": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n"
    },
    {
     "a": null,
@@ -621,7 +625,9 @@
      ],
      "emoji": {},
      "summary": "1 thread: u"
-    }
+    },
+    "text": "4b825dc..e44ee0f  1 thread: u\n\n== u (01-u.md): added\n-- message 1: added\n   {+Café naïve — résumé 日本語 テキスト 🎉🎉 done…+}\n-- message 2: added\n   {+Über straße：ﬁne ½ ²nbsp+}\n",
+    "full": "4b825dc..e44ee0f  1 thread: u\n\n== u (01-u.md): added\n-- message 1: added\n   {+Café naïve — résumé 日本語 テキスト 🎉🎉 done…+}\n-- message 2: added\n   {+Über straße：ﬁne ½ ²nbsp+}\n"
    },
    {
     "a": null,
@@ -692,7 +698,9 @@
      ],
      "emoji": {},
      "summary": "1 thread: u"
-    }
+    },
+    "text": "4b825dc..e44ee0f  1 thread: u\n\n== u (01-u.md): added\n-- message 1: added\n   {+Café naïve — résumé 日本語 テキスト 🎉🎉 done…+}\n-- message 2: added\n   {+Über straße：ﬁne ½ ²nbsp+}\n",
+    "full": "4b825dc..e44ee0f  1 thread: u\n\n== u (01-u.md): added\n-- message 1: added\n   {+Café naïve — résumé 日本語 テキスト 🎉🎉 done…+}\n-- message 2: added\n   {+Über straße：ﬁne ½ ²nbsp+}\n"
    },
    {
     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
@@ -823,7 +831,9 @@
      ],
      "emoji": {},
      "summary": "u: 2 messages edited"
-    }
+    },
+    "text": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n",
+    "full": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n"
    },
    {
     "a": "0c5d006d5e55f76a2e071792594f758c7fd3d6b9",
@@ -954,7 +964,9 @@
      ],
      "emoji": {},
      "summary": "u: 2 messages edited"
-    }
+    },
+    "text": "0c5d006..e44ee0f  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïf -]{+naïve +}— résumé 日本語 テキスト [-🎉 -]{+🎉🎉 +}done[-!-]{+…+}\n-- message 2: edited\n   Über [-Straße：fine ½ ³-]{+straße：ﬁne ½ ²+}nbsp\n",
+    "full": "0c5d006..e44ee0f  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïf -]{+naïve +}— résumé 日本語 テキスト [-🎉 -]{+🎉🎉 +}done[-!-]{+…+}\n-- message 2: edited\n   Über [-Straße：fine ½ ³-]{+straße：ﬁne ½ ²+}nbsp\n"
    },
    {
     "a": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
@@ -1085,7 +1097,9 @@
      ],
      "emoji": {},
      "summary": "u: 2 messages edited"
-    }
+    },
+    "text": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n",
+    "full": "e44ee0f..0c5d006  u: 2 messages edited\n\n== u (01-u.md): edited\n-- message 1: edited\n   Café [-naïve -]{+naïf +}— résumé 日本語 テキスト [-🎉🎉 -]{+🎉 +}done[-…-]{+!+}\n-- message 2: edited\n   Über [-straße：ﬁne ½ ²-]{+Straße：fine ½ ³+}nbsp\n"
    }
   ],
   "lines": [

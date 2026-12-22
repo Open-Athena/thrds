@@ -85,10 +85,10 @@
     "time": 1796083440,
     "author": "Test",
     "message": "fix them",
-    "kind": "edit",
     "refs": [
      "HEAD"
     ],
+    "kind": "edit",
     "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
    },
    {
@@ -97,8 +97,8 @@
     "time": 1796083380,
     "author": "Test",
     "message": "thrds: migrate",
-    "kind": "migrate",
     "refs": [],
+    "kind": "migrate",
     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
    },
    {
@@ -107,8 +107,8 @@
     "time": 1796083320,
     "author": "Test",
     "message": "fix the doc",
-    "kind": "edit",
     "refs": [],
+    "kind": "edit",
     "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
    },
    {
@@ -117,8 +117,8 @@
     "time": 1796083260,
     "author": "Test",
     "message": "thrds: init broken",
-    "kind": "init",
     "refs": [],
+    "kind": "init",
     "summary": "1 thread: doc"
    }
   ],
@@ -1373,7 +1373,9 @@
      ],
      "emoji": {},
      "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
-    }
+    },
+    "text": "7c92a6e..54e0a1d  one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message\n\n== one (01-one.md): edited\n-- message 1: edited\n   …\n   [-+++-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n-- message 1: edited\n   ---\n   [-op_sender: nobody-]\n   ---\n   …\n\n== three (03-three.md): edited\n-- message 1: removed\n   [-=== three-]\n   [-Old syntax.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): edited\n-- message 1: removed\n   ---\n   [-channel: C1\n   bogus: x-]\n   ---\n   [-Four.-]\n-- message 1: added\n   {+Four.+}\n",
+    "full": "7c92a6e..54e0a1d  one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message\n\n== one (01-one.md): edited\n-- message 1: edited\n   One OP.\n   [-+++-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n-- message 1: edited\n   ---\n   [-op_sender: nobody-]\n   ---\n   Two OP.\n\n== three (03-three.md): edited\n-- message 1: removed\n   [-=== three-]\n   [-Old syntax.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): edited\n-- message 1: removed\n   ---\n   [-channel: C1\n   bogus: x-]\n   ---\n   [-Four.-]\n-- message 1: added\n   {+Four.+}\n"
    },
    {
     "a": null,
@@ -1680,7 +1682,9 @@
      ],
      "emoji": {},
      "summary": "one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message"
-    }
+    },
+    "text": "7c92a6e..54e0a1d  one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message\n\n== one (01-one.md): edited\n-- message 1: edited\n   …\n   [-+++-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n-- message 1: edited\n   ---\n   [-op_sender: nobody-]\n   ---\n   …\n\n== three (03-three.md): edited\n-- message 1: removed\n   [-=== three-]\n   [-Old syntax.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): edited\n-- message 1: removed\n   ---\n   [-channel: C1\n   bogus: x-]\n   ---\n   [-Four.-]\n-- message 1: added\n   {+Four.+}\n",
+    "full": "7c92a6e..54e0a1d  one: 1 message edited, +1 message · two: 1 message edited · three: +1 message, -1 message · four: +1 message, -1 message\n\n== one (01-one.md): edited\n-- message 1: edited\n   One OP.\n   [-+++-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n-- message 1: edited\n   ---\n   [-op_sender: nobody-]\n   ---\n   Two OP.\n\n== three (03-three.md): edited\n-- message 1: removed\n   [-=== three-]\n   [-Old syntax.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): edited\n-- message 1: removed\n   ---\n   [-channel: C1\n   bogus: x-]\n   ---\n   [-Four.-]\n-- message 1: added\n   {+Four.+}\n"
    },
    {
     "a": null,
@@ -2038,12 +2042,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
-    }
+     ]
+    },
+    "text": "e2fecdc..7c92a6e  split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 1: edited\n   …\n   {+++++}\n-- message 2: removed\n   [-Reply.-]\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   ---\n   {+op_sender: nobody+}\n   ---\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+=== three+}\n   {+Old syntax.+}\n\n== four (04-four.md): added\n-- message 1: added\n   ---\n   {+channel: C1\n   bogus: x+}\n   ---\n   {+Four.+}\n",
+    "full": "e2fecdc..7c92a6e  split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 1: edited\n   One OP.\n   {+++++}\n-- message 2: removed\n   [-Reply.-]\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   ---\n   {+op_sender: nobody+}\n   ---\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+=== three+}\n   {+Old syntax.+}\n\n== four (04-four.md): added\n-- message 1: added\n   ---\n   {+channel: C1\n   bogus: x+}\n   ---\n   {+Four.+}\n"
    },
    {
     "a": null,
@@ -2401,12 +2407,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
-    }
+     ]
+    },
+    "text": "e2fecdc..7c92a6e  split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 1: edited\n   …\n   {+++++}\n-- message 2: removed\n   [-Reply.-]\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   ---\n   {+op_sender: nobody+}\n   ---\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+=== three+}\n   {+Old syntax.+}\n\n== four (04-four.md): added\n-- message 1: added\n   ---\n   {+channel: C1\n   bogus: x+}\n   ---\n   {+Four.+}\n",
+    "full": "e2fecdc..7c92a6e  split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 1: edited\n   One OP.\n   {+++++}\n-- message 2: removed\n   [-Reply.-]\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   ---\n   {+op_sender: nobody+}\n   ---\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+=== three+}\n   {+Old syntax.+}\n\n== four (04-four.md): added\n-- message 1: added\n   ---\n   {+channel: C1\n   bogus: x+}\n   ---\n   {+Four.+}\n"
    },
    {
     "a": null,
@@ -2636,7 +2644,9 @@
      ],
      "emoji": {},
      "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
-    }
+    },
+    "text": "b50b651..e2fecdc  doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)\n\n== preamble (doc.md): edited\n   rename: doc → preamble\n   state: None → draft\n   target: None → C5\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+Preamble.+}\n\n== one (doc.md): added\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply.+}\n\n== thread-2 (doc.md): added\n-- message 1: added\n   {+Unslugged OP.+}\n",
+    "full": "b50b651..e2fecdc  doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)\n\n== preamble (doc.md): edited\n   rename: doc → preamble\n   state: None → draft\n   target: None → C5\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+Preamble.+}\n\n== one (doc.md): added\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply.+}\n\n== thread-2 (doc.md): added\n-- message 1: added\n   {+Unslugged OP.+}\n"
    },
    {
     "a": null,
@@ -2866,7 +2876,9 @@
      ],
      "emoji": {},
      "summary": "doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)"
-    }
+    },
+    "text": "b50b651..e2fecdc  doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)\n\n== preamble (doc.md): edited\n   rename: doc → preamble\n   state: None → draft\n   target: None → C5\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+Preamble.+}\n\n== one (doc.md): added\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply.+}\n\n== thread-2 (doc.md): added\n-- message 1: added\n   {+Unslugged OP.+}\n",
+    "full": "b50b651..e2fecdc  doc → preamble: state – → draft, target – → C5, +1 message, -1 message · +one (2 messages) · +thread-2 (1 message)\n\n== preamble (doc.md): edited\n   rename: doc → preamble\n   state: None → draft\n   target: None → C5\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+Preamble.+}\n\n== one (doc.md): added\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply.+}\n\n== thread-2 (doc.md): added\n-- message 1: added\n   {+Unslugged OP.+}\n"
    },
    {
     "a": null,
@@ -2960,7 +2972,9 @@
      ],
      "emoji": {},
      "summary": "1 thread: doc"
-    }
+    },
+    "text": "4b825dc..b50b651  1 thread: doc\n\n== doc (doc.md): added\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n",
+    "full": "4b825dc..b50b651  1 thread: doc\n\n== doc (doc.md): added\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n"
    },
    {
     "a": null,
@@ -3054,7 +3068,9 @@
      ],
      "emoji": {},
      "summary": "1 thread: doc"
-    }
+    },
+    "text": "4b825dc..b50b651  1 thread: doc\n\n== doc (doc.md): added\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n",
+    "full": "4b825dc..b50b651  1 thread: doc\n\n== doc (doc.md): added\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n"
    },
    {
     "a": "b50b6519e55f3c726776a2c492a7f5b995cd373e",
@@ -3314,12 +3330,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files · doc → one: state – → draft, +2 messages, -1 message · +two (1 message) · +three (1 message) · +four (1 message)",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files · doc → one: state – → draft, +2 messages, -1 message · +two (1 message) · +three (1 message) · +four (1 message)"
-    }
+     ]
+    },
+    "text": "b50b651..54e0a1d  split into per-thread files · doc → one: state – → draft, +2 messages, -1 message · +two (1 message) · +three (1 message) · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   rename: doc → one\n   state: None → draft\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): added\n-- message 1: added\n   {+Two OP.+}\n\n== three (03-three.md): added\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): added\n-- message 1: added\n   {+Four.+}\n",
+    "full": "b50b651..54e0a1d  split into per-thread files · doc → one: state – → draft, +2 messages, -1 message · +two (1 message) · +three (1 message) · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   rename: doc → one\n   state: None → draft\n-- message 1: removed\n   [-Preamble.-]\n   [-=== one-]\n   [-One OP.-]\n   [-+++ bad delimiter-]\n   [-Reply.-]\n-- message 1: added\n   {+One OP.+}\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): added\n-- message 1: added\n   {+Two OP.+}\n\n== three (03-three.md): added\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): added\n-- message 1: added\n   {+Four.+}\n"
    },
    {
     "a": "54e0a1d58cf73f2f04639cb76e7545312a21105f",
@@ -3580,12 +3598,14 @@
       }
      ],
      "emoji": {},
+     "summary": "one → doc: state draft → –, +1 message, -2 messages · -two · -three · -four",
      "layout": [
       "threads",
       "doc"
-     ],
-     "summary": "one → doc: state draft → –, +1 message, -2 messages · -two · -three · -four"
-    }
+     ]
+    },
+    "text": "54e0a1d..b50b651  one → doc: state draft → –, +1 message, -2 messages · -two · -three · -four\nlayout: threads → doc\n\n== doc (doc.md): edited\n   rename: one → doc\n   state: draft → None\n-- message 1: removed\n   [-One OP.-]\n-- message 2: removed\n   [-Reply now.-]\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n\n== two (02-two.md): removed\n-- message 1: removed\n   [-Two OP.-]\n\n== three (03-three.md): removed\n-- message 1: removed\n   [-Three.-]\n\n== four (04-four.md): removed\n-- message 1: removed\n   [-Four.-]\n",
+    "full": "54e0a1d..b50b651  one → doc: state draft → –, +1 message, -2 messages · -two · -three · -four\nlayout: threads → doc\n\n== doc (doc.md): edited\n   rename: one → doc\n   state: draft → None\n-- message 1: removed\n   [-One OP.-]\n-- message 2: removed\n   [-Reply now.-]\n-- message 1: added\n   {+Preamble.+}\n   {+=== one+}\n   {+One OP.+}\n   {++++ bad delimiter+}\n   {+Reply.+}\n\n== two (02-two.md): removed\n-- message 1: removed\n   [-Two OP.-]\n\n== three (03-three.md): removed\n-- message 1: removed\n   [-Three.-]\n\n== four (04-four.md): removed\n-- message 1: removed\n   [-Four.-]\n"
    },
    {
     "a": "e2fecdceed2ca2dc3da2b54b8b1a0e8b213eaf21",
@@ -3897,12 +3917,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, +1 message, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, +1 message, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
-    }
+     ]
+    },
+    "text": "e2fecdc..54e0a1d  split into per-thread files · all threads: target C5 → – · one: state posted → draft, +1 message, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 2: removed\n   [-Reply.-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): added\n-- message 1: added\n   {+Four.+}\n",
+    "full": "e2fecdc..54e0a1d  split into per-thread files · all threads: target C5 → – · one: state posted → draft, +1 message, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)\nlayout: doc → threads\n\n== one (01-one.md): edited\n   state: posted → draft\n   target: C5 → None\n-- message 1: unchanged\n   One OP.\n-- message 2: removed\n   [-Reply.-]\n-- message 2: added\n   {+Reply now.+}\n\n== two (02-two.md): edited\n   rename: preamble → two\n   renumber: 0 → 2\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Preamble.-]\n-- message 1: added\n   {+Two OP.+}\n\n== three (03-three.md): edited\n   rename: thread-2 → three\n   renumber: 2 → 3\n   state: draft → None\n   target: C5 → None\n-- message 1: removed\n   [-Unslugged OP.-]\n-- message 1: added\n   {+Three.+}\n\n== four (04-four.md): added\n-- message 1: added\n   {+Four.+}\n"
    }
   ],
   "lines": [
@@ -5321,11 +5343,11 @@
         }
        ],
        "emoji": {},
+       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)",
        "layout": [
         "doc",
         "threads"
-       ],
-       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+       ]
       }
      },
      {
@@ -6339,11 +6361,11 @@
         }
        ],
        "emoji": {},
+       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)",
        "layout": [
         "doc",
         "threads"
-       ],
-       "summary": "split into per-thread files · all threads: target C5 → – · one: state posted → draft, 1 message edited, -1 message · preamble → two: moved 00 → 02, state draft → –, +1 message, -1 message · thread-2 → three: moved 02 → 03, state draft → –, +1 message, -1 message · +four (1 message)"
+       ]
       }
      },
      {

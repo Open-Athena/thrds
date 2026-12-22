@@ -114,10 +114,10 @@
     "time": 1796083560,
     "author": "Test",
     "message": "rename alpha",
-    "kind": "edit",
     "refs": [
      "HEAD"
     ],
+    "kind": "edit",
     "summary": "alpha → alpha2"
    },
    {
@@ -126,8 +126,8 @@
     "time": 1796083500,
     "author": "Test",
     "message": "thrds: promote alpha",
-    "kind": "promote",
     "refs": [],
+    "kind": "promote",
     "summary": "alpha: state draft → posted, target – → #general"
    },
    {
@@ -136,8 +136,8 @@
     "time": 1796083440,
     "author": "Test",
     "message": "thrds: reorder",
-    "kind": "reorder",
     "refs": [],
+    "kind": "reorder",
     "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02"
    },
    {
@@ -146,11 +146,11 @@
     "time": 1796083380,
     "author": "Test",
     "message": "v2: edit alpha, reply in beta",
-    "kind": "edit",
     "refs": [
      "upstream",
      "staging"
     ],
+    "kind": "edit",
     "summary": "alpha: 2 messages edited · beta: +1 message"
    },
    {
@@ -159,8 +159,8 @@
     "time": 1796083320,
     "author": "Test",
     "message": "thrds: migrate demo.md → per-thread files",
-    "kind": "migrate",
     "refs": [],
+    "kind": "migrate",
     "summary": "split into per-thread files"
    },
    {
@@ -169,8 +169,8 @@
     "time": 1796083260,
     "author": "Test",
     "message": "thrds: init demo",
-    "kind": "init",
     "refs": [],
+    "kind": "init",
     "summary": "3 threads: preamble, alpha, beta"
    }
   ],
@@ -1994,7 +1994,9 @@
      ],
      "emoji": {},
      "summary": "alpha → alpha2"
-    }
+    },
+    "text": "be5e1fa..93dc479  alpha → alpha2\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n",
+    "full": "be5e1fa..93dc479  alpha → alpha2\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -2195,7 +2197,9 @@
      ],
      "emoji": {},
      "summary": "alpha → alpha2"
-    }
+    },
+    "text": "be5e1fa..93dc479  alpha → alpha2\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n",
+    "full": "be5e1fa..93dc479  alpha → alpha2\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -2401,7 +2405,9 @@
      ],
      "emoji": {},
      "summary": "alpha: state draft → posted, target – → #general"
-    }
+    },
+    "text": "7b56ca3..be5e1fa  alpha: state draft → posted, target – → #general\n\n== alpha (02-alpha.md): unchanged\n   state: draft → posted\n   target: None → #general\n",
+    "full": "7b56ca3..be5e1fa  alpha: state draft → posted, target – → #general\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha (02-alpha.md): unchanged\n   state: draft → posted\n   target: None → #general\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -2607,7 +2613,9 @@
      ],
      "emoji": {},
      "summary": "alpha: state draft → posted, target – → #general"
-    }
+    },
+    "text": "7b56ca3..be5e1fa  alpha: state draft → posted, target – → #general\n\n== alpha (02-alpha.md): unchanged\n   state: draft → posted\n   target: None → #general\n",
+    "full": "7b56ca3..be5e1fa  alpha: state draft → posted, target – → #general\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha (02-alpha.md): unchanged\n   state: draft → posted\n   target: None → #general\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -2810,7 +2818,9 @@
      ],
      "emoji": {},
      "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02"
-    }
+    },
+    "text": "505cc97..7b56ca3  beta: moved 02 → 01 · alpha: moved 01 → 02\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n\n== alpha (02-alpha.md): unchanged\n   renumber: 1 → 2\n",
+    "full": "505cc97..7b56ca3  beta: moved 02 → 01 · alpha: moved 01 → 02\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha (02-alpha.md): unchanged\n   renumber: 1 → 2\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -3013,7 +3023,9 @@
      ],
      "emoji": {},
      "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02"
-    }
+    },
+    "text": "505cc97..7b56ca3  beta: moved 02 → 01 · alpha: moved 01 → 02\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n\n== alpha (02-alpha.md): unchanged\n   renumber: 1 → 2\n",
+    "full": "505cc97..7b56ca3  beta: moved 02 → 01 · alpha: moved 01 → 02\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha (02-alpha.md): unchanged\n   renumber: 1 → 2\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    },
    {
     "a": null,
@@ -3220,7 +3232,9 @@
      ],
      "emoji": {},
      "summary": "alpha: 2 messages edited · beta: +1 message"
-    }
+    },
+    "text": "2266a35..505cc97  alpha: 2 messages edited · beta: +1 message\n\n== alpha (01-alpha.md): edited\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n\n== beta (02-beta.md): edited\n-- message 2: added\n   {+Beta reply.+}\n",
+    "full": "2266a35..505cc97  alpha: 2 messages edited · beta: +1 message\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== alpha (01-alpha.md): edited\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n\n== beta (02-beta.md): edited\n-- message 1: unchanged\n   Beta OP.\n-- message 2: added\n   {+Beta reply.+}\n"
    },
    {
     "a": null,
@@ -3427,7 +3441,9 @@
      ],
      "emoji": {},
      "summary": "alpha: 2 messages edited · beta: +1 message"
-    }
+    },
+    "text": "2266a35..505cc97  alpha: 2 messages edited · beta: +1 message\n\n== alpha (01-alpha.md): edited\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n\n== beta (02-beta.md): edited\n-- message 2: added\n   {+Beta reply.+}\n",
+    "full": "2266a35..505cc97  alpha: 2 messages edited · beta: +1 message\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== alpha (01-alpha.md): edited\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n\n== beta (02-beta.md): edited\n-- message 1: unchanged\n   Beta OP.\n-- message 2: added\n   {+Beta reply.+}\n"
    },
    {
     "a": null,
@@ -3595,12 +3611,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files"
-    }
+     ]
+    },
+    "text": "dddbf7d..2266a35  split into per-thread files\nlayout: doc → threads\n",
+    "full": "dddbf7d..2266a35  split into per-thread files\nlayout: doc → threads\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== alpha (01-alpha.md): unchanged\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/one).\n-- message 2: unchanged\n   Alpha reply one.\n\n== beta (02-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n"
    },
    {
     "a": null,
@@ -3768,12 +3786,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files"
-    }
+     ]
+    },
+    "text": "dddbf7d..2266a35  split into per-thread files\nlayout: doc → threads\n",
+    "full": "dddbf7d..2266a35  split into per-thread files\nlayout: doc → threads\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== alpha (01-alpha.md): unchanged\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/one).\n-- message 2: unchanged\n   Alpha reply one.\n\n== beta (02-beta.md): unchanged\n-- message 1: unchanged\n   Beta OP.\n"
    },
    {
     "a": null,
@@ -3927,7 +3947,9 @@
      ],
      "emoji": {},
      "summary": "3 threads: preamble, alpha, beta"
-    }
+    },
+    "text": "4b825dc..dddbf7d  3 threads: preamble, alpha, beta\n\n== preamble (demo.md): added\n-- message 1: added\n   {+Intro line.+}\n\n== alpha (demo.md): added\n-- message 1: added\n   {+Alpha OP with a [link](https://a.example/one).+}\n-- message 2: added\n   {+Alpha reply one.+}\n\n== beta (demo.md): added\n-- message 1: added\n   {+Beta OP.+}\n",
+    "full": "4b825dc..dddbf7d  3 threads: preamble, alpha, beta\n\n== preamble (demo.md): added\n-- message 1: added\n   {+Intro line.+}\n\n== alpha (demo.md): added\n-- message 1: added\n   {+Alpha OP with a [link](https://a.example/one).+}\n-- message 2: added\n   {+Alpha reply one.+}\n\n== beta (demo.md): added\n-- message 1: added\n   {+Beta OP.+}\n"
    },
    {
     "a": null,
@@ -4081,7 +4103,9 @@
      ],
      "emoji": {},
      "summary": "3 threads: preamble, alpha, beta"
-    }
+    },
+    "text": "4b825dc..dddbf7d  3 threads: preamble, alpha, beta\n\n== preamble (demo.md): added\n-- message 1: added\n   {+Intro line.+}\n\n== alpha (demo.md): added\n-- message 1: added\n   {+Alpha OP with a [link](https://a.example/one).+}\n-- message 2: added\n   {+Alpha reply one.+}\n\n== beta (demo.md): added\n-- message 1: added\n   {+Beta OP.+}\n",
+    "full": "4b825dc..dddbf7d  3 threads: preamble, alpha, beta\n\n== preamble (demo.md): added\n-- message 1: added\n   {+Intro line.+}\n\n== alpha (demo.md): added\n-- message 1: added\n   {+Alpha OP with a [link](https://a.example/one).+}\n-- message 2: added\n   {+Alpha reply one.+}\n\n== beta (demo.md): added\n-- message 1: added\n   {+Beta OP.+}\n"
    },
    {
     "a": "dddbf7dee8877144af6507154ff3555bb35a4265",
@@ -4318,12 +4342,14 @@
       }
      ],
      "emoji": {},
+     "summary": "split into per-thread files · beta: moved 02 → 01, +1 message · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general, 2 messages edited",
      "layout": [
       "doc",
       "threads"
-     ],
-     "summary": "split into per-thread files · beta: moved 02 → 01, +1 message · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general, 2 messages edited"
-    }
+     ]
+    },
+    "text": "dddbf7d..93dc479  split into per-thread files · beta: moved 02 → 01, +1 message · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general, 2 messages edited\nlayout: doc → threads\n\n== beta (01-beta.md): edited\n   renumber: 2 → 1\n-- message 2: added\n   {+Beta reply.+}\n\n== alpha2 (02-alpha2.md): edited\n   rename: alpha → alpha2\n   renumber: 1 → 2\n   state: draft → posted\n   target: None → #general\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n",
+    "full": "dddbf7d..93dc479  split into per-thread files · beta: moved 02 → 01, +1 message · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general, 2 messages edited\nlayout: doc → threads\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): edited\n   renumber: 2 → 1\n-- message 1: unchanged\n   Beta OP.\n-- message 2: added\n   {+Beta reply.+}\n\n== alpha2 (02-alpha2.md): edited\n   rename: alpha → alpha2\n   renumber: 1 → 2\n   state: draft → posted\n   target: None → #general\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/one)-]{+[link](https://a.example/two)+}.\n-- message 2: edited\n   Alpha reply one{+, revised+}.\n"
    },
    {
     "a": "93dc47959d03e72a0a80fed37f64044fb383ca01",
@@ -4556,12 +4582,14 @@
       }
      ],
      "emoji": {},
+     "summary": "alpha2 → alpha: moved 02 → 01, state posted → draft, target #general → –, 2 messages edited · beta: moved 01 → 02, -1 message",
      "layout": [
       "threads",
       "doc"
-     ],
-     "summary": "alpha2 → alpha: moved 02 → 01, state posted → draft, target #general → –, 2 messages edited · beta: moved 01 → 02, -1 message"
-    }
+     ]
+    },
+    "text": "93dc479..dddbf7d  alpha2 → alpha: moved 02 → 01, state posted → draft, target #general → –, 2 messages edited · beta: moved 01 → 02, -1 message\nlayout: threads → doc\n\n== alpha (demo.md): edited\n   rename: alpha2 → alpha\n   renumber: 2 → 1\n   state: posted → draft\n   target: #general → None\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/two)-]{+[link](https://a.example/one)+}.\n-- message 2: edited\n   Alpha reply one[-, revised-].\n\n== beta (demo.md): edited\n   renumber: 1 → 2\n-- message 2: removed\n   [-Beta reply.-]\n",
+    "full": "93dc479..dddbf7d  alpha2 → alpha: moved 02 → 01, state posted → draft, target #general → –, 2 messages edited · beta: moved 01 → 02, -1 message\nlayout: threads → doc\n\n== preamble (demo.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== alpha (demo.md): edited\n   rename: alpha2 → alpha\n   renumber: 2 → 1\n   state: posted → draft\n   target: #general → None\n-- message 1: edited\n   Alpha OP with a [-[link](https://a.example/two)-]{+[link](https://a.example/one)+}.\n-- message 2: edited\n   Alpha reply one[-, revised-].\n\n== beta (demo.md): edited\n   renumber: 1 → 2\n-- message 1: unchanged\n   Beta OP.\n-- message 2: removed\n   [-Beta reply.-]\n"
    },
    {
     "a": "505cc971d068ef3f8395cb13d6697b1efd58624f",
@@ -4783,7 +4811,9 @@
      ],
      "emoji": {},
      "summary": "beta: moved 02 → 01 · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general"
-    }
+    },
+    "text": "505cc97..93dc479  beta: moved 02 → 01 · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n   renumber: 1 → 2\n   state: draft → posted\n   target: None → #general\n",
+    "full": "505cc97..93dc479  beta: moved 02 → 01 · alpha → alpha2: moved 01 → 02, state draft → posted, target – → #general\n\n== preamble (00-preamble.md): unchanged\n-- message 1: unchanged\n   Intro line.\n\n== beta (01-beta.md): unchanged\n   renumber: 2 → 1\n-- message 1: unchanged\n   Beta OP.\n-- message 2: unchanged\n   Beta reply.\n\n== alpha2 (02-alpha2.md): unchanged\n   rename: alpha → alpha2\n   renumber: 1 → 2\n   state: draft → posted\n   target: None → #general\n-- message 1: unchanged\n   Alpha OP with a [link](https://a.example/two).\n-- message 2: unchanged\n   Alpha reply one, revised.\n"
    }
   ],
   "lines": [
@@ -6480,11 +6510,11 @@
         }
        ],
        "emoji": {},
+       "summary": "split into per-thread files",
        "layout": [
         "doc",
         "threads"
-       ],
-       "summary": "split into per-thread files"
+       ]
       }
      },
      {
@@ -7634,11 +7664,11 @@
         }
        ],
        "emoji": {},
+       "summary": "split into per-thread files",
        "layout": [
         "doc",
         "threads"
-       ],
-       "summary": "split into per-thread files"
+       ]
       }
      },
      {

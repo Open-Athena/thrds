@@ -1,7 +1,8 @@
 /**
- * The xdiff port and rename scoring against git, on the seeded random corpus `scripts/versions_engine_fixtures.py`
- * writes (`tests/fixtures/versions-fuzz.json`): hunks as `git diff --no-index` prints them, renames as `git diff -M`
- * pairs and scores them; and `message_diff` on random message pairs, at the default thresholds and others.
+ * The xdiff port and rename scoring against git, on a seeded random corpus (`tests/fixtures/versions-fuzz.json`):
+ * hunks as `git diff --no-index` prints them, renames as `git diff -M` pairs and scores them; and the Python engine's
+ * `message_diff` on random message pairs, at the default thresholds and others. Recorded once by the Python fixture
+ * generator, retired with the Python diff (2026-12-22); the git cases stay an outside oracle.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

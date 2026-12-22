@@ -13,6 +13,7 @@ export { DEFAULTS, Differ, summary, type Diff, type Message, type SnapThread, ty
 export { hunks, treeDiff, type FilePatch } from "./lines.js";
 export { messagePayload, type PayloadOptions } from "./payload.js";
 export { detectRenames, type Rename } from "./renames.js";
+export { renderText, segsText } from "./text.js";
 export {
   commitKind,
   EMPTY_TREE,

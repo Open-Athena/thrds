@@ -82,10 +82,10 @@
     "time": 1796083440,
     "author": "Test",
     "message": "thrds: push",
-    "kind": "push",
     "refs": [
      "HEAD"
     ],
+    "kind": "push",
     "summary": "plan: state draft → staged"
    },
    {
@@ -94,8 +94,8 @@
     "time": 1796083380,
     "author": "Test",
     "message": "table columns",
-    "kind": "edit",
     "refs": [],
+    "kind": "edit",
     "summary": "plan: 1 message edited"
    },
    {
@@ -104,8 +104,8 @@
     "time": 1796083320,
     "author": "Test",
     "message": "edit the plan",
-    "kind": "edit",
     "refs": [],
+    "kind": "edit",
     "summary": "plan: 3 messages edited"
    },
    {
@@ -114,8 +114,8 @@
     "time": 1796083260,
     "author": "Test",
     "message": "thrds: init rich",
-    "kind": "init",
     "refs": [],
+    "kind": "init",
     "summary": "2 threads: plan, other"
    }
   ],
@@ -5059,7 +5059,9 @@
       }
      },
      "summary": "plan: state draft → staged"
-    }
+    },
+    "text": "6583f54..88bee67  plan: state draft → staged\n\n== plan (01-plan.md): unchanged\n   state: draft → staged\n",
+    "full": "6583f54..88bee67  plan: state draft → staged\n\n== plan (01-plan.md): unchanged\n   state: draft → staged\n-- message 1 as Planner Bot: unchanged\n   # Plan :tada: for next week\n   Intro with **bold**, _italic_, `code`, a https://x.example/a link, [renamed](https://x.example/b), <@U123> and <#C123>, <!channel>.\n   - one :custom:\n       - nested _emphasis_\n   - two, longer now\n   - three\n   1. first\n   2. second\n   > quoted line, edited\n   ```py\n    x = 1\n    y = 3\n    z = 4\n   ```\n   ***\n    | name | kind | n |\n    | x | a | 1 |\n    | z | **b** | 4 |\n   ![chart v2](https://img.example/chart2.png)\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot: unchanged\n   External note.\n-- message 4: unchanged\n   Thanks!\n   <!-- reactions: white_check_mark -->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -5709,7 +5711,9 @@
       }
      },
      "summary": "plan: state draft → staged"
-    }
+    },
+    "text": "6583f54..88bee67  plan: state draft → staged\n\n== plan (01-plan.md): unchanged\n   state: draft → staged\n",
+    "full": "6583f54..88bee67  plan: state draft → staged\n\n== plan (01-plan.md): unchanged\n   state: draft → staged\n-- message 1 as Planner Bot: unchanged\n   # Plan :tada: for next week\n   Intro with **bold**, _italic_, `code`, a https://x.example/a link, [renamed](https://x.example/b), <@U123> and <#C123>, <!channel>.\n   - one :custom:\n       - nested _emphasis_\n   - two, longer now\n   - three\n   1. first\n   2. second\n   > quoted line, edited\n   ```py\n    x = 1\n    y = 3\n    z = 4\n   ```\n   ***\n    | name | kind | n |\n    | x | a | 1 |\n    | z | **b** | 4 |\n   ![chart v2](https://img.example/chart2.png)\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot: unchanged\n   External note.\n-- message 4: unchanged\n   Thanks!\n   <!-- reactions: white_check_mark -->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -6384,7 +6388,9 @@
       }
      },
      "summary": "plan: 1 message edited"
-    }
+    },
+    "text": "db8808b..6583f54  plan: 1 message edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   …\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   …\n",
+    "full": "db8808b..6583f54  plan: 1 message edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for next week\n   Intro with **bold**, _italic_, `code`, a https://x.example/a link, [renamed](https://x.example/b), <@U123> and <#C123>, <!channel>.\n   - one :custom:\n       - nested _emphasis_\n   - two, longer now\n   - three\n   1. first\n   2. second\n   > quoted line, edited\n   ```py\n    x = 1\n    y = 3\n    z = 4\n   ```\n   ***\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   ![chart v2](https://img.example/chart2.png)\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot: unchanged\n   External note.\n-- message 4: unchanged\n   Thanks!\n   <!-- reactions: white_check_mark -->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -7059,7 +7065,9 @@
       }
      },
      "summary": "plan: 1 message edited"
-    }
+    },
+    "text": "db8808b..6583f54  plan: 1 message edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   …\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   …\n",
+    "full": "db8808b..6583f54  plan: 1 message edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for next week\n   Intro with **bold**, _italic_, `code`, a https://x.example/a link, [renamed](https://x.example/b), <@U123> and <#C123>, <!channel>.\n   - one :custom:\n       - nested _emphasis_\n   - two, longer now\n   - three\n   1. first\n   2. second\n   > quoted line, edited\n   ```py\n    x = 1\n    y = 3\n    z = 4\n   ```\n   ***\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   ![chart v2](https://img.example/chart2.png)\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot: unchanged\n   External note.\n-- message 4: unchanged\n   Thanks!\n   <!-- reactions: white_check_mark -->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -7846,7 +7854,9 @@
       }
      },
      "summary": "plan: 3 messages edited"
-    }
+    },
+    "text": "a0e4067..db8808b  plan: 3 messages edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   …\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   - [-deeper-]{+three+}\n   [-- two-]\n   …\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   …\n    | name | n |\n    | x | 1 |\n   ~| y | [-2-]{+3+} |\n   +| {+z+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 3 as Ext → Planner Bot: edited\n   …\n-- message 4: edited\n   …\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n",
+    "full": "a0e4067..db8808b  plan: 3 messages edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   - one :custom:\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   - [-deeper-]{+three+}\n   [-- two-]\n   1. first\n   2. second\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   ***\n    | name | n |\n    | x | 1 |\n   ~| y | [-2-]{+3+} |\n   +| {+z+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Ext → Planner Bot: edited\n   External note.\n-- message 4: edited\n   Thanks!\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -8639,7 +8649,9 @@
       }
      },
      "summary": "plan: 3 messages edited"
-    }
+    },
+    "text": "a0e4067..db8808b  plan: 3 messages edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   …\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   [-        - deeper-]{+- three+}\n   [-- two-]\n   …\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   …\n    | name | n |\n    | x | 1 |\n   ~| y | [-2-]{+3+} |\n   +| {+z+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 3 as Ext → Planner Bot: edited\n   …\n-- message 4: edited\n   …\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n",
+    "full": "a0e4067..db8808b  plan: 3 messages edited\n\n== plan (01-plan.md): edited\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   - one :custom:\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   [-        - deeper-]{+- three+}\n   [-- two-]\n   1. first\n   2. second\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   ***\n    | name | n |\n    | x | 1 |\n   ~| y | [-2-]{+3+} |\n   +| {+z+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Ext → Planner Bot: edited\n   External note.\n-- message 4: edited\n   Thanks!\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": null,
@@ -9244,7 +9256,9 @@
       }
      },
      "summary": "2 threads: plan, other"
-    }
+    },
+    "text": "4b825dc..a0e4067  2 threads: plan, other\n\n== plan (01-plan.md): added\n-- message 1 as Planner Bot: added\n   {+# Plan :tada: for the week+}\n   {+Intro with **bold**, _italic_, ~~struck~~, `code`, a https://x.example/a link, [named](https://x.example/b), <@U123> and <#C123>, <!here>.+}\n   {+- one :custom:+}\n   {+    - nested _em_+}\n   {+        - deeper+}\n   {+- two+}\n   {+1. first+}\n   {+2. second+}\n   > {+quoted line\n   > second quoted+}\n   ```py\n   +x = 1\n   +y = 2\n   ```\n   ---\n   +| {+name+} | {+n+} |\n   +| {+x+} | {+1+} |\n   +| {+y+} | {+2+} |\n   {+![chart](https://img.example/chart.png)+}\n-- message 2 as @alice: added\n   {+Looks good :+1:+}\n-- message 3 as Ext: added\n   {+External note.+}\n-- message 4: added\n   {+Thanks!+}\n   {+<!-- reactions: +1 custom 👍 -->+}\n\n== other (02-other.md): added\n-- message 1: added\n   {+Other thread OP.+}\n-- message 2: added\n   {+A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).+}\n",
+    "full": "4b825dc..a0e4067  2 threads: plan, other\n\n== plan (01-plan.md): added\n-- message 1 as Planner Bot: added\n   {+# Plan :tada: for the week+}\n   {+Intro with **bold**, _italic_, ~~struck~~, `code`, a https://x.example/a link, [named](https://x.example/b), <@U123> and <#C123>, <!here>.+}\n   {+- one :custom:+}\n   {+    - nested _em_+}\n   {+        - deeper+}\n   {+- two+}\n   {+1. first+}\n   {+2. second+}\n   > {+quoted line\n   > second quoted+}\n   ```py\n   +x = 1\n   +y = 2\n   ```\n   ---\n   +| {+name+} | {+n+} |\n   +| {+x+} | {+1+} |\n   +| {+y+} | {+2+} |\n   {+![chart](https://img.example/chart.png)+}\n-- message 2 as @alice: added\n   {+Looks good :+1:+}\n-- message 3 as Ext: added\n   {+External note.+}\n-- message 4: added\n   {+Thanks!+}\n   {+<!-- reactions: +1 custom 👍 -->+}\n\n== other (02-other.md): added\n-- message 1: added\n   {+Other thread OP.+}\n-- message 2: added\n   {+A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).+}\n"
    },
    {
     "a": null,
@@ -9849,7 +9863,9 @@
       }
      },
      "summary": "2 threads: plan, other"
-    }
+    },
+    "text": "4b825dc..a0e4067  2 threads: plan, other\n\n== plan (01-plan.md): added\n-- message 1 as Planner Bot: added\n   {+# Plan :tada: for the week+}\n   {+Intro with **bold**, _italic_, ~~struck~~, `code`, a https://x.example/a link, [named](https://x.example/b), <@U123> and <#C123>, <!here>.+}\n   {+- one :custom:+}\n   {+    - nested _em_+}\n   {+        - deeper+}\n   {+- two+}\n   {+1. first+}\n   {+2. second+}\n   > {+quoted line\n   > second quoted+}\n   ```py\n   +x = 1\n   +y = 2\n   ```\n   ---\n   +| {+name+} | {+n+} |\n   +| {+x+} | {+1+} |\n   +| {+y+} | {+2+} |\n   {+![chart](https://img.example/chart.png)+}\n-- message 2 as @alice: added\n   {+Looks good :+1:+}\n-- message 3 as Ext: added\n   {+External note.+}\n-- message 4: added\n   {+Thanks!+}\n   {+<!-- reactions: +1 custom 👍 -->+}\n\n== other (02-other.md): added\n-- message 1: added\n   {+Other thread OP.+}\n-- message 2: added\n   {+A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).+}\n",
+    "full": "4b825dc..a0e4067  2 threads: plan, other\n\n== plan (01-plan.md): added\n-- message 1 as Planner Bot: added\n   {+# Plan :tada: for the week+}\n   {+Intro with **bold**, _italic_, ~~struck~~, `code`, a https://x.example/a link, [named](https://x.example/b), <@U123> and <#C123>, <!here>.+}\n   {+- one :custom:+}\n   {+    - nested _em_+}\n   {+        - deeper+}\n   {+- two+}\n   {+1. first+}\n   {+2. second+}\n   > {+quoted line\n   > second quoted+}\n   ```py\n   +x = 1\n   +y = 2\n   ```\n   ---\n   +| {+name+} | {+n+} |\n   +| {+x+} | {+1+} |\n   +| {+y+} | {+2+} |\n   {+![chart](https://img.example/chart.png)+}\n-- message 2 as @alice: added\n   {+Looks good :+1:+}\n-- message 3 as Ext: added\n   {+External note.+}\n-- message 4: added\n   {+Thanks!+}\n   {+<!-- reactions: +1 custom 👍 -->+}\n\n== other (02-other.md): added\n-- message 1: added\n   {+Other thread OP.+}\n-- message 2: added\n   {+A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).+}\n"
    },
    {
     "a": "a0e4067c04ce1ee4245deed0f8d02372e53d0a0c",
@@ -10676,7 +10692,9 @@
       }
      },
      "summary": "plan: state draft → staged, 3 messages edited"
-    }
+    },
+    "text": "a0e4067..88bee67  plan: state draft → staged, 3 messages edited\n\n== plan (01-plan.md): edited\n   state: draft → staged\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   …\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   - [-deeper-]{+three+}\n   [-- two-]\n   …\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   …\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-2-] |\n   +| {+z+} | {+**b**+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 3 as Ext → Planner Bot: edited\n   …\n-- message 4: edited\n   …\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n",
+    "full": "a0e4067..88bee67  plan: state draft → staged, 3 messages edited\n\n== plan (01-plan.md): edited\n   state: draft → staged\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-the -]{+next +}week\n   Intro with **bold**, _italic_[-, ~~struck~~-], `code`, a https://x.example/a link, [-[named](https://x.example/b)-]{+[renamed](https://x.example/b)+}, <@U123> and <#C123>, [-<!here>-]{+<!channel>+}.\n   - one :custom:\n       - nested [-_em_-]{+_emphasis_+}\n   {+- two, longer now+}\n   - [-deeper-]{+three+}\n   [-- two-]\n   1. first\n   2. second\n   > [-quoted line\n   > second quoted-]\n   > {+quoted line, edited+}\n   ```py\n    x = 1\n   -y = 2\n   +y = 3\n   +z = 4\n   ```\n   ***\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-2-] |\n   +| {+z+} | {+**b**+} | {+4+} |\n   [-![chart](https://img.example/chart.png)-]\n   {+![chart v2](https://img.example/chart2.png)+}\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Ext → Planner Bot: edited\n   External note.\n-- message 4: edited\n   Thanks!\n   <!-- reactions: [-+1 custom 👍 -]{+white_check_mark +}-->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": "88bee67752a9af2c2ba6a6bc7b6e73f69443191c",
@@ -11503,7 +11521,9 @@
       }
      },
      "summary": "plan: state staged → draft, 3 messages edited"
-    }
+    },
+    "text": "88bee67..a0e4067  plan: state staged → draft, 3 messages edited\n\n== plan (01-plan.md): edited\n   state: staged → draft\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-next -]{+the +}week\n   Intro with **bold**, _italic_{+, ~~struck~~+}, `code`, a https://x.example/a link, [-[renamed](https://x.example/b)-]{+[named](https://x.example/b)+}, <@U123> and <#C123>, [-<!channel>-]{+<!here>+}.\n   …\n       - nested [-_emphasis_-]{+_em_+}\n   [-- two, longer now-]\n           - [-three-]{+deeper+}\n   {+- two+}\n   …\n   > [-quoted line, edited-]\n   > {+quoted line\n   > second quoted+}\n   ```py\n    x = 1\n   -y = 3\n   -z = 4\n   +y = 2\n   ```\n   …\n   ~| name | [-kind-] | n |\n   ~| x | [-a-] | 1 |\n   -| [-z-] | [-**b**-] | [-4-] |\n   +| {+y+} |  | {+2+} |\n   [-![chart v2](https://img.example/chart2.png)-]\n   {+![chart](https://img.example/chart.png)+}\n-- message 3 as Planner Bot → Ext: edited\n   …\n-- message 4: edited\n   …\n   <!-- reactions: [-white_check_mark -]{++1 custom 👍 +}-->\n",
+    "full": "88bee67..a0e4067  plan: state staged → draft, 3 messages edited\n\n== plan (01-plan.md): edited\n   state: staged → draft\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for [-next -]{+the +}week\n   Intro with **bold**, _italic_{+, ~~struck~~+}, `code`, a https://x.example/a link, [-[renamed](https://x.example/b)-]{+[named](https://x.example/b)+}, <@U123> and <#C123>, [-<!channel>-]{+<!here>+}.\n   - one :custom:\n       - nested [-_emphasis_-]{+_em_+}\n   [-- two, longer now-]\n           - [-three-]{+deeper+}\n   {+- two+}\n   1. first\n   2. second\n   > [-quoted line, edited-]\n   > {+quoted line\n   > second quoted+}\n   ```py\n    x = 1\n   -y = 3\n   -z = 4\n   +y = 2\n   ```\n   ---\n   ~| name | [-kind-] | n |\n   ~| x | [-a-] | 1 |\n   -| [-z-] | [-**b**-] | [-4-] |\n   +| {+y+} |  | {+2+} |\n   [-![chart v2](https://img.example/chart2.png)-]\n   {+![chart](https://img.example/chart.png)+}\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot → Ext: edited\n   External note.\n-- message 4: edited\n   Thanks!\n   <!-- reactions: [-white_check_mark -]{++1 custom 👍 +}-->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    },
    {
     "a": "db8808babb18ad97bb92fa50dfa6c2215e0d43d9",
@@ -12184,7 +12204,9 @@
       }
      },
      "summary": "plan: state draft → staged, 1 message edited"
-    }
+    },
+    "text": "db8808b..88bee67  plan: state draft → staged, 1 message edited\n\n== plan (01-plan.md): edited\n   state: draft → staged\n-- message 1 as Planner Bot: edited\n   …\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   …\n",
+    "full": "db8808b..88bee67  plan: state draft → staged, 1 message edited\n\n== plan (01-plan.md): edited\n   state: draft → staged\n-- message 1 as Planner Bot: edited\n   # Plan :tada: for next week\n   Intro with **bold**, _italic_, `code`, a https://x.example/a link, [renamed](https://x.example/b), <@U123> and <#C123>, <!channel>.\n   - one :custom:\n       - nested _emphasis_\n   - two, longer now\n   - three\n   1. first\n   2. second\n   > quoted line, edited\n   ```py\n    x = 1\n    y = 3\n    z = 4\n   ```\n   ***\n   ~| name | {+kind+} | n |\n   ~| x | {+a+} | 1 |\n   -| [-y-] |  | [-3-] |\n   ~| z | {+**b**+} | 4 |\n   ![chart v2](https://img.example/chart2.png)\n-- message 2 as @alice: unchanged\n   Looks good :+1:\n-- message 3 as Planner Bot: unchanged\n   External note.\n-- message 4: unchanged\n   Thanks!\n   <!-- reactions: white_check_mark -->\n\n== other (02-other.md): unchanged\n-- message 1: unchanged\n   Other thread OP.\n-- message 2: unchanged\n   A reply with :smile: and :not_an_emoji_name: and a https://x.example/path).\n"
    }
   ],
   "lines": [

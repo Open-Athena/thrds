@@ -1,6 +1,7 @@
 // Bundles the version viewer (`src/version-view/main.tsx`, React and its other deps included) into `dist/versions/`,
-// with its HTML shell. The Python package vendors that directory for `slck versions` (`thrds/versions_view/`). Not
-// part of `build`: it isn't an npm export.
+// with its HTML shell, and the engine's command (`src/versions/cli.ts`, for `node`) as `engine.mjs` beside it. The
+// Python package vendors that directory for `slck versions` (`thrds/versions_view/`). Not part of `build`: it isn't an
+// npm export.
 import { copyFile, mkdir } from "node:fs/promises";
 import { build } from "esbuild";
 
@@ -18,3 +19,15 @@ await build({
   legalComments: "none",
 });
 await copyFile("src/version-view/index.html", `${out}/index.html`);
+await build({
+  entryPoints: ["src/versions/cli.ts"],
+  bundle: true,
+  minify: true,
+  platform: "node",
+  format: "esm",
+  target: "node18",
+  // `yaml` is CommonJS and `require`s node builtins, which an ES module bundle can't without this.
+  banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+  outfile: `${out}/engine.mjs`,
+  legalComments: "none",
+});

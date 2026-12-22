@@ -1,11 +1,13 @@
 /**
- * Parity with the Python server: for each session in `tests/fixtures/versions-engine/` (written by
- * `scripts/versions_engine_fixtures.py`), the engine's responses equal `thrds.versions_view`'s exactly.
+ * Whole sessions' outputs: for each session in `tests/fixtures/versions-engine/`, every response the viewer asks for
+ * (and `slck versions diff`'s text) equals the recorded one. The recordings came from the Python engine
+ * (`thrds.versions`) until the diff became TS-only (2026-12-22), so they hold the port to it; after a deliberate change,
+ * `scripts/update-engine-fixtures.mjs` re-records them. `spec.test.ts` says what each rule does.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { diffJson, linesJson, memorySource, messagesJson, revisionsJson, Session, type RawRevision, type Source, type Thresholds } from "../../src/versions/index.js";
+import { diffJson, linesJson, memorySource, messagesJson, renderText, revisionsJson, Session, type RawRevision, type Source, type Thresholds } from "../../src/versions/index.js";
 
 interface Fixture {
   session: string;
@@ -15,7 +17,7 @@ interface Fixture {
     timeline: unknown[];
     snapshots: Record<string, unknown>;
     messages: Record<string, Record<string, unknown>>;
-    diffs: { a: string | null; b: string; ws: boolean; diff: unknown }[];
+    diffs: { a: string | null; b: string; ws: boolean; diff: unknown; text: string; full: string }[];
     lines: { a: string | null; b: string; files: unknown[] }[];
     history: { sha: string; slug: string; i: number; versions: unknown }[];
     thresholds: { options: Partial<Thresholds>; diffs: { b: string; diff: unknown }[] }[];
@@ -60,6 +62,11 @@ describe.each(fixtures.map((f) => [f.session, f] as const))("%s", (_, fx) => {
 
   it.each(fx.out.diffs.map((d) => [`${d.a?.slice(0, 7) ?? "parent"}..${d.b.slice(0, 7)}${d.ws ? " ws" : ""}`, d] as const))("diff %s", (_, d) => {
     expect(json(diffJson(session, d.a, d.b, d.ws))).toEqual(d.diff);
+  });
+
+  it.each(fx.out.diffs.map((d) => [`${d.a?.slice(0, 7) ?? "parent"}..${d.b.slice(0, 7)}${d.ws ? " ws" : ""}`, d] as const))("text %s", (_, d) => {
+    const diff = diffJson(session, d.a, d.b, d.ws);
+    expect([renderText(diff), renderText(diff, true)]).toEqual([d.text, d.full]);
   });
 
   it.each(fx.out.lines.map((l) => [`${l.a?.slice(0, 7) ?? "parent"}..${l.b.slice(0, 7)}`, l] as const))("lines %s", (_, l) => {
