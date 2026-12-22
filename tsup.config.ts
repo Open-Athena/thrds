@@ -9,6 +9,7 @@ export default defineConfig({
     kv: "src/kv.ts",
     receiver: "src/receiver.ts",
     testing: "src/testing.ts",
+    versions: "src/versions/index.ts",
     "plan-view": "src/plan-view/index.tsx",
   },
   // React is an optional peer (only `./plan-view` uses it): never bundle it.
