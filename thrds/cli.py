@@ -2063,6 +2063,23 @@ def slack_diff(channel: str | None, prod: bool, target: str | None):
     click.echo(diff_docs(local_doc, slack_doc, from_label='local', to_label='slack'), nl=False)
 
 
+@slack_cli.command("demo")
+@click.option('-k', '--keep', is_flag=True, help="Keep the posts, the staging and the session dir afterwards (also kept when a check fails).")
+@click.option('-s', '--staging', type=click.Choice(['dm', 'pc']), default='dm', show_default=True, help='Stage the throwaway session in your self-DM, or in a private channel it creates and archives.')
+@click.argument('channel')
+def slack_demo(keep: bool, staging: str, channel: str):
+    """Live end-to-end run in CHANNEL, a scratch channel you're in: promote into a thread with other people's
+    messages and yours, re-promote an edit, check that only the session's messages changed, then clean up.
+
+    Bystanders from someone else come from the app bot (`THRDS_SLACK_BOT_TOKEN`); without it, only yours. Prints a
+    scorecard; exits 1 if any check failed. See `specs/live-e2e-demo.md`.
+    """
+    from .demo import run
+
+    if not all(c.ok for c in run(channel, staging=staging, keep=keep)):
+        sys.exit(1)
+
+
 @slack_cli.command("archive")
 @click.option('-a', '--adopted', is_flag=True, help='Self-DM or adopted-channel staging: also delete threads adopted from before the session.')
 @click.option('-f', '--force', is_flag=True, help='Archive even with threads still pending.')

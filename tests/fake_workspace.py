@@ -149,3 +149,18 @@ class FakeWorkspace(SlackClient):
             self.archived.add(data['channel'])
             return {}
         raise NotImplementedError(endpoint)
+
+
+class Member(FakeWorkspace):
+    """Another member's token on ``ws`` (e.g. the app bot): the same channels and clock, writing as ``user``."""
+
+    def __init__(self, ws: FakeWorkspace, user: str, *, token: str = 'xoxb-fake', bot_id: str | None = None):
+        super().__init__(token=token, user=user, bot_id=bot_id)
+        self.ws = ws
+
+    def _request(self, endpoint, data=None, method='POST', **kw):
+        saved, self.ws.user = self.ws.user, self.user
+        try:
+            return self.ws._request(endpoint, data, method, **kw)
+        finally:
+            self.ws.user = saved

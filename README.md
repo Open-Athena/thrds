@@ -181,6 +181,10 @@ Metadata visibility is app-scoped, so `recover` needs no additional scope.
 
 `promote` posts **as you**, and Slack marks your own messages read as it posts them — so a prod post is silent by default. Set `THRDS_SLACK_BOT_TOKEN` to a bot token and `promote` DMs you a link to the post it just made (from the app, which is what makes it a real notification). Setup: add bot scope `chat:write` + reinstall, and enable **App Home → Show Tabs → Messages tab** (no `im:write` needed — passing your `U…` id as the channel opens the DM implicitly). Unset → `promote` says so and carries on; DM failure warns but never fails the post it's reporting on. The same token is how `slck watch` finds the bot user its `@thrds` commands mention (`auth.test`, no scope needed).
 
+#### `slck demo` — a live end-to-end check
+
+`slck demo '#scratch'` runs push and promote for real, in a scratch channel you're in. It posts a bystander thread: an OP and a reply from the app bot (`THRDS_SLACK_BOT_TOKEN`), plus a reply of yours posted outside any session. Then it promotes a throwaway session's thread into it and re-promotes an edit. It checks that the promote only appended, that the re-promote edited only the changed message, that every bystander is as posted, and that `pull` finds nothing new. Afterwards it deletes what it posted and clears its staging (your self-DM by default; `-s pc` makes and archives a private channel). It prints a scorecard and exits 1 if a check failed. `-k` keeps everything, as does a failed check. See [`specs/live-e2e-demo.md`](specs/live-e2e-demo.md).
+
 #### App manifests — `slck app`
 
 A repo that posts to Slack can commit its app's `slack-manifest.yml` and treat it as the source of truth:
