@@ -129,6 +129,18 @@ class Chrome:
     posted_url: str | None = None
 
 
+def message_ts_from_permalink(url: str) -> str | None:
+    """The ts of the message a Slack link points at (its path's ``/pXXXX``), or None if ``url`` isn't a message link.
+
+    Unlike `ts_from_permalink`, this is the message itself, never the thread it's in: for "Copy link" on a reply,
+    the reply's own ts, not its parent's (the ``thread_ts=`` query parameter)."""
+    m = _PERMALINK_TS.search(url)
+    if m is None or not m.group('ts'):
+        return None
+    digits = m.group('ts')
+    return f'{digits[:-6]}.{digits[-6:]}'
+
+
 def ts_from_permalink(url: str) -> tuple[str | None, str | None]:
     """``(channel, thread_ts)`` from a Slack link; ``(None, None)`` if not one.
 

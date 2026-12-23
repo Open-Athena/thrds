@@ -36,6 +36,7 @@ slck init -s dm draft.md               # same, but stage in your self-DM rather 
 slck init -f <thread link> launch      # start from a thread you drafted by hand (it becomes 01-launch.md)
 slck migrate                           # split the doc into per-thread NN-slug.md files
 slck adopt -s -c <ch> -t <ts> <slug>   # take an existing thread as <slug>'s staging copy
+slck adopt -r <ts|link> <slug>         # take a reply you typed by hand in <slug>'s posted thread as one of <slug>'s
 slck push [-r <remote>]                # commit, then sync every thread to staging (refuses if it moved; -f)
 slck pull                              # fetch + reconcile; local commits survive (-m rebase|merge|overwrite)
 slck fetch [staging|prod]...           # record Slack's state in staging/prod/upstream refs (default: all)
@@ -85,6 +86,8 @@ You can even start a thread by writing one in the staging channel: a top-level m
 **Self-DM staging.** Staging can be your self-DM instead of a private channel thrds creates: `slck init -s dm` (it needs a user token with `im:history`, and `im:write` or `im:read` to find the DM). A thread you've already drafted by hand comes in with `slck init -f <link>` (a new session) or `slck adopt -s -c <channel> -t <ts> <slug>` (an existing one): its messages must all be yours, since Slack lets you edit only your own, and the thread's channel becomes the session's staging if it had none. From then on it's an ordinary staging thread: `push` edits changed messages in place and posts added replies, `pull` brings Slack-side edits back as commits, and the push gate applies. Because your own messages sit around the session's there, a push that would delete any (a reply cut from a file, a thread whose file is gone) lists them and asks first (`-y` doesn't). `archive` can't archive a DM, so it lists the session's messages, asks, and deletes them; a thread adopted from before the session stays unless `-a`. See [`specs/done/self-dm-staging.md`](specs/done/self-dm-staging.md).
 
 **Prod push is per-thread, never whole-doc.** `promote` resolves the destination, prints it with the exact body, asks, then posts only that thread. `archive` is its own verb, refusing until every thread is `posted` or `dropped` (`-f` overrides).
+
+A re-promote edits only the messages promote posted (it records their ts), in a thread of its own as in someone else's. A reply you typed by hand in Slack is left alone, even though it's yours, and new messages post after it. To edit that reply the thrds way, `slck adopt -r <ts or link> <slug>` takes it into the slug: it's recorded, and written into the thread's file at its place in the thread. Then edit it there, `push`, and `promote -n` plans one EDIT.
 
 **CRUD verbs** for ad-hoc operations — a first-class alternative to hand-rolled `chat.*` heredocs. These default to **raw mrkdwn** (send verbatim); `-m` opts into md→mrkdwn conversion (the opposite of the session verbs' default — see [`raw-mrkdwn-passthrough`][raw-spec]):
 

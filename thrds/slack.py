@@ -78,7 +78,7 @@ from .tableblock import (
     table_markdown,
     to_block as table_to_block,
 )
-from .tracking import STAGING
+from .tracking import PROD, STAGING
 from .md import resolve_messages
 from .reactions import join as join_reactions, strip as strip_reactions
 from .watch import is_command, is_mark
@@ -3514,6 +3514,64 @@ class SlackClient:
         if session_dir is not None:
             doc = self._resolve_custom_emoji(doc, state, session_dir, download=download_emoji)
         return doc.threads
+
+    def adopt_reply(
+        self,
+        state: SessionState,
+        slug: str,
+        ts: str,
+        session_dir: Path | None = None,
+    ) -> tuple[int, DocMessage]:
+        """Take the message at ``ts`` in ``slug``'s posted thread as one of ``slug``'s own (`slck adopt -r`).
+
+        For a reply typed by hand in Slack with this token's identity. `promote_thread` reconciles only the
+        messages recorded in the prod pointer's ``msg_ts``, so it leaves such a reply alone, and nothing else can
+        edit it the thrds way. Adopting records ``ts`` there, in thread order, and returns its index among the
+        slug's messages together with the message as `pull` would write it. The caller inserts it into the draft at
+        that index: promote pairs draft messages with ``msg_ts`` by position, so appending a reply that sits
+        between two of ours would plan an EDIT of each into the other. Raises `ValueError` when ``ts`` isn't an
+        adoptable message of that thread; nothing is recorded then.
+        """
+        entry = state.threads.get(slug)
+        p = entry.remotes.get(PROD) if entry is not None else None
+        own = list(p.msg_ts or []) if p is not None else []
+        root = (p.thread_ts or p.ts) if p is not None else None
+        remote = remotes.resolve(state).get(PROD)
+        channel = (p.channel if p is not None else None) or (remote.channel if remote is not None else None)
+        if not own or root is None or channel is None:
+            raise ValueError(f"{slug} has no posted messages on record: there's no posted thread to adopt a reply from")
+        if ts in own:
+            raise ValueError(f"{ts} is already {slug}'s message")
+        for other, e in state.threads.items():
+            q = e.remotes.get(PROD)
+            if other != slug and q is not None and ts in (q.msg_ts or []):
+                raise ValueError(f"{ts} is {other}'s message")
+        prev, self.channel = self.channel, channel
+        try:
+            msgs = self.list_messages(root)
+        finally:
+            self.channel = prev
+        m = next((x for x in msgs if x.id == ts), None)
+        if m is None:
+            raise ValueError(f"no message {ts} in {slug}'s posted thread ({root} in {channel})")
+        if not m.editable:
+            raise ValueError(f"{ts} was posted by someone else: promote can't edit it, so it can't be {slug}'s")
+        index = [x.id for x in msgs if x.id in own or x.id == ts].index(ts)
+        message = DocMessage(content=join_reactions(m.content, m.reactions or None))
+        if session_dir is not None:
+            doc = Doc(threads=[DocThread(slug=slug, messages=[message])])
+            message = self._resolve_custom_emoji(doc, state, session_dir).threads[0].messages[0]
+        p.msg_ts = sorted([*own, ts], key=lambda t: tuple(int(part) for part in t.split('.')))
+        if index == 0 and p.thread_ts is not None:
+            # Before every message of ours in a shared thread: it's now the first of ours (`posted_ts`). An owned
+            # thread's root is always first and already ours.
+            prev, self.channel = self.channel, channel
+            try:
+                p.url = self.permalink(ts)
+            finally:
+                self.channel = prev
+            p.ts = ts
+        return index, message
 
     def _resolve_chrome_channel(self, chrome: Chrome) -> str | None:
         """The channel id a parsed chrome line names, resolving ``#name`` if needed."""

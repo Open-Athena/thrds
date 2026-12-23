@@ -86,6 +86,7 @@ import sys
 import time
 import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 
@@ -95,7 +96,7 @@ import emoji
 from . import mirror
 from .core import ActionType
 from .doc import Doc
-from .chrome import split as split_chrome, ts_from_permalink
+from .chrome import message_ts_from_permalink, split as split_chrome, ts_from_permalink
 from .reactions import join as join_reactions, split as split_reactions
 from .refs import find_refs
 from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
@@ -2467,15 +2468,43 @@ def slack_replay(branch: str, dry_run: bool, ref: str):
     err(f'inspect with: git log --stat {branch}')
 
 
+def _adopt_reply(state: SessionState, slug: str, reply: str) -> None:
+    """`slck adopt -r`: record a message in SLUG's posted thread as SLUG's, and write it into SLUG's file at its
+    place among SLUG's messages (`SlackClient.adopt_reply`)."""
+    ts = message_ts_from_permalink(reply) if '://' in reply else reply
+    if ts is None or re.fullmatch(r'\d+\.\d+', ts) is None:
+        raise click.UsageError(f"-r/--reply: {reply!r} is neither a message ts (digits.digits) nor a link to a message")
+    try:
+        tf, parsed = find_thread(Path.cwd(), slug)
+    except ValueError as e:
+        raise click.UsageError(str(e))
+    client = _make_slack_client()
+    try:
+        index, message = client.adopt_reply(state, slug, ts, Path.cwd())
+    except ValueError as e:
+        raise click.ClickException(str(e))
+    messages = parsed.thread.messages
+    ours = [i for i, m in enumerate(messages) if m.author is None]
+    at = ours[index] if index < len(ours) else len(messages)
+    thread = replace(parsed.thread, messages=[*messages[:at], message, *messages[at:]])
+    tf.path.write_text(serialize_thread(thread, parsed.frontmatter))
+    state.save()
+    err(f"adopted {ts} into {slug} as [{index}]; wrote {tf.name}")
+    err(f"  edit it there, then `slck push` and `slck promote -n {slug}`")
+    paths = [tf.name, str(STATE_PATH), *(p.name for p in Path.cwd().glob('emoji-*') if p.is_file())]
+    _autocommit(Path.cwd(), paths, f'thrds: adopt {slug} reply {ts}')
+
+
 @slack_cli.command("adopt")
-@click.option('-c', '--channel', required=True, help='Channel the message already lives in.')
+@click.option('-c', '--channel', help='Channel the message already lives in (required, unless `-r`).')
 @click.option('-p', '--pull', is_flag=True, help="With `-s`: read the thread into SLUG's file even if it exists (its frontmatter is kept).")
+@click.option('-r', '--reply', help="A message in SLUG's posted thread to take as one of SLUG's own (e.g. a reply typed by hand in Slack): its ts or link.")
 @click.option('-s', '--staging', is_flag=True, help="Take the thread rooted at TS as SLUG's staging copy (e.g. a draft in your self-DM), not as its posted result.")
-@click.option('-t', '--ts', required=True, help='Timestamp of the existing message (with `-s`, the thread\'s root).')
+@click.option('-t', '--ts', help='Timestamp of the existing message (with `-s`, the thread\'s root); required, unless `-r`.')
 @click.option('-T', '--in-thread', help='Parent thread ts, if the message is a reply.')
 @click.option('-V', '--no-verify', is_flag=True, help='Skip the permalink check on TS.')
 @click.argument('slug')
-def slack_adopt(channel: str, pull: bool, staging: bool, ts: str, in_thread: str | None, no_verify: bool, slug: str):
+def slack_adopt(channel: str | None, pull: bool, reply: str | None, staging: bool, ts: str | None, in_thread: str | None, no_verify: bool, slug: str):
     """Record an existing prod message as SLUG's posted result, without posting.
 
     For threads that went out before thrds was tracking them — posted by hand,
@@ -2504,9 +2533,24 @@ def slack_adopt(channel: str, pull: bool, staging: bool, ts: str, in_thread: str
     read into one, as `pull` would write it. Later pushes edit the thread in
     place, and `archive` leaves it alone unless asked. See
     `specs/done/self-dm-staging.md`.
+
+    `-r` adopts one more message into SLUG, which is already posted: a
+    message of yours in its posted thread that promote doesn't know about,
+    e.g. a reply typed by hand in Slack. `promote` edits only the messages
+    it recorded posting, so it leaves such a reply alone; `-r` records it,
+    and writes it into SLUG's file at its place in the thread. Edit it
+    there, then `push` and `promote` as usual. Takes the message's ts, or
+    its link (Slack's "Copy link").
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
+    if reply is not None:
+        if channel is not None or ts is not None or staging or pull or in_thread is not None or no_verify:
+            raise click.UsageError("-r/--reply takes only SLUG: the channel and thread are SLUG's posted thread")
+        _adopt_reply(state, slug, reply)
+        return
+    if channel is None or ts is None:
+        raise click.UsageError('-c/--channel and -t/--ts are required, unless -r/--reply')
     if staging:
         if in_thread is not None:
             raise click.UsageError('-T/--in-thread is for a posted reply; a staging copy is a thread of its own.')
