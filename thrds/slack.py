@@ -319,6 +319,8 @@ _NOT_IDEMPOTENT = frozenset({
     "tooling.tokens.rotate",
     # Codes are single-use: a retry after an exchange that landed unseen gets `invalid_code`, hiding the real result.
     "oauth.v2.access",
+    # An exchange that landed unseen has spent the legacy token a retry would send.
+    "oauth.v2.exchange",
 })
 
 

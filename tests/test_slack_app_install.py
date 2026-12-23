@@ -283,6 +283,17 @@ def test_install_refuses_a_token_for_another_team(monkeypatch, tools):
     assert tools.calls == []
 
 
+@pytest.mark.parametrize("error, what", [("bad_client_secret", "secret"), ("invalid_client_id", "ID")])
+def test_install_with_refused_creds_says_how_to_fix_them(monkeypatch, tools, error: str, what: str):
+    seed()
+    store_creds()
+    write_local()
+    port = free_port()
+    r, _, _ = install(monkeypatch, port, access=lambda form: {"ok": False, "error": error})
+    assert (r.exit_code, r.stderr.splitlines()[-1]) == (1, f"Error: Slack refused app {APP}'s stored client {what} ({error}): store the right pair with `slck app creds -a {APP}`, then run `slck app install` again")
+    assert tools.calls == []
+
+
 def test_install_cancelled(monkeypatch, tools):
     seed()
     store_creds()
@@ -355,12 +366,15 @@ def test_install_names_the_missing_redirect_url(monkeypatch, tools):
 # `creds`
 
 
-def test_creds_from_stdin_checks_then_stores(monkeypatch):
+@pytest.mark.parametrize("error", ["token_rotation_not_enabled", "invalid_token"])
+def test_creds_from_stdin_checks_the_client_id_then_stores(monkeypatch, error: str):
     write_local()
-    slack = fake(monkeypatch, {"oauth.v2.access": {"ok": False, "error": "invalid_code"}})
+    slack = fake(monkeypatch, {"oauth.v2.exchange": {"ok": False, "error": error}})
     r = run("creds", "-s", "-c", CLIENT_ID, input=f"{SECRET}\n")
-    assert (r.exit_code, r.stdout) == (0, f"stored app {APP}'s client ID and secret ({len(SECRET)} chars); Slack accepted the pair\n")
-    assert [(c.endpoint, c.auth, c.form) for c in slack.calls] == [("oauth.v2.access", BASIC, {"code": "thrds-creds-check"})]
+    assert (r.exit_code, r.stdout) == (0, f"stored app {APP}'s client ID and secret ({len(SECRET)} chars); Slack knows the client ID, and `slck app install` will test the secret\n")
+    assert [(c.endpoint, c.auth, c.form) for c in slack.calls] == [
+        ("oauth.v2.exchange", None, {"client_id": CLIENT_ID, "client_secret": SECRET, "token": "xoxb-thrds-client-id-check"}),
+    ]
     assert CredStore().load() == {APP: AppCreds(CLIENT_ID, SECRET)}
     assert stat.S_IMODE(os.stat(CredStore().path).st_mode) == 0o600
     no_secrets(r.stdout, r.stderr)
@@ -371,7 +385,7 @@ def test_creds_from_stdin_checks_then_stores(monkeypatch):
     ("invalid_client_id", "Slack doesn't know that client ID"),
 ])
 def test_creds_refused_stores_nothing(monkeypatch, error: str, message: str):
-    fake(monkeypatch, {"oauth.v2.access": {"ok": False, "error": error}})
+    fake(monkeypatch, {"oauth.v2.exchange": {"ok": False, "error": error}})
     r = run("creds", "-a", APP, "-s", "-c", CLIENT_ID, input=SECRET)
     assert (r.exit_code, r.stderr) == (1, f"Error: {message}\n")
     assert CredStore().load() == {}

@@ -48,7 +48,7 @@ from .slack_app_install import (
     Installed,
     SinkError,
     authorize_url,
-    check_creds,
+    check_client_id,
     deliver,
     install_outputs,
     missing_redirect,
@@ -322,7 +322,7 @@ def app_creds(app: str | None, client_id: str | None, from_stdin: bool, manifest
     """Store APP's client ID and secret, which `slck app install` needs: for an app `create` didn't make.
 
     Both are on the app's Basic Information page. The secret is read from a hidden prompt or stdin, never argv, and
-    never printed. Slack checks the pair before it's stored.
+    never printed. Slack checks the client ID before it's stored; only `slck app install` can test the secret.
     """
     app_id = app if app is not None and manifest is None else _app_id(_manifest(manifest), app)
     if from_stdin and client_id is None:
@@ -335,9 +335,9 @@ def app_creds(app: str | None, client_id: str | None, from_stdin: bool, manifest
     if not _SECRET_RE.fullmatch(secret):
         raise click.ClickException(f"the client secret is {'empty' if not secret else 'not one word'} ({len(secret)} chars)")
     creds = AppCreds(client_id, secret)
-    check_creds(creds)
+    check_client_id(creds)
     CredStore().put(app_id, creds)
-    click.echo(f"stored app {app_id}'s client ID and secret ({len(secret)} chars); Slack accepted the pair")
+    click.echo(f"stored app {app_id}'s client ID and secret ({len(secret)} chars); Slack knows the client ID, and `slck app install` will test the secret")
 
 
 @app_cli.command("install")
@@ -392,7 +392,16 @@ def app_install(app: str | None, no_browser: bool, outputs: tuple[str, ...], por
         if not no_browser:
             webbrowser.open(url)
         code = callback.wait()
-    installed = Installed.parse(oauth_access(creds, code, redirect_uri(port)))
+    try:
+        r = oauth_access(creds, code, redirect_uri(port))
+    except SlackApiError as e:
+        if e.code in ("bad_client_secret", "invalid_client_id"):
+            raise click.ClickException(
+                f"Slack refused app {app_id}'s stored client {'secret' if e.code == 'bad_client_secret' else 'ID'} ({e.code}): "
+                f"store the right pair with `slck app creds -a {app_id}`, then run `slck app install` again"
+            ) from e
+        raise
+    installed = Installed.parse(r)
     if installed.team_id != team_id:
         raise click.ClickException(
             f"Slack installed the app on {installed.team_id or 'an unnamed team'}, not {team_id}: nothing was kept. "

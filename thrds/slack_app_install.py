@@ -31,8 +31,8 @@ AUTHORIZE_URL = "https://slack.com/oauth/v2/authorize"
 # Slack's codes expire after 10 minutes, so waiting longer for one is pointless.
 CALLBACK_TIMEOUT = 600.0
 KINDS = ("webhook", "bot", "user")
-# What `check_creds` sends as the code: it can't be a real one.
-CHECK_CODE = "thrds-creds-check"
+# What `check_client_id` sends as the token to exchange: it can't be a real one.
+CHECK_TOKEN = "xoxb-thrds-client-id-check"
 
 
 def redirect_uri(port: int) -> str:
@@ -175,21 +175,24 @@ def oauth_access(creds: AppCreds, code: str, redirect: str | None) -> dict:
     return api_request("oauth.v2.access", None, data, form=True, basic=(creds.client_id, creds.client_secret))
 
 
-def check_creds(creds: AppCreds) -> None:
-    """Raise `ValueError` if Slack refuses ``creds``. There's no method to check a client ID and secret alone, so
-    this sends `oauth.v2.access` a code that can't be real: Slack checks the client first, so ``invalid_code`` means
-    the pair passed, and ``invalid_client_id`` / ``bad_client_secret`` mean it didn't."""
+def check_client_id(creds: AppCreds) -> None:
+    """Raise `ValueError` if Slack doesn't know ``creds.client_id``. Only a real install's code exchange tests a
+    client secret: given a made-up code, `oauth.v2.access` answers ``invalid_code`` whatever the client (seen live
+    2026-12-23). `oauth.v2.exchange` looks the client ID up before the token, so a made-up token gets
+    ``invalid_client_id`` for an unknown one, and ``token_rotation_not_enabled`` (or, for an app with rotation,
+    ``invalid_token``) for a known one. It takes the client only in the form body, not as Basic auth."""
+    data = {"client_id": creds.client_id, "client_secret": creds.client_secret, "token": CHECK_TOKEN}
     try:
-        oauth_access(creds, CHECK_CODE, None)
+        api_request("oauth.v2.exchange", None, data, form=True)
     except SlackApiError as e:
-        if e.code == "invalid_code":
+        if e.code in ("token_rotation_not_enabled", "invalid_token"):
             return
         if e.code == "invalid_client_id":
             raise ValueError("Slack doesn't know that client ID") from e
         if e.code == "bad_client_secret":
             raise ValueError("Slack refused that client secret for that client ID") from e
         raise
-    raise RuntimeError(f"oauth.v2.access accepted the code {CHECK_CODE!r}")
+    raise RuntimeError(f"oauth.v2.exchange accepted the token {CHECK_TOKEN!r}")
 
 
 @dataclass(frozen=True)
