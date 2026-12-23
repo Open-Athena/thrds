@@ -2,9 +2,10 @@
 
 It replays the hand-driven check that validated the 2026-08-19 promote fix (`specs/done/promote-shared-thread-safety.md`):
 promote a session's thread as replies into a thread that already holds other people's messages and your own, re-promote
-an edit, and check that only the session's messages were posted and edited. Each step runs the CLI's own verbs
-in-process, from the session dir, so the demo exercises exactly what users run; their output passes through, and is
-also captured to read the plans back.
+an edit, and check that only the session's messages were posted and edited. With the app's bot token, the bot then
+reacts to the posted messages, and `pull` must record that in the session (`specs/reactions.md` §2). Each step runs
+the CLI's own verbs in-process, from the session dir, so the demo exercises exactly what users run; their output
+passes through, and is also captured to read the plans back.
 """
 from __future__ import annotations
 
@@ -16,11 +17,13 @@ import shutil
 import sys
 import tempfile
 import time
-from contextlib import chdir, redirect_stderr
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
 import click
+
+from .slack import SlackApiError
 
 SLUG = 'demo'
 OP_TEXT = "thrds demo: the session's OP, promoted as a reply into the bystander thread."
@@ -43,11 +46,11 @@ class Check:
 
 
 class _Tee(io.TextIOBase):
-    """A stderr that writes through to ``out`` and keeps a copy."""
+    """A stream that writes through to ``out`` and keeps a copy in ``buf``."""
 
-    def __init__(self, out):
+    def __init__(self, out, buf: io.StringIO):
         self.out = out
-        self.buf = io.StringIO()
+        self.buf = buf
 
     def write(self, s: str) -> int:
         self.out.write(s)
@@ -66,19 +69,21 @@ class StepFailed(Exception):
 
 
 def verb(cwd: Path, *args: str) -> str:
-    """Run ``slck <args>`` in-process from ``cwd``; returns what it wrote to stderr (it also goes to the terminal)."""
+    """Run ``slck <args>`` in-process from ``cwd``; returns what it wrote, stdout and stderr interleaved (it also goes
+    to the terminal)."""
     from .cli import slack_cli
 
     err(f'$ slck {shlex.join(args)}')
-    tee = _Tee(sys.stderr)
-    with chdir(cwd), redirect_stderr(tee):
+    buf = io.StringIO()
+    out, errs = _Tee(sys.stdout, buf), _Tee(sys.stderr, buf)
+    with chdir(cwd), redirect_stdout(out), redirect_stderr(errs):
         try:
             code = slack_cli.main(args=list(args), prog_name='slck', standalone_mode=False)
         except SystemExit as e:
             code = e.code
     if code not in (None, 0):
         raise StepFailed(f'`slck {shlex.join(args)}` exited {code}')
-    return tee.buf.getvalue()
+    return buf.getvalue()
 
 
 _PLAN_RE = re.compile(r'^\s+(post|edit|skip|delete) \[(\d+)\]', re.IGNORECASE)
@@ -87,6 +92,14 @@ _PLAN_RE = re.compile(r'^\s+(post|edit|skip|delete) \[(\d+)\]', re.IGNORECASE)
 def plan(output: str) -> list[str]:
     """The plan lines in a verb's output, as ``POST [0]`` etc."""
     return [f'{m[1].upper()} [{m[2]}]' for line in output.splitlines() if (m := _PLAN_RE.match(line))]
+
+
+def status_row(output: str, filename: str) -> list[str]:
+    """``filename``'s row in `slck status` output, split into its five columns."""
+    rows = [line.split('\t') for line in output.splitlines() if line.startswith(f'{filename}\t')]
+    if len(rows) != 1:
+        raise ValueError(f'status listed {filename} {len(rows)} times')
+    return rows[0]
 
 
 def _on(client, channel: str):
@@ -174,8 +187,26 @@ def run(channel: str, *, staging: str = 'dm', keep: bool = False) -> list[Check]
         check("the session's messages follow them", got == [OP_TEXT, REPLY_EDITED], f'found {got}')
 
         err('\n== 6. Round trip')
+        reacted = False
+        if bot:
+            # By position in what step 3 posted, so a promote that posted the wrong messages fails the check below
+            # rather than the demo.
+            try:
+                for ts, emoji_name in zip(posted, ('+1', 'white_check_mark')):
+                    _on(bot, ch).add_reaction(ts, emoji_name)
+                reacted = True
+                err(f"  the bot reacted to {len(posted[:2])} of the session's posted messages")
+            except SlackApiError as e:
+                # The bot's documented setup is `chat:write` alone; this check is the only use of a second scope.
+                if e.code != 'missing_scope':
+                    raise
+                err(f"  (the bot token lacks `reactions:write`: no reactions from someone else for `pull` to record)")
         out = verb(sess, 'pull')
         check('pull finds nothing new', 'no content changes from Slack' in out.splitlines(), 'pull reported changes')
+        if reacted:
+            name = bot._request('auth.test', method='POST')['user']
+            got = status_row(verb(sess, 'status'), f.name)[4]
+            check("pull records the bot's reactions", got == f'👍 {name}; [1] ✅ {name}', f'status shows {got!r}')
         clean = all(k.ok for k in checks)
     except Exception as e:  # noqa: BLE001 — a failed step is a failed check; the scorecard still prints
         check('the demo ran to the end', False, f'{type(e).__name__}: {e}')

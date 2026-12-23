@@ -14,7 +14,7 @@ from thrds.slack import SlackApiError, SlackClient
 ME = 'U0ME'
 SELF_DM = 'D0SELF'
 
-NEEDS = {'conversations.open': 'im:write', 'users.conversations': 'im:read'}
+NEEDS = {'conversations.open': 'im:write', 'users.conversations': 'im:read', 'reactions.add': 'reactions:write', 'reactions.remove': 'reactions:write'}
 
 WRITES = {
     'chat.postMessage', 'chat.update', 'chat.delete', 'conversations.open', 'conversations.create',
@@ -90,7 +90,7 @@ class FakeWorkspace(SlackClient):
         if endpoint in WRITES:
             self.calls.append((endpoint, data))
         if endpoint == 'auth.test':
-            return {'user_id': self.user, 'url': 'https://ex.slack.com/'}
+            return {'user_id': self.user, 'url': 'https://ex.slack.com/', **({'user': self.names[self.user]} if self.user in self.names else {})}
         if (need := NEEDS.get(endpoint)) is not None and self.scopes is not None and need not in self.scopes:
             raise SlackApiError(endpoint, 'missing_scope')
         if endpoint == 'conversations.open':
@@ -159,6 +159,8 @@ class Member(FakeWorkspace):
         self.ws = ws
 
     def _request(self, endpoint, data=None, method='POST', **kw):
+        if (need := NEEDS.get(endpoint)) is not None and self.scopes is not None and need not in self.scopes:
+            raise SlackApiError(endpoint, 'missing_scope')
         saved, self.ws.user = self.ws.user, self.user
         try:
             return self.ws._request(endpoint, data, method, **kw)

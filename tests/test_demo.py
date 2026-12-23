@@ -16,8 +16,7 @@ E2E = 'C0E2E'
 BOT = 'U0BOT'
 BOT_TOKEN = 'xoxb-bot'
 
-PASSED = [
-    '6/6 checks passed',
+CHECKS = [
     '  ✓ push stages both messages',
     '  ✓ promote only appends',
     '  ✓ re-promote edits only the changed message',
@@ -25,6 +24,8 @@ PASSED = [
     "  ✓ the session's messages follow them",
     '  ✓ pull finds nothing new',
 ]
+PASSED = ['7/7 checks passed', *CHECKS, "  ✓ pull records the bot's reactions"]
+PASSED_WITHOUT_BOT = ['6/6 checks passed', *CHECKS]
 
 
 @pytest.fixture
@@ -38,8 +39,11 @@ def ws(tmp_path, monkeypatch) -> FakeWorkspace:
     monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
     the_ws = FakeWorkspace()
     the_ws.names[ME] = 'me'
+    the_ws.names[BOT] = 'thrds'
     the_ws.channels[E2E] = {}
     bot = Member(the_ws, BOT, token=BOT_TOKEN, bot_id='B0BOT')
+
+    the_ws.bot = bot
 
     def factory(*, token, channel):
         client = bot if token == BOT_TOKEN else the_ws
@@ -90,10 +94,18 @@ def test_demo_passes_and_cleans_up(ws, tmp_path):
 def test_demo_without_a_bot_token_posts_only_your_bystanders(ws, tmp_path, monkeypatch):
     monkeypatch.delenv(SLACK_BOT_TOKEN_ENV)
     result = _demo(E2E)
-    assert _tail(result, len(PASSED)) == PASSED
+    assert _tail(result, len(PASSED_WITHOUT_BOT)) == PASSED_WITHOUT_BOT
     assert _section(result, '== 1. Bystanders in C0E2E') == ['  (no THRDS_SLACK_BOT_TOKEN: no bystander from someone else, only yours)', '  thread 1001.000100: 2 message(s)']
     assert ws.channels[E2E] == {}
     assert ME not in ws.channels
+
+
+def test_demo_skips_the_reactions_check_without_the_bots_reactions_scope(ws, tmp_path):
+    ws.bot.scopes = {'chat:write'}
+    result = _demo(E2E)
+    assert _tail(result, len(PASSED_WITHOUT_BOT)) == PASSED_WITHOUT_BOT
+    assert _section(result, '== 6. Round trip')[0] == '  (the bot token lacks `reactions:write`: no reactions from someone else for `pull` to record)'
+    assert ws.channels[E2E] == {}
 
 
 def test_demo_keep_leaves_the_thread_and_session(ws, tmp_path):
@@ -115,14 +127,15 @@ def test_demo_catches_a_promote_that_converges_the_whole_thread(ws, tmp_path, mo
     real = thrds.slack.SyncOptions
     monkeypatch.setattr('thrds.slack.SyncOptions', lambda **kw: real(**{**kw, 'only_ids': None}))
     result = _demo(E2E, code=1)
-    assert _tail(result, 7) == [
-        '3/6 checks passed',
+    assert _tail(result, 8) == [
+        '3/7 checks passed',
         '  ✓ push stages both messages',
         "  ✗ promote only appends: planned ['EDIT [0]', 'POST [1]']",
         '  ✓ re-promote edits only the changed message',
         '  ✗ bystanders are as posted: 1003.000100 edited',
         "  ✗ the session's messages follow them: found [\"The session's second message. Step 4 edited this one.\"]",
         '  ✓ pull finds nothing new',
+        "  ✗ pull records the bot's reactions: status shows '[1] 👍 thrds'",
     ]
     assert len(_sessions(tmp_path)) == 1
     assert ws.channels[E2E] != {}

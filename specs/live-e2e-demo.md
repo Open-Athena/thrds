@@ -9,7 +9,7 @@ Sketch: `slck demo [--keep]` — creates `thrds/demo-<date>/`, no gist, runs the
 
 ## Status
 
-Item 1 is built as designed below (`thrds/demo.py`, `slck demo`; tests: `tests/test_demo.py`). Live runs go to a test workspace's `#thrds-e2e`, a private channel holding Ryan and the `thrds` bot, made for this. The first live run (2026-12-23, self-DM staging, bot bystanders) passed 6/6 and left the channel and self-DM as it found them, apart from the two DMs `promote` sends from the bot.
+Item 1 is built as designed below (`thrds/demo.py`, `slck demo`; tests: `tests/test_demo.py`). Live runs go to a test workspace's `#thrds-e2e`, a private channel holding Ryan and the `thrds` bot, made for this. The first live run (2026-12-23, self-DM staging, bot bystanders) passed 6/6 and left the channel and self-DM as it found them, apart from the two DMs `promote` sends from the bot. Step 6 then gained the bot's reactions (`specs/reactions.md` §2), and the second live run the same day, after the workspace's thrds app got the bot scope `reactions:write`, passed 7/7, again leaving the channel as it found it.
 
 Differences from the design: the bystander check names what changed (`<ts> edited` / `<ts> deleted`). A test reintroduces the 2026-08-19 bug (promote without `only_ids`) and shows the demo catching it: promote plans `EDIT [0]` over your bystander reply.
 
@@ -30,7 +30,7 @@ The sequence, each step printing what it did and the plan it ran:
 3. **Promote into the bystanders' thread.** `promote -c CHANNEL -t <bystander OP>`, its plan checked before `-y`. Check: only `POST` actions (append-only), two of them.
 4. **Re-promote an edit.** `reopen`, change message `[1]`, `push`, `promote -y`. Check: the plan is `SKIP [0]`, `EDIT [1]`, nothing else.
 5. **Bystanders intact.** Read the thread back. Check: each bystander's ts, author and text are as posted in step 1, and the session's two messages follow them with the file's text.
-6. **Round trip.** `pull`. Check: no content changes.
+6. **Round trip.** If the bot has `reactions:write`, it reacts 👍 to the session's first posted message and ✅ to its second. Then `pull`. Check: no content changes. If the bot reacted, check that `status` shows them as others' reactions: `👍 thrds; [1] ✅ thrds`, the bot's username taken from its own `auth.test`. Without that scope (the bot's documented setup is `chat:write` alone), the demo says so and skips this check.
 7. **Cleanup** (skipped with `-k` or after a failed check): delete the session's two posts and your bystander reply (your token); the bot's reply, then its OP (bot token); `archive` the staging (a self-DM is cleared, a channel archived); remove the temp dir.
 
 Output ends with a scorecard, one line per check (`✓` / `✗` and what differed); exit 1 if any check failed.

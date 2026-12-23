@@ -2071,7 +2071,8 @@ def slack_demo(keep: bool, staging: str, channel: str):
     """Live end-to-end run in CHANNEL, a scratch channel you're in: promote into a thread with other people's
     messages and yours, re-promote an edit, check that only the session's messages changed, then clean up.
 
-    Bystanders from someone else come from the app bot (`THRDS_SLACK_BOT_TOKEN`); without it, only yours. Prints a
+    Bystanders from someone else come from the app bot (`THRDS_SLACK_BOT_TOKEN`); without it, only yours. With the
+    bot's `reactions:write` too, the bot reacts to the posted messages, and `pull` must record that. Prints a
     scorecard; exits 1 if any check failed. See `specs/live-e2e-demo.md`.
     """
     from .demo import run
