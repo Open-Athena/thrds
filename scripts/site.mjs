@@ -14,6 +14,7 @@
 //   node scripts/site.mjs config <name>    # site/deployments/generated/<name>/wrangler.json
 //   node scripts/site.mjs dev [name]       # build, then `wrangler dev` (default deployment: `dev`)
 //   node scripts/site.mjs deploy <name>    # build, then `wrangler deploy`
+//   node scripts/site.mjs tail <name> […]  # `wrangler tail` its Worker (extra args pass through, e.g. `--format json`)
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -87,7 +88,7 @@ function wrangler(name, ...args) {
   process.exit(r.status ?? 1);
 }
 
-const [cmd, name] = process.argv.slice(2);
+const [cmd, name, ...rest] = process.argv.slice(2);
 if (cmd === "build") await build();
 else if (cmd === "config" && name) console.log(await config(name));
 else if (cmd === "dev") {
@@ -96,7 +97,9 @@ else if (cmd === "dev") {
 } else if (cmd === "deploy" && name) {
   await build();
   wrangler(name, "deploy", "-c", await config(name));
+} else if (cmd === "tail" && name) {
+  wrangler(name, "tail", "-c", await config(name), ...rest);
 } else {
-  console.error("usage: site.mjs build | config <name> | dev [name] | deploy <name>");
+  console.error("usage: site.mjs build | config <name> | dev [name] | deploy <name> | tail <name> [wrangler args…]");
   process.exit(2);
 }

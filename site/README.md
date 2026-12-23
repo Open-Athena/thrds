@@ -55,6 +55,7 @@ pnpm site build            # the page, into site/dist/
 pnpm site dev [name]       # build, then wrangler dev (default: dev, on port 3192)
 pnpm site deploy <name>    # build, then wrangler deploy
 pnpm site config <name>    # just write site/deployments/generated/<name>/wrangler.json
+pnpm site tail <name> […]  # wrangler tail its Worker (e.g. --format json: each request's cpuTime and wallTime)
 ```
 
 ## Layout
