@@ -2790,19 +2790,33 @@ def slack_migrate(dry_run: bool):
     )
 
 
+VIEWER_URL_ENV = 'THRDS_VIEWER_URL'
+DEFAULT_VIEWER_URL = 'https://thrds.oa.dev'
+
+
+def _viewer_url(gist_id: str) -> str:
+    """The hosted version viewer's page for ``gist_id``, on ``$THRDS_VIEWER_URL`` (else thrds.oa.dev)."""
+    base = os.environ.get(VIEWER_URL_ENV) or DEFAULT_VIEWER_URL
+    return f'{base.rstrip("/")}/g/{gist_id}'
+
+
 @slack_cli.command("open")
 @click.option('-p', '--prod', is_flag=True, help='Open the prod channel (default: gist).')
 @click.option('-s', '--staging', is_flag=True, help='Open the staging PC (default: gist).')
 @click.option('-U', '--no-open', is_flag=True, help='Print the URL, do not launch browser.')
-def slack_open(prod: bool, staging: bool, no_open: bool):
-    """Open this session's gist (default), staging PC, or prod channel in the browser.
+@click.option('-v', '--viewer', is_flag=True, help=f'Open the gist in the hosted version viewer (`${VIEWER_URL_ENV}`, else {DEFAULT_VIEWER_URL}).')
+def slack_open(prod: bool, staging: bool, no_open: bool, viewer: bool):
+    """Open this session's gist (default), staging PC, prod channel, or hosted history in the browser.
 
-    Mirrors ``ghpr open [-g]`` — with three targets instead of two, since a
-    thrds session tracks a gist + a staging channel + (once pushed) a prod
-    channel. Pass ``-U`` to just print the URL (useful in scripts).
+    Mirrors ``ghpr open [-g]`` — with more targets, since a thrds session
+    tracks a gist + a staging channel + (once pushed) a prod channel, and
+    its gist's history shows in the hosted version viewer (``-v``; a
+    deployment shows only its owners' gists, so point ``$THRDS_VIEWER_URL``
+    at yours). Pass ``-U`` to just print the URL (useful in scripts).
     """
-    if prod and staging:
-        raise click.UsageError('--prod and --staging are mutually exclusive.')
+    picked = [name for name, on in (('--prod', prod), ('--staging', staging), ('--viewer', viewer)) if on]
+    if len(picked) > 1:
+        raise click.UsageError(f'{", ".join(picked[:-1])} and {picked[-1]} are mutually exclusive.')
     state = _load_state(expected_platform='slack')
 
     if staging:
@@ -2824,8 +2838,12 @@ def slack_open(prod: bool, staging: bool, no_open: bool):
             raise click.UsageError(
                 'No gist recorded — session was init\'d with --no-gist.'
             )
-        url = f'https://gist.github.com/{state.gist_id}'
-        label = f'gist {state.gist_id}'
+        if viewer:
+            url = _viewer_url(state.gist_id)
+            label = f'gist {state.gist_id} in the version viewer'
+        else:
+            url = f'https://gist.github.com/{state.gist_id}'
+            label = f'gist {state.gist_id}'
 
     err(f'Opening {label}: {url}')
     if not no_open:

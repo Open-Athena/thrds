@@ -315,6 +315,8 @@ Threads are aligned by slug, so a renumber or a `migrate` is an event and not a 
 
 The diff runs in TypeScript: the viewer's page computes it from the raw history the local server sends, and `log` / `diff` run the same engine (vendored with the viewer) through `node`, which must be on `PATH`.
 
+A session with a gist can also be read on the web: `slck open -v` opens the gist in the hosted viewer, at `https://thrds.oa.dev/g/<gist_id>` (set `THRDS_VIEWER_URL` to use another deployment). The hosted viewer (`site/` on the [`ts` branch][ts-branch]) clones the gist in the page and runs the same engine. Each deployment shows only its owners' gists. A secret gist is readable by anyone with its id, so the viewer exposes nothing the gist link doesn't.
+
 ### `THRDS_NO_PUSH`
 
 Every state-mutating verb auto-commits **and pushes** to the session's gist. `THRDS_NO_PUSH=1` keeps the local commits and skips every push (announced on stderr, never silent) — useful when exercising a real session's code paths without writing to its gist, including from a *copy* of a session dir, which carries `.git` and its remotes along and so is not by itself an isolated sandbox.

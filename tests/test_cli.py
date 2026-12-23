@@ -689,6 +689,57 @@ def test_open_staging_errors_when_no_staging_channel(in_tmp, monkeypatch):
     )
 
 
+def test_open_viewer_defaults_to_oa_deployment(in_tmp, monkeypatch):
+    """`-v` opens the gist in the hosted version viewer, thrds.oa.dev unless `THRDS_VIEWER_URL` says otherwise."""
+    _init_session(in_tmp, monkeypatch)
+    monkeypatch.delenv('THRDS_VIEWER_URL', raising=False)
+    state = SessionState.load()
+    state.gist_id = 'abc123'
+    state.save()
+    opened: list[str] = []
+    monkeypatch.setattr('thrds.cli.webbrowser.open', lambda url: opened.append(url))
+    result = CliRunner().invoke(cli, ['slack', 'open', '-v'])
+    assert result.exit_code == 0, (result.output, result.stderr)
+    assert opened == ['https://thrds.oa.dev/g/abc123']
+    assert result.stderr.rstrip() == 'Opening gist abc123 in the version viewer: https://thrds.oa.dev/g/abc123'
+
+
+def test_open_viewer_uses_env_deployment(in_tmp, monkeypatch):
+    """`THRDS_VIEWER_URL` picks another deployment; a trailing slash doesn't double up."""
+    _init_session(in_tmp, monkeypatch)
+    monkeypatch.setenv('THRDS_VIEWER_URL', 'https://thrds.example.dev/')
+    state = SessionState.load()
+    state.gist_id = 'abc123'
+    state.save()
+    opened: list[str] = []
+    monkeypatch.setattr('thrds.cli.webbrowser.open', lambda url: opened.append(url))
+    result = CliRunner().invoke(cli, ['slack', 'open', '-v', '-U'])
+    assert result.exit_code == 0, (result.output, result.stderr)
+    assert opened == []
+    assert result.stderr.rstrip() == 'Opening gist abc123 in the version viewer: https://thrds.example.dev/g/abc123'
+
+
+def test_open_viewer_errors_when_no_gist_id(in_tmp, monkeypatch):
+    """No gist → nothing for the viewer to show."""
+    _init_session(in_tmp, monkeypatch)
+    result = CliRunner().invoke(cli, ['slack', 'open', '-v'])
+    assert result.exit_code == 2
+    assert result.stderr.splitlines()[-1] == (
+        "Error: No gist recorded — session was init'd with --no-gist."
+    )
+
+
+def test_open_viewer_excludes_channels(in_tmp, monkeypatch):
+    """`-v` with `-p` / `-s` → usage error naming every flag given."""
+    _init_session(in_tmp, monkeypatch)
+    result = CliRunner().invoke(cli, ['slack', 'open', '-s', '-v'])
+    assert result.exit_code == 2
+    assert result.stderr.splitlines()[-1] == 'Error: --staging and --viewer are mutually exclusive.'
+    result = CliRunner().invoke(cli, ['slack', 'open', '-p', '-s', '-v'])
+    assert result.exit_code == 2
+    assert result.stderr.splitlines()[-1] == 'Error: --prod, --staging and --viewer are mutually exclusive.'
+
+
 def test_open_prod_and_staging_mutually_exclusive(in_tmp, monkeypatch):
     """`-p` + `-s` together → clear usage error."""
     _init_session(in_tmp, monkeypatch)
