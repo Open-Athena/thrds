@@ -199,7 +199,7 @@ def _notify_promoted(client: SlackClient, slug: str, channel: str, message_ts: s
         return
     try:
         user_id = client.bot_ids[0]
-        link = client.permalink(message_ts)
+        link = client.permalink(message_ts, channel=channel)
         bot = SlackClient(token=bot_token, channel=user_id)
         bot.post(f"Posted *{slug}* to <#{channel}>: {link}", raw=True)
         err(f"  DM sent to {user_id}")

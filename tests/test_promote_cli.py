@@ -45,6 +45,7 @@ class PromoteSpy:
         self.promote_calls = []
         self.archive_calls = []
         self.post_calls = []
+        self.permalink_calls = []
         self.posted_ts = '9.900000'
         self.user_id = 'U0ME'
         self.permalink_returns = 'https://ex.slack.com/archives/C0D/p9900000'
@@ -55,7 +56,8 @@ class PromoteSpy:
     def bot_ids(self):
         return (self.user_id, None)
 
-    def permalink(self, message_ts: str) -> str:
+    def permalink(self, message_ts: str, channel: str | None = None) -> str:
+        self.permalink_calls.append({'channel': self.channel if channel is None else channel, 'message_ts': message_ts})
         if self.permalink_raises is not None:
             raise self.permalink_raises
         return self.permalink_returns
@@ -376,6 +378,15 @@ def test_promote_dms_user_when_bot_token_set(promotable, spy, monkeypatch):
         'content': 'Posted *alpha* to <#C0D>: https://ex.slack.com/archives/C0D/p9900000',
         'token': 'xoxb-bot',
     }]
+
+
+def test_promote_dm_looks_up_the_link_in_the_prod_channel(promotable, spy, monkeypatch):
+    """The permalink lookup names the channel the post went to. The user client's own `channel` is `""` outside its
+    doc-level calls, and Slack answers `chat.getPermalink` on `""` with `channel_not_found`, so every DM failed
+    (found live 2026-12-23)."""
+    monkeypatch.setenv('THRDS_SLACK_BOT_TOKEN', 'xoxb-bot')
+    _run('promote', 'alpha', '-y')
+    assert spy.permalink_calls == [{'channel': 'C0D', 'message_ts': '9.900000'}]
 
 
 def test_promote_reports_dm_sent(promotable, spy, monkeypatch):
