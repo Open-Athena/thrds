@@ -148,7 +148,12 @@ def fallback_text(wire: str) -> str:
     (3,994 stored bytes) and refused at 3,904 / 3,955 with 15 (4,015), 2026-11-28/29. Beside blocks it's only the
     notification / accessibility fallback, so a longer one is cut at the last line break that leaves room for a trailing
     ``…`` (a single line over the cap is cut within it, at a character boundary). The blocks keep the whole body, and
-    read-back (`_message_markdown`) uses them, not ``text``."""
+    read-back (`_message_markdown`) uses them, not ``text``.
+
+    Slack stores ``text`` with its line breaks turned into spaces whenever the message has blocks (``section`` or
+    ``rich_text``; probed 2026-12-23, ``chat.postMessage`` and ``chat.update`` alike), so a multi-line fallback reads as
+    one line in notifications and search. A message typed in Slack's own client keeps them, so an EDIT of one flattens
+    its fallback. Nothing in the payload avoids that short of sending no blocks."""
     if stored_bytes(wire) <= SLACK_MESSAGE_LIMIT:
         return wire
     room = SLACK_MESSAGE_LIMIT - stored_bytes('…')
