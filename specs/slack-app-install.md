@@ -2,7 +2,7 @@
 
 ## Status
 
-Not started. Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there.
+Not started. Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]); Phase 0's live probe is still to do.
 
 ## Context
 
@@ -24,10 +24,11 @@ Slack returns everything an install makes in one place: the `oauth.v2.access` re
 The whole design depends on this, so check it first, by hand, before building anything.
 
 - `slck app validate` accepts `http://localhost:8765/callback`, `https://localhost:8765/callback` and `http://127.0.0.1:8765/callback` in `oauth_config.redirect_urls` (checked 2026-12-23). That only shows the manifest is well-formed. Slack has a history of requiring HTTPS redirects, and the authorize step may still refuse an `http://` one.
+- The docs expect it to pass. The [PKCE page][pkce] says redirects to `localhost` (its example is `http://localhost:8080/auth`) are "desktop redirects" for an app that has opted into PKCE, and that for an app that never enabled PKCE they "will be treated like a server redirect". So `http://localhost` is a valid redirect, and for our apps (PKCE off) it may request bot scopes. The probe confirms this before anything is built.
 - Probe: create a throwaway app with one bot scope (`incoming-webhook` works) and a `http://localhost:<port>/callback` redirect URL. Listen on the port (e.g. `python3 -m http.server <port>`) and open `https://slack.com/oauth/v2/authorize?client_id=…&scope=incoming-webhook&redirect_uri=…`. Pass if the browser lands on the listener with `?code=…`. Then delete the throwaway app (`apps.manifest.delete`, or Basic Information → Delete App).
 - If Slack refuses `http://localhost`, stop and write up the options in this spec before building. Candidates:
   - `https://localhost` with a self-signed certificate. The browser shows a certificate warning.
-  - A hosted HTTPS relay that 302s to `http://localhost:<port>/callback`, passing `code` and `state` through. For example, a route on `thrds.oa.dev`, with the port carried in `state`. Check whether Slack matches a `redirect_uri` that's a subpath of a configured URL.
+  - A hosted HTTPS relay that 302s to `http://localhost:<port>/callback`, passing `code` and `state` through. For example, a route on `thrds.oa.dev`, with the port carried in `state`. Slack does match a `redirect_uri` that's a subpath of a configured URL (configured `https://example.com/path` accepts `https://example.com/path/subdir/other`); scheme, host and port must match exactly ([install guide][oauth-guide]).
 
 ### Phase 1: keep the client credentials from `create`
 
@@ -48,17 +49,17 @@ The whole design depends on this, so check it first, by hand, before building an
 2. Check the live app (`apps.manifest.export`) has `http://localhost:<PORT>/callback` in `oauth_config.redirect_urls`. That's what Slack enforces, not the local file. If it's missing, fail before opening anything, and print the YAML lines to add followed by "then `slck app apply`". The manifest stays the source of truth; `install` doesn't edit it.
 3. Parse and check every `-o` before the flow starts. The code is single-use, so a sink that fails after the exchange could lose the value (see "Sinks" below).
 4. Listen on `127.0.0.1:<PORT>` only. Make a random `state` (`secrets.token_urlsafe`). Build the authorize URL:
-   - Fixed parts: `https://slack.com/oauth/v2/authorize`, plus `client_id`, `redirect_uri`, `state`, and `team=<TEAM_ID>` (pins the workspace).
+   - Fixed parts: `https://slack.com/oauth/v2/authorize`, plus `client_id`, `redirect_uri`, `state`, and `team=<TEAM_ID>`. `team` is a hint, not a pin: Slack can drop it silently when the user's browser is signed in to another workspace. An app that isn't distributed (all of ours) can only be installed on the workspace that owns it, so there it can't go astray, but step 7 checks the result anyway.
    - `scope` is the manifest's bot scopes, comma-joined; `user_scope` is its user scopes.
    - Print the URL to stderr. It holds nothing secret. Open it with `webbrowser.open` unless `-B/--no-browser` is given. The user has many Chrome profiles, and the default one may not be signed in to this workspace, so the printed URL is the fallback.
 5. Wait for one request to `/callback`, with a timeout of about 10 minutes (Slack's codes expire after 10 minutes):
    - A `state` mismatch gets a 400; keep waiting.
    - `error=access_denied` (the user clicked Cancel) exits 1 with a one-line message.
    - A `code` gets a small HTML page saying "done, back to the terminal". The page never includes the code or any token. Then stop the server.
-6. Exchange the code with `oauth.v2.access`: form fields `client_id`, `client_secret`, `code`, `redirect_uri`, and no `Authorization` header (`api_request(..., token=None, form=True)`). Add `oauth.v2.access` to `_NOT_IDEMPOTENT`: codes are single-use, so a retry after an exchange that landed unseen fails with `invalid_code` and hides the real result.
-7. From the response, take whichever of these are present:
-   - `incoming_webhook.url`, with `incoming_webhook.channel` and `channel_id` for the summary
-   - `access_token` (bot, `xoxb-`)
+6. Exchange the code with `oauth.v2.access`: form fields `code` and `redirect_uri` (required, since the authorize step sent it; a mismatch is `bad_redirect_uri`), and the client ID and secret as HTTP Basic auth (`Authorization: Basic base64(client_id:client_secret)`). Slack accepts them as form fields too, but "strongly recommend[s]" Basic, and it keeps the secret out of the body. `api_request` sends only `Bearer` tokens today, so it needs a way to pass this header. Add `oauth.v2.access` to `_NOT_IDEMPOTENT`: codes are single-use, so a retry after an exchange that landed unseen fails with `invalid_code` and hides the real result.
+7. Check `team.id` against the expected team, and fail (before any sink) if it differs. Then take whichever of these are present:
+   - `incoming_webhook.url`, with `incoming_webhook.channel` and `channel_id` for the summary (the object also has `configuration_url`; [incoming webhooks guide][webhooks-guide])
+   - `access_token` (bot, `xoxb-`; `token_type: bot`, with `bot_user_id`)
    - `authed_user.access_token` (user, `xoxp-`)
 8. Send each value to its sinks. Print a summary that names each value without showing it: its prefix and length, the channel for a webhook, and where it went. For example:
    ```
@@ -67,7 +68,7 @@ The whole design depends on this, so check it first, by hand, before building an
    ```
    If the response holds a value that no `-o` asked for, say it was made and dropped, and how to get it again (reinstall, or the OAuth & Permissions page for tokens).
 
-Check the field names and parameters above against the reference pages for [`oauth.v2.access`][oauth-v2-access] and the [OAuth v2 install guide][oauth-guide] before building. They're from memory.
+The parameter and field names above were checked against [`oauth.v2.access`][oauth-v2-access], the [install guide][oauth-guide] and the [incoming webhooks guide][webhooks-guide] (2026-12-23).
 
 #### Sinks
 
@@ -113,7 +114,7 @@ Each install that includes `incoming-webhook` adds a webhook for the channel pic
 - `SlackApiError` carries Slack's response, not the request, so a failed `oauth.v2.access` doesn't leak `client_secret` or `code` into errors. `request_shape` only looks at `text`/`blocks`. Keep it that way, and make sure a successful response (which holds the tokens) is never logged or put into an exception.
 - Writing `.envrc`: rewrite only the `export VAR=` line (match `^export VAR=` or `^VAR=`), and keep every other line byte-for-byte. Write it atomically, then set mode 600. `direnv` will need `direnv allow` afterwards: say so.
 - `gh`/`wrangler`: run them through `subprocess.run(..., input=value)`, and check the exit code. `wrangler` picks up the project's `CLOUDFLARE_API_TOKEN` from `direnv`. Run it from the cwd, and don't pass account flags.
-- PKCE would remove the need for a client secret, but the thrds app's own manifest records that "PKCE can't be turned off once on", and it may come with token rotation. Leave it off. Mention it in the spec as considered and rejected, or revisit it if Slack's docs say otherwise.
+- PKCE would remove the need for a client secret, but it's rejected, and the [docs][pkce] settle it: turning it on marks the app a public client, one-way (undoing it takes Slack support); a `localhost` redirect then counts as a "desktop redirect", and desktop redirects can't request bot scopes, so `install` couldn't make webhooks or bot tokens. Leave it off.
 - `_errors` in `slack_app_cli.py`: add any new exception types (e.g. no stored credentials, sink failure), so they print one line instead of a traceback.
 
 ## Acceptance criteria
@@ -156,3 +157,5 @@ When done, move this spec to `specs/done/`, and update the "Out of scope" sectio
 [manifests-spec]: done/slack-app-manifests.md
 [oauth-v2-access]: https://docs.slack.dev/reference/methods/oauth.v2.access
 [oauth-guide]: https://docs.slack.dev/authentication/installing-with-oauth
+[pkce]: https://docs.slack.dev/authentication/using-pkce
+[webhooks-guide]: https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
