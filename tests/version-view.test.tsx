@@ -49,7 +49,7 @@ describe("which side shows what", () => {
 describe("messages", () => {
   it("marks word changes inline, a link URL change as the same text removed and added", () => {
     const [op, reply] = thread("alpha").messages;
-    expect([marks(html(<MessageView m={op!} label="#1" side="both" src={src} />)), marks(html(<MessageView m={reply!} label="#2" side="both" src={src} />))]).toEqual([
+    expect([marks(html(<MessageView m={op!} label="[0]" side="both" src={src} />)), marks(html(<MessageView m={reply!} label="[1]" side="both" src={src} />))]).toEqual([
       [
         ["del", "link"],
         ["ins", "link"],
@@ -60,7 +60,7 @@ describe("messages", () => {
 
   it("shows the link's URL on each side", () => {
     const [op] = thread("alpha").messages;
-    const hrefs = (side: Side) => [...html(<MessageView m={op!} label="#1" side={side} src={src} />).matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    const hrefs = (side: Side) => [...html(<MessageView m={op!} label="[0]" side={side} src={src} />).matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     expect([hrefs("a"), hrefs("b")]).toEqual([["https://a.example/one"], ["https://a.example/two"]]);
   });
 
@@ -77,7 +77,7 @@ describe("messages", () => {
 
   it("labels added messages, and leaves them off side A", () => {
     const [, added] = thread("beta").messages;
-    const head = (side: Side) => html(<MessageView m={added!} label="#2" side={side} src={src} />).match(/<span class="tvv-badge[^"]*">([^<]*)<\/span>/)?.[1];
+    const head = (side: Side) => html(<MessageView m={added!} label="[1]" side={side} src={src} />).match(/<span class="tvv-badge[^"]*">([^<]*)<\/span>/)?.[1];
     expect([head("both"), head("b"), html(<BlockDiffView block={added!.blocks[0]!} side="a" src={src} />)]).toEqual(["added", undefined, ""]);
   });
 });

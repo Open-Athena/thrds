@@ -373,4 +373,7 @@ export function ThreadHead({ t }: { t: ThreadDiff }): ReactNode {
 }
 
 /** The message's number on a side (1-based), for labels. */
-export const msgNumber = (m: AlignedMessage): number => (m.b ?? m.a ?? 0) + 1;
+/** A message's index in its thread: 0 is the root, n the nth reply (the CLI's plans and `status` count the same way). */
+export const msgIndex = (m: AlignedMessage): number => m.b ?? m.a ?? 0;
+/** How a message index reads, as in the CLI's plans: `[0]` is the root. */
+export const msgLabel = (i: number): string => `[${i}]`;

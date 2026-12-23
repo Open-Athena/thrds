@@ -14,7 +14,7 @@ import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
 import { PAIR_DEFAULT, type Api } from "./data.js";
-import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgNumber, ThreadHead, Tip, type ImageSrc } from "./render.js";
+import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
 import {
@@ -190,7 +190,7 @@ function RenderedThread({ t, emoji, src, onHistory }: Omit<ViewProps, "d"> & { t
           <MessageView
             key={i}
             m={m}
-            label={`#${msgNumber(m)}`}
+            label={msgLabel(msgIndex(m))}
             side="both"
             emoji={emoji}
             src={src}
@@ -216,7 +216,7 @@ function Rendered({ d, ...rest }: ViewProps): ReactNode {
 function SplitCell({ m, side, ...rest }: Omit<ViewProps, "d" | "onHistory"> & { m: AlignedMessage; side: Side; onHistory?: () => void }): ReactNode {
   const present = side === "a" ? m.a !== null : m.b !== null;
   if (!present || !itemShows(m.op, side)) return <div className="tvv-split-cell tvv-split-empty" />;
-  const label = `#${(side === "a" ? m.a! : m.b!) + 1}${m.moved ? ", moved" : ""}`;
+  const label = `${msgLabel(side === "a" ? m.a! : m.b!)}${m.moved ? ", moved" : ""}`;
   return (
     <div className="tvv-split-cell">
       <MessageView m={m} label={label} side={side} {...rest} />
@@ -322,7 +322,7 @@ function History({
     <aside className="tvv-history">
       <div className="tvv-history-head">
         <span>
-          {slug} #{index + 1}: history
+          {slug} {msgLabel(index)}: history
         </span>
         <span className="tpv-spacer" />
         <button type="button" className="tpv-btn" onClick={onClose}>
@@ -343,7 +343,7 @@ function History({
               <span className={`tvv-kind tvv-kind-${v.kind}`}>{v.kind}</span>
               <span>{subject(v.message)}</span>
             </div>
-            <MessageView m={v.diff} label={`${v.slug} #${v.index + 1}`} side="both" emoji={emoji} src={src(v.sha)} />
+            <MessageView m={v.diff} label={`${v.slug} ${msgLabel(v.index)}`} side="both" emoji={emoji} src={src(v.sha)} />
           </div>
         ))}
     </aside>

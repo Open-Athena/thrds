@@ -12,7 +12,7 @@
 import type { ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
 import { BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
-import { ThreadHead, Tip } from "./render.js";
+import { msgLabel, ThreadHead, Tip } from "./render.js";
 import type { ItemOp, Messages, SnapMessage, SnapThread, SnapshotDiff, ThreadDiff, View } from "./types.js";
 
 /** A session file's URL at a commit, through the server (`/api/blob`). */
@@ -202,7 +202,7 @@ function Card({ p, view }: { p: Placed; view: "source" | "blocks" }): ReactNode 
   return (
     <div className="tvx-card" data-op={p.op} data-side={p.side} data-change={change(p)}>
       <div className="tvx-card-head">
-        #{p.index + 1}
+        {msgLabel(p.index)}
         {sender !== null && <b>{sender}</b>}
         {p.moved && <span>moved</span>}
       </div>

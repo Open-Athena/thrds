@@ -289,7 +289,7 @@ describe("the API", () => {
       return [r.status, await r.json()];
     };
     expect(await body("diff")).toEqual([400, { error: "missing b" }]);
-    expect(await body(`history?sha=${c2}&slug=nope&i=0`)).toEqual([400, { error: `no message nope #0 at ${c2.slice(0, 7)}` }]);
+    expect(await body(`history?sha=${c2}&slug=nope&i=0`)).toEqual([400, { error: `no message nope [0] at ${c2.slice(0, 7)}` }]);
     expect(await body("diff?b=deadbeef")).toEqual([404, { error: "not a revision: deadbeef" }]);
     expect(await body("nope")).toEqual([404, { error: "no endpoint /api/nope" }]);
   });
