@@ -101,7 +101,7 @@ Compare parsed structures, not text: the committed file has comments, the export
 
 Some steps have no API. Print them, with URLs under `https://api.slack.com/apps/<APP_ID>/`:
 
-- `apply`, when the response has `permissions_updated: true`: the scopes changed, and the installed token doesn't have the new ones until someone reinstalls. Print the install page URL, and say to check afterwards that the deployed `SLACK_BOT_TOKEN` still matches the token on the OAuth & Permissions page.
+- `apply`, when the scopes changed: the installed tokens keep their old scopes until someone reinstalls. Print the install page URL, and say to check afterwards that the deployed `SLACK_BOT_TOKEN` still matches the token on the OAuth & Permissions page. `apply` compares the live and local scopes itself: Slack's `permissions_updated` is also `true` after a change to the redirect URLs alone (seen live 2026-12-23), which needs no reinstall.
 - `create`:
   - Print the OAuth & Permissions page: install with its Install button, then copy the tokens shown there. The step names the tokens from the manifest's scopes: the User OAuth Token for user scopes, the Bot User OAuth Token for bot scopes.
     - This first printed the response's `oauth_authorize_url`, and always named the bot token. Creating an app for thrds itself (user scopes for `slck`, one bot scope for `promote`'s DM) showed both were wrong: that OAuth flow needs a redirect URL, which these manifests don't have, and thrds needs the user token.
@@ -129,7 +129,7 @@ Use mocked HTTP, as in `tests/http_fakes.py`, with exact-equality assertions on 
 - `login -s` reads stdin, stores the entry, and prints team, user and expiry. Assert the exact output, which proves no token value is in it.
 - `diff` compares a fixture export with a local YAML that differs in one scope and in scope order. The exact diff lines show only the real change. Exit codes are 0 and 1.
 - `apply`:
-  - A response with `permissions_updated: true` prints the exact next-steps output.
+  - An added scope prints the exact next-steps output; a redirect-URL change alone prints none, even with `permissions_updated: true`.
   - `-n` makes no `update` call.
 - `create`:
   - The header line is written first and the rest of the file is unchanged.

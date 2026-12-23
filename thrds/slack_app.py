@@ -339,6 +339,18 @@ def diff(live: dict, local: dict, local_label: str) -> list[str]:
     return list(unified_diff(a, b, "live", local_label))
 
 
+def scope_changes(live: dict, local: dict) -> list[str]:
+    """How ``local``'s OAuth scopes differ from ``live``'s, as ``bot +reactions:write`` / ``user -chat:write``
+    entries. Only these need a reinstall: Slack's ``permissions_updated`` is also set by a redirect-URL change."""
+    def scopes(m: dict, kind: str) -> set[str]:
+        return set(((m.get("oauth_config") or {}).get("scopes") or {}).get(kind) or [])
+    changes = []
+    for kind in ("bot", "user"):
+        old, new = scopes(live, kind), scopes(local, kind)
+        changes += [f"{kind} +{s}" for s in sorted(new - old)] + [f"{kind} -{s}" for s in sorted(old - new)]
+    return changes
+
+
 # The manifest API
 
 
@@ -383,11 +395,9 @@ class AppClient:
             raise
         return [Problem(p.get("pointer", ""), p.get("message", "")) for p in r.get("errors") or []]
 
-    def update(self, app_id: str, manifest: dict) -> bool:
-        """Replace the app's whole configuration with ``manifest``. Returns ``permissions_updated``: whether the
-        scopes changed, so the installed token lacks the new ones until a reinstall."""
-        r = self._call("apps.manifest.update", {"app_id": app_id, "manifest": json.dumps(manifest)})
-        return bool(r.get("permissions_updated"))
+    def update(self, app_id: str, manifest: dict) -> None:
+        """Replace the app's whole configuration with ``manifest``."""
+        self._call("apps.manifest.update", {"app_id": app_id, "manifest": json.dumps(manifest)})
 
     def create(self, manifest: dict) -> tuple[str, AppCreds]:
         """The new app's ID and its client credentials, which `slck app install` needs. Not the response's signing

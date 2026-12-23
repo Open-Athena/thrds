@@ -37,6 +37,7 @@ from .slack_app import (
     pick_team,
     problems,
     read_header,
+    scope_changes,
     with_header,
 )
 from .slack_app_install import (
@@ -238,7 +239,8 @@ def app_apply(app: str | None, dry_run: bool, team: str | None, yes: bool, manif
     if ps:
         _print_problems(ps)
         sys.exit(1)
-    lines = diff(client.export(app_id), mf.manifest, str(mf.path))
+    live = client.export(app_id)
+    lines = diff(live, mf.manifest, str(mf.path))
     if not lines:
         err(f"{mf.path}: app {app_id} already matches")
         return
@@ -247,11 +249,12 @@ def app_apply(app: str | None, dry_run: bool, team: str | None, yes: bool, manif
         return
     if not yes:
         click.confirm(f"Update app {app_id} in {team_id}?", abort=True, err=True)
-    permissions_updated = client.update(app_id, mf.manifest)
+    client.update(app_id, mf.manifest)
     click.echo(f"updated app {app_id}")
-    if permissions_updated:
+    changes = scope_changes(live, mf.manifest)
+    if changes:
         click.echo("\n".join([
-            "Scopes changed: the installed token lacks the new ones until the app is reinstalled.",
+            f"Scopes changed ({', '.join(changes)}): the installed tokens keep their old scopes until the app is reinstalled.",
             f"  Reinstall: {app_page(app_id, 'install-on-team')}",
             f"  Then check the deployed SLACK_BOT_TOKEN still matches the Bot User OAuth Token at {app_page(app_id, 'oauth')}",
         ]))

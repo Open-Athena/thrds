@@ -26,6 +26,7 @@ from thrds.slack_app import (
     diff,
     fresh_token,
     read_header,
+    scope_changes,
     with_header,
 )
 
@@ -403,7 +404,7 @@ def test_apply_with_new_scopes_prints_next_steps(env, monkeypatch):
     r = run("apply", "-y")
     assert (r.exit_code, r.stdout.splitlines()) == (0, ADDED_SCOPE_DIFF + [
         f"updated app {APP}",
-        "Scopes changed: the installed token lacks the new ones until the app is reinstalled.",
+        "Scopes changed (bot +reactions:write): the installed tokens keep their old scopes until the app is reinstalled.",
         f"  Reinstall: https://api.slack.com/apps/{APP}/install-on-team",
         f"  Then check the deployed SLACK_BOT_TOKEN still matches the Bot User OAuth Token at https://api.slack.com/apps/{APP}/oauth",
     ])
@@ -412,6 +413,38 @@ def test_apply_with_new_scopes_prints_next_steps(env, monkeypatch):
     assert (update.form["app_id"], json.loads(update.form["manifest"])["oauth_config"]) == (
         APP, {"scopes": {"bot": ["channels:history", "chat:write", "chat:write.customize", "reactions:write"]}},
     )
+
+
+ADDED_REDIRECT = LOCAL.replace("oauth_config:\n", "oauth_config:\n  redirect_urls:\n    - http://localhost:29382/callback\n")
+
+
+def test_apply_with_only_a_new_redirect_url_prints_no_reinstall_step(env, monkeypatch):
+    """Slack sets `permissions_updated` for a redirect-URL change too, but that leaves the installed tokens' scopes as they are."""
+    seed()
+    write_local(text=ADDED_REDIRECT)
+    fake(monkeypatch, apply_replies(permissions_updated=True))
+    r = run("apply", "-y")
+    assert (r.exit_code, r.stdout.splitlines()) == (0, [
+        "--- live",
+        "+++ slack-manifest.yml",
+        "@@ -7,6 +7,8 @@",
+        "     always_online: true",
+        "     display_name: PATH Data",
+        " oauth_config:",
+        "+  redirect_urls:",
+        "+  - http://localhost:29382/callback",
+        "   scopes:",
+        "     bot:",
+        "     - channels:history",
+        f"updated app {APP}",
+    ])
+
+
+def test_scope_changes_lists_each_added_and_dropped_scope_by_kind():
+    live = {"oauth_config": {"scopes": {"bot": ["chat:write", "channels:history"], "user": ["search:read"]}}}
+    local = {"oauth_config": {"redirect_urls": ["http://localhost:29382/callback"], "scopes": {"bot": ["reactions:write", "chat:write"]}}}
+    assert scope_changes(live, local) == ["bot +reactions:write", "bot -channels:history", "user -search:read"]
+    assert scope_changes(live, {**live, "oauth_config": {**live["oauth_config"], "redirect_urls": ["http://x/cb"]}}) == []
 
 
 def test_apply_without_changes_does_nothing(env, monkeypatch):
