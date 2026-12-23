@@ -249,6 +249,7 @@ describe("views: slack, source, blocks", () => {
 
   interface Drawn {
     name: string | null;
+    index: string | null;
     op: string;
     removed: boolean;
     text: string;
@@ -260,6 +261,7 @@ describe("views: slack, source, blocks", () => {
       .slice(1)
       .map((m) => ({
         name: m.match(/<span class="tvs-name">(.*?)<\/span>/)?.[1] ?? null,
+        index: m.match(/<span class="tvs-index">(.*?)<\/span>/)?.[1] ?? null,
         op: m.match(/data-op="(\w+)"/)![1]!,
         removed: m.includes('data-removed="true"'),
         text: decode(text(m.split('<div class="tvs-divider">')[0]!.slice(m.indexOf('class="tvs-text"'))).replace(/^[^>]*>/, "")),
@@ -277,6 +279,20 @@ describe("views: slack, source, blocks", () => {
       { name: "Test", op: "same", removed: false },
     ]);
     expect([text(markup.match(/<div class="tvs-head">.*?<\/div>/)![0]), divider(markup)]).toEqual(["Thread#general", "3 replies"]);
+  });
+
+  it("slack: every message carries its `[n]`, a grouped one in its gutter, so a run from one sender still reads as messages", () => {
+    const [plan] = msgs.rich.threads;
+    const more = { ...plan!, messages: [...plan!.messages, plan!.messages[3]!, plan!.messages[3]!] };
+    const grouped = sideData({ ...msgs.rich, threads: [more] }, blob);
+    const markup = html(<SlackPane items={place(unchanged(more), grouped, grouped, "b")} side="b" target={null} a={grouped} b={grouped} blob={blob} />);
+    expect([
+      slackMessages(markup).map(({ name, index }) => [name, index]),
+      [...markup.matchAll(/<div class="tvs-gutter">(.*?)<\/div>/g)].map((m) => m[1]!.replace(/<img[^>]*>|<span class="tvs-avatar[^"]*"[^>]*>.*?<\/span>/, "<avatar>")),
+    ]).toEqual([
+      [["Test", "[0]"], ["Test", "[1]"], ["alice", "[2]"], ["Test", "[3]"], [null, "[4]"], [null, "[5]"]],
+      ["<avatar>", "<avatar>", "<avatar>", "<avatar>", '<span class="tvs-index">[4]</span>', '<span class="tvs-index">[5]</span>'],
+    ]);
   });
 
   it("slack: bodies are the payloads' Block Kit: a list's bullets, a table, standard emoji as characters, custom ones as images", () => {

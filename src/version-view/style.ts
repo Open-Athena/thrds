@@ -147,8 +147,11 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
 .tvs-avatar-initial { color: #ffffff; font-weight: 900; font-size: 18px; }
 .tvs-avatar-emoji { font-size: 24px; background: var(--tvs-hover); }
 .tvs-avatar-emoji img.tpv-emoji { width: 28px; height: 28px; }
-.tvs-gutter-time { visibility: hidden; display: block; text-align: right; font-size: 11px; line-height: 22px; white-space: nowrap; }
-.tvs-msg:hover .tvs-gutter-time { visibility: visible; }
+.tvs-gutter-time { display: none; text-align: right; font-size: 11px; line-height: 22px; white-space: nowrap; }
+.tvs-msg:hover .tvs-gutter-time { display: block; }
+.tvs-index { font-size: 11px; color: var(--tvs-muted); font-variant-numeric: tabular-nums; }
+.tvs-gutter .tvs-index { display: block; text-align: right; line-height: 22px; }
+.tvs-msg:hover .tvs-gutter .tvs-index:has(+ .tvs-gutter-time) { display: none; }
 .tvs-meta { display: flex; align-items: baseline; gap: 6px; line-height: 1.38; }
 .tvs-name { font-weight: 900; }
 .tvs-time { font-size: 12px; color: var(--tvs-muted); }

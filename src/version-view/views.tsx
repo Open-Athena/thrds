@@ -118,14 +118,27 @@ const change = (p: Placed): true | undefined => p.op !== "same" || p.moved || un
 function SlackMessage({ p, data, blob, grouped, removed }: { p: Placed; data: SideData; blob: Blob; grouped: boolean; removed: boolean }): ReactNode {
   const name = nameOf(p.msg, data.m.me);
   const time = msgTime(p.msg.ids);
+  // The CLI's `[n]` (`push -n`, `promote -n`), on every message: Slack's grouping leaves a run from one sender with no
+  // header between its messages, and a draft has no time to show in the gutter.
+  const label = msgLabel(p.index);
   return (
     <div className={`tvs-msg${grouped ? " tvs-grouped" : ""}`} data-op={p.op} data-side={p.side} data-removed={removed || undefined} data-change={change(p)}>
-      <div className="tvs-gutter">{grouped ? <span className="tvs-time tvs-gutter-time">{time}</span> : <Avatar name={name} icon={p.msg.icon} emoji={data.emoji} />}</div>
+      <div className="tvs-gutter">
+        {grouped ? (
+          <>
+            <span className="tvs-index">{label}</span>
+            {time !== null && <span className="tvs-time tvs-gutter-time">{time}</span>}
+          </>
+        ) : (
+          <Avatar name={name} icon={p.msg.icon} emoji={data.emoji} />
+        )}
+      </div>
       <div className="tvs-content">
         {!grouped && (
           <div className="tvs-meta">
             <span className="tvs-name">{name}</span>
             {time !== null && <span className="tvs-time">{time}</span>}
+            <span className="tvs-index">{label}</span>
           </div>
         )}
         <div className="tvs-text">
