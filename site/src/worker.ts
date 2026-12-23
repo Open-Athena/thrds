@@ -148,11 +148,15 @@ function session(id: string, head: string, r: Raw, pair: number): Session {
   return s;
 }
 
+/** Whether `If-None-Match` names `etag`. The comparison is weak: Cloudflare weakens the tag (`W/"…"`) when it compresses the body, and the page sends back what it got. */
+const fresh = (header: string | null, etag: string): boolean =>
+  header !== null && (header.trim() === "*" || header.split(",").some((t) => t.trim().replace(/^W\//, "") === etag));
+
 async function api(req: Request, id: string, route: string, q: URLSearchParams): Promise<Response> {
   const { raw: r, head: h } = await raw(id);
   if (route === "raw") {
     const etag = `"${h}"`;
-    if (req.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-cache" } });
+    if (fresh(req.headers.get("If-None-Match"), etag)) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-cache" } });
     return json(200, r, "no-cache", { ETag: etag });
   }
   const pair = q.has("pair") ? Number(q.get("pair")) : PAIR_DEFAULT;

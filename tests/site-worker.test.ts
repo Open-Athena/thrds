@@ -225,6 +225,15 @@ describe("the API", () => {
     expect([again.status, again.headers.get("ETag"), await again.text()]).toEqual([304, `"${c2}"`, ""]);
   });
 
+  it("304s the weak tag Cloudflare hands back once it has compressed the history, or any tag in a list", async () => {
+    for (const tag of [`W/"${c2}"`, `"${c1}", W/"${c2}"`, "*"]) {
+      const r = await call("raw", { headers: { "If-None-Match": tag } });
+      expect([tag, r.status]).toEqual([tag, 304]);
+    }
+    const stale = await call("raw", { headers: { "If-None-Match": `W/"${c1}"` } });
+    expect(stale.status).toBe(200);
+  });
+
   it("asks GitHub for the head at most once a while, and clones once per head", async () => {
     await call("raw");
     await call("revisions");
