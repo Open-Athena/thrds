@@ -14,7 +14,7 @@ Three compounding bugs:
 
 1. **Scope the reconcile to the slug's own messages.** New `SyncOptions.only_ids: set[str] | None` — when set, messages not in the set are treated like foreign ones (preserved in place, never counted against desired slots). `promote_thread` passes:
    - replying into an existing thread (`target.thread_ts` set): `only_ids = set(entry.posted_msg_ts or legacy)` where `legacy = [entry.posted_ts]` if it's a real our-message ts (not equal to `target.thread_ts` — bug 3 wrote roots), else `[]`. First promote ⇒ empty set ⇒ **append-only**.
-   - own new-thread promote: `None` (the whole thread is this slug's; foreign replies are already protected).
+   - own new-thread promote: `None` (the whole thread is this slug's; foreign replies are already protected). Re-promoting an owned thread originally also got `None`; see the 2026-12-23 note under "Final state".
 2. **Track per-slug message ids.** `ThreadEntry.posted_msg_ts: list[str]` — written from `result.message_ids` on every real promote; the whitelist for re-promotes. `posted_ts`/`posted_url` = first of ours, not the root.
 3. **CLI shows the plan before anything fires.** `promote` always runs `promote_thread(dry_run=True)` first and prints `format_preview()` (SKIP/EDIT/POST/DELETE with diffs). `-n` stops there; otherwise confirm, then the real call. `-y` skips the prompt but never the plan.
 
@@ -37,3 +37,5 @@ Slack cannot re-insert messages at historical ts (server-assigned, identity == p
 All three fixes landed: `SyncOptions.only_ids` scopes the reconcile (`thrds/core.py`, computed in `promote_thread`), our own message ids are recorded (now `RemotePointer.msg_ts`), and `promote` always prints its plan first. Tests: `tests/test_promote_foreign_thread.py`, `tests/test_promote_cli.py`. The `posted_ts`-records-the-root bug was fixed in `32c4c72`.
 
 Not built: `promote --no-finalize` (only the session / remote-level `StagingChrome.finalize_terminal` exists). The restoration runbook was an operations step, not code.
+
+**2026-12-23: owned threads too.** Re-promoting a thread whose root is ours still passed `only_ids = None`, so a reply typed by hand in the Slack UI with the token's identity (editable, like promote's own posts) counted as this slug's: a new draft message planned an `EDIT` of it, and a dropped one a `DELETE` of it. Now an owned thread whose entry has `posted_msg_ts` is scoped to that list plus the root (`posted_ts`), the same as a shared thread: the hand-typed reply is preserved in place, and new draft messages are posted after it. Legacy entries without `posted_msg_ts` keep `None`, behind the plan's warning. Tests: `tests/test_promote_own_thread.py`.

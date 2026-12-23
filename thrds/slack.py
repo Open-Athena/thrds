@@ -2764,7 +2764,9 @@ class SlackClient:
         ``specs/done/per-thread-model.md``). Two shapes, decided by the target:
 
         - ``target.thread_ts is None`` → the thread's messages become a new
-          top-level message plus its replies.
+          top-level message plus its replies. A re-promote reconciles only
+          the messages recorded in ``entry.posted_msg_ts``: a reply typed by
+          hand with our token's identity is preserved like a foreign one.
         - ``target.thread_ts`` set → the messages go *into* that existing
           thread as replies, and the reconcile is scoped to the messages
           THIS SLUG previously posted there (``entry.posted_msg_ts``). Every
@@ -2808,10 +2810,16 @@ class SlackClient:
                 only_ts = {entry.posted_ts}
             else:
                 only_ts = set()
+        elif entry.posted_msg_ts is not None:
+            # Our own thread, promoted before: the same whitelist. A reply
+            # typed by hand in the Slack UI with our token's identity is as
+            # editable as promote's posts; only the record tells them apart.
+            # The root is ours by construction (`posted_ts`).
+            only_ts = set(entry.posted_msg_ts) | ({entry.posted_ts} if entry.posted_ts else set())
         else:
-            # Our own (new or previously-created) thread: every editable
-            # message in it is this slug's; foreign replies are already
-            # protected by `editable=False`.
+            # A new thread (nothing to reconcile), or a legacy entry that
+            # predates `posted_msg_ts`: every editable message counts as this
+            # slug's, and the CLI's plan warns before any EDIT / DELETE.
             only_ts = None
 
         prev_channel = self.channel
