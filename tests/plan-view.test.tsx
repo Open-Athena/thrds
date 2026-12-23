@@ -8,6 +8,31 @@ const content = (text: string, extra: Partial<RewriteContent> = {}): RewriteCont
 const html = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>);
 
 describe("Slack rendering", () => {
+  it("names a usergroup mention by its label, else as a group: the doc keeps only its id, which reads as noise", () => {
+    const rich = (usergroup_id: string) => ({ type: "rich_text", elements: [{ type: "rich_text_section", elements: [{ type: "usergroup", usergroup_id }] }] });
+    expect([
+      html(<Mrkdwn text={"<!subteam^S0ABC123>"} />),
+      html(<Mrkdwn text={"<!subteam^S0ABC123|@leads>"} />),
+      html(<BlockView block={rich("S0ABC123")} />),
+    ]).toEqual([
+      '<div class="tpv-mrkdwn"><span><span class="tpv-line"><span class="tpv-mention">@group</span></span></span></div>',
+      '<div class="tpv-mrkdwn"><span><span class="tpv-line"><span class="tpv-mention">@leads</span></span></span></div>',
+      '<div class="tpv-mrkdwn"><span class="tpv-pre-wrap"><span class="tpv-mention">@group</span></span></div>',
+    ]);
+  });
+
+  it("draws a custom emoji whose file is a path on this server (the local viewer's `/api/blob/…`) as an image", () => {
+    const emoji = { local: "/api/blob/abc1234/emoji-local.png", hosted: "https://x.dev/emoji-hosted.png", check: "✅" };
+    expect(html(<Mrkdwn text={"text/:local:/ :hosted: :check:"} emoji={emoji} />)).toBe(
+      '<link rel="preload" as="image" href="/api/blob/abc1234/emoji-local.png"/>' +
+        '<link rel="preload" as="image" href="https://x.dev/emoji-hosted.png"/>' +
+        '<div class="tpv-mrkdwn"><span><span class="tpv-line">text/' +
+        '<img class="tpv-emoji" src="/api/blob/abc1234/emoji-local.png" alt=":local:" title=":local:"/>/ ' +
+        '<img class="tpv-emoji" src="https://x.dev/emoji-hosted.png" alt=":hosted:" title=":hosted:"/> ' +
+        '<span class="tpv-emoji" title=":check:">✅</span></span></span></div>',
+    );
+  });
+
   it("renders mrkdwn inline styles, links, mentions and emoji", () => {
     expect(html(<Mrkdwn text={"*bold* _it_ ~gone~ `a<b` :white_check_mark: :custom: <https://x.dev/?a=1&amp;b=2|site> <@U1> <!here> a &amp; b"} />)).toBe(
       '<div class="tpv-mrkdwn"><span><span class="tpv-line"><b>bold</b> <i>it</i> <s>gone</s> <code>a&lt;b</code> ' +

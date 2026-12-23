@@ -80,7 +80,9 @@ const decode = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, "
 export function Emoji({ name, emoji }: { name: string; emoji?: EmojiMap }): ReactNode {
   const v = emoji?.[name] ?? COMMON_EMOJI[name];
   if (v === undefined) return <span className="tpv-emoji-code">:{name}:</span>;
-  if (/^https?:\/\//.test(v)) return <img className="tpv-emoji" src={v} alt={`:${name}:`} title={`:${name}:`} />;
+  // A custom emoji's value is its image's URL: absolute (Slack's, the hosted viewer's) or a path on this server (the
+  // local viewer's `/api/blob/…`). A standard emoji's is the character itself.
+  if (/^(https?:\/\/|\/)/.test(v)) return <img className="tpv-emoji" src={v} alt={`:${name}:`} title={`:${name}:`} />;
   return (
     <span className="tpv-emoji" title={`:${name}:`}>
       {v}
@@ -92,12 +94,16 @@ export function Emoji({ name, emoji }: { name: string; emoji?: EmojiMap }): Reac
 const INLINE =
   /(`[^`\n]+`)|<([^>|\n]+)(?:\|([^>\n]+))?>|:([a-z0-9_+'-]+):|(?<![\w*])\*([^*\n]+)\*(?![\w*])|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<![\w~])~([^~\n]+)~(?![\w~])/g;
 
+/** A usergroup mention without its label. A doc keeps only the group's id (`rich_text` carries no handle, and
+ * `usergroups.list` needs a scope sessions lack), and an id reads as noise where Slack shows `@handle`. */
+const GROUP = "@group";
+
 function linkTarget(target: string, label: string | undefined, key: number): ReactNode {
   if (target.startsWith("@")) return <span key={key} className="tpv-mention">@{label ?? target.slice(1)}</span>;
   if (target.startsWith("#")) return <span key={key} className="tpv-mention">#{label ?? target.slice(1)}</span>;
   if (target.startsWith("!")) {
     const name = target.slice(1).split("^")[0];
-    return <span key={key} className="tpv-mention">{label ?? `@${name}`}</span>;
+    return <span key={key} className="tpv-mention">{label ?? (name === "subteam" ? GROUP : `@${name}`)}</span>;
   }
   return (
     <a key={key} href={decode(target)} target="_blank" rel="noreferrer">
@@ -225,7 +231,7 @@ export function RichInline({ e, emoji }: { e: Json; emoji?: EmojiMap }): ReactNo
     case "channel":
       return <span className="tpv-mention">#{str(e["channel_id"])}</span>;
     case "usergroup":
-      return <span className="tpv-mention">@{str(e["usergroup_id"])}</span>;
+      return <span className="tpv-mention">{GROUP}</span>;
     case "broadcast":
       return <span className="tpv-mention">@{str(e["range"])}</span>;
     case "date":
