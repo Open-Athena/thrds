@@ -610,9 +610,44 @@ def _posted_state(**kw) -> SessionState:
 def test_line_condenses_once_the_channel_name_is_known():
     state = _posted_state(channel_names={'C0T': 'marin-alerts'})
     assert SlackClient._chrome_line(state, 'a', '01-a.md') == (
-        f'✅ <{POSTED}|#marin-alerts> · '
+        f'✅ <{POSTED}|posted in #marin-alerts ↗> · '
         f'<https://gist.github.com/abc123#file-01-a-md|01-a.md>'
     )
+
+
+REPLY_POSTED = f'{POSTED}?thread_ts=1.2&cid=C0P'  # a reply's permalink: Slack stores its `&` as `&amp;`
+
+
+def _posted_footer_client(monkeypatch, live_footer: str):
+    """Client whose staged message is finalized: a section body and ``live_footer`` in a context block."""
+    client = _client()
+    calls: list[str] = []
+
+    def fake_request(endpoint, data=None, **kw):
+        calls.append(endpoint)
+        return {'ok': True, 'ts': '1.1', 'messages': [{'ts': '1.1', 'text': 'Body.', 'blocks': [
+            {'type': 'section', 'text': {'type': 'mrkdwn', 'text': 'Body.'}},
+            {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': live_footer}]},
+        ]}]}
+
+    monkeypatch.setattr(client, '_request', fake_request)
+    client._chrome_by_content = {'Body.': f'✅ <{REPLY_POSTED}|posted in #marin-alerts ↗>'}
+    client._finalized_content = {'Body.'}
+    return client, calls
+
+
+def test_reconcile_noop_on_the_posted_footer_as_slack_stores_it(monkeypatch):
+    """Slack hands back `:white_check_mark:` / `:arrow_upper_right:` and `&amp;` (seen live 2026-12-23): no drift."""
+    stored = f':white_check_mark: <{REPLY_POSTED.replace("&", "&amp;")}|posted in #marin-alerts :arrow_upper_right:>'
+    client, calls = _posted_footer_client(monkeypatch, stored)
+    assert client._reconcile_chrome('1.1', 'Body.', pace=0.0, jitter=0.0) is False
+    assert calls == ['conversations.replies']
+
+
+def test_reconcile_rewrites_a_pre_2026_12_23_posted_footer_once(monkeypatch):
+    client, calls = _posted_footer_client(monkeypatch, f':white_check_mark: <{REPLY_POSTED}|#marin-alerts>')
+    assert client._reconcile_chrome('1.1', 'Body.', pace=0.0, jitter=0.0) is True
+    assert calls == ['conversations.replies', 'chat.update']
 
 
 def _naming_client(monkeypatch, names: dict[str, str], fail: bool = False):

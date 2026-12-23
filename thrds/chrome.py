@@ -20,7 +20,7 @@ so it earns its prominence by being short::
 
     → #oa-amazon-trainium · 01-mfu.md
     → (#marin-alerts) · 02-cw-summary.md
-    ✅ #marin-alerts · 02-cw-summary.md
+    ✅ posted in #marin-alerts ↗ · 02-cw-summary.md
 
 In the second, the arrow itself links to the message being replied to: the ts
 is what a machine needs and a human never reads.
@@ -31,8 +31,10 @@ somewhere else. Once posted that pointer is spent, and the two links it left
 behind (`→` target, and the word `posted`) pointed at nearly the same place:
 our posted permalink already carries the thread root as `?thread_ts=`, so the
 target is derivable from it, and the machine-readable copy lives in
-`thrds.yml` regardless. So one link survives, the channel name as its anchor
-text, and `✅` replaces the word.
+`thrds.yml` regardless. So one link survives, `✅` before it, and its anchor
+text says what it is: ``posted in #channel ↗``. (It was the bare ``#channel``
+until 2026-12-23, which read as a channel mention: nothing said it opened the
+posted thread. `parse` still reads that form.)
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ from dataclasses import dataclass
 SEP = ' · '
 ARROW = '→'
 POSTED = '✅'
+OPEN = '↗'
 GIST_HOST = 'https://gist.github.com'
 
 # Slack may echo an emoji back as its shortcode rather than the literal glyph.
@@ -49,7 +52,7 @@ GIST_HOST = 'https://gist.github.com'
 # `_reconcile_chrome` compares rendered footer against live footer as *text*, so
 # a spelling flip would read as permanent drift and re-edit every OP on every
 # push, forever. Accept both spellings, and normalize before any comparison.
-GLYPH_ALIASES = {':white_check_mark:': POSTED}
+GLYPH_ALIASES = {':white_check_mark:': POSTED, ':arrow_upper_right:': OPEN}
 
 # `<#C0ABCDEF>` or `<#C0ABCDEF|name>` — Slack's channel mention.
 _CHANNEL = r'<#(?P<{name}>[A-Z0-9]+)(?:\|[^>]*)?>'
@@ -69,10 +72,13 @@ _NAME_RE = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._-]*')
 _PAREN_CHANNEL = re.compile(rf'\({_CHANNEL_RE.pattern}\)')
 _LINKED_ARROW = re.compile(rf'<(?P<url>https?://[^>|]+)\|{ARROW}>')
 _POSTED_WORD = re.compile(r'<(?P<url>https?://[^>|]+)\|posted>')
-# The condensed form: our posted permalink, with `#channel-name` as anchor text.
-# Slack won't render a `<#C…>` mention inside link text, so the name has to be
-# literal — which is why `render` takes one rather than deriving it from the id.
-_POSTED_CHANNEL = re.compile(rf'<(?P<url>https?://[^>|]+)\|#(?P<name>{_NAME_RE.pattern})>')
+# The condensed form: our posted permalink, anchor text `posted in #channel-name ↗`
+# (before 2026-12-23, just `#channel-name`). Slack won't render a `<#C…>` mention
+# inside link text, so the name has to be literal — which is why `render` takes
+# one rather than deriving it from the id.
+_POSTED_CHANNEL = re.compile(
+    rf'<(?P<url>https?://[^>|]+)\|(?:posted in #(?P<name>{_NAME_RE.pattern}) {OPEN}|#(?P<old_name>{_NAME_RE.pattern}))>'
+)
 _GIST = re.compile(rf'<(?P<url>{re.escape(GIST_HOST)}/[^>|]+)\|(?P<filename>[^>]+)>')
 # A bare thread filename, for naming a draft written straight into the channel
 # before it has a gist file to link to. Only accepted alongside a target: a
@@ -176,7 +182,7 @@ def render(
     called once per thread per push and must stay offline.
     """
     if posted_url is not None and channel_name is not None:
-        parts = [f'{POSTED} <{posted_url}|#{channel_name}>']
+        parts = [f'{POSTED} <{posted_url}|posted in #{channel_name} {OPEN}>']
     else:
         parts = []
         if channel is not None:
@@ -224,8 +230,9 @@ def parse(line: str) -> Chrome | None:
     * ``→ https://…/archives/C0ABCDEF/p178…`` — a pasted *message* link, which
       aims the draft into that thread
     * ``<https://…|→> (<#C0ABCDEF>)`` — what a push renders it back to
-    * ``✅ <https://…|#some-channel>`` — a posted thread's condensed form,
-      whose permalink supplies the channel id the ``#name`` only displays
+    * ``✅ <https://…|posted in #some-channel ↗>`` — a posted thread's
+      condensed form, whose permalink supplies the channel id the ``#name``
+      only displays (also its pre-2026-12-23 form, ``✅ <https://…|#some-channel>``)
 
     A trailing ``name.md`` names the thread's file. Anything else in the line
     rejects the whole thing: one stray token means this is prose that happens
@@ -254,7 +261,7 @@ def parse(line: str) -> Chrome | None:
         chrome, anchored = with_(
             posted_url=m['url'],
             channel=ts_from_permalink(m['url'])[0],
-            channel_name=m['name'],
+            channel_name=m['name'] or m['old_name'],
         ), True
         i = 2
     elif tokens[0] == ARROW and len(tokens) > 1:

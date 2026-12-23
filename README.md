@@ -64,7 +64,7 @@ slck replay [-n]                       # rewrite a pre-migrate session's *git hi
 ```
 → #oa-amazon-trainium · 01-mfu.md
 → (#marin-alerts) · 02-cw-summary.md      # arrow links to the message being replied to
-✅ #marin-alerts · 02-cw-summary.md       # posted: condenses to our permalink
+✅ posted in #marin-alerts ↗ · 02-cw-summary.md   # posted: one link, to our posted thread
 ```
 
 It's also an *input*: edit the line in Slack and the next `pull` acts on it —

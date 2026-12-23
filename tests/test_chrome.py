@@ -248,17 +248,17 @@ GIST_LINK = 'https://gist.github.com/g1#file-02-cw-summary-md|02-cw-summary.md'
 
 
 def test_render_condenses_once_posted():
-    """One link, channel name as anchor text, `✅` for the word "posted"."""
+    """One link, saying what it opens: `posted in #channel ↗`. A bare `#channel` read as a channel mention."""
     assert _render(
         channel='C0P', posted_url=POSTED, channel_name='marin-alerts',
-    ) == f'✅ <{POSTED}|#marin-alerts>'
+    ) == f'✅ <{POSTED}|posted in #marin-alerts ↗>'
 
 
 def test_render_condensed_keeps_the_gist_link():
     assert _render(
         channel='C0P', posted_url=POSTED, channel_name='marin-alerts',
         gist_id='g1', filename='02-cw-summary.md',
-    ) == f'✅ <{POSTED}|#marin-alerts> · <{GIST_LINK}>'
+    ) == f'✅ <{POSTED}|posted in #marin-alerts ↗> · <{GIST_LINK}>'
 
 
 def test_render_condensed_drops_the_target_arrow_entirely():
@@ -266,7 +266,7 @@ def test_render_condensed_drops_the_target_arrow_entirely():
     assert _render(
         channel='C0P', thread_ts='1786980761.357209', target_url=PARENT,
         posted_url=POSTED, channel_name='marin-alerts',
-    ) == f'✅ <{POSTED}|#marin-alerts>'
+    ) == f'✅ <{POSTED}|posted in #marin-alerts ↗>'
 
 
 def test_render_degrades_to_the_long_form_without_a_channel_name():
@@ -285,9 +285,26 @@ def test_render_drafts_are_untouched_by_the_condensed_form():
 
 def test_parse_condensed_recovers_the_channel_id_from_the_permalink():
     """The `#name` is display text; the id rides along in the URL."""
-    assert parse(f'✅ <{POSTED}|#marin-alerts>') == Chrome(
+    assert parse(f'✅ <{POSTED}|posted in #marin-alerts ↗>') == Chrome(
         channel='C0P', channel_name='marin-alerts', posted_url=POSTED,
     )
+
+
+def test_parse_condensed_reads_the_pre_2026_12_23_form():
+    """Footers staged before the wording changed say just `#name`; they parse the same until a push re-renders them."""
+    assert parse(f'✅ <{POSTED}|#marin-alerts>') == parse(f'✅ <{POSTED}|posted in #marin-alerts ↗>')
+
+
+def test_parse_accepts_the_shortcode_spelling_of_the_arrow():
+    """Slack stores `↗` as `:arrow_upper_right:` (seen live 2026-12-23), and `✅` as `:white_check_mark:`."""
+    assert parse(f':white_check_mark: <{POSTED}|posted in #marin-alerts :arrow_upper_right:>') == Chrome(
+        channel='C0P', channel_name='marin-alerts', posted_url=POSTED,
+    )
+
+
+def test_parse_rejects_posted_in_without_the_arrow():
+    """Only the exact rendered wording is chrome; `posted in #x` alone could be a line of prose's link."""
+    assert parse(f'✅ <{POSTED}|posted in #marin-alerts>') is None
 
 
 def test_parse_condensed_with_a_gist_link():
