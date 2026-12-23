@@ -5,7 +5,7 @@
 Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]).
 
 - **Phase 0 passed** (2026-12-23): Slack redirects to `http://localhost` with a code for a bot-scoped app. `slck app delete` (a follow-on below) was built for the probe's cleanup.
-- **Phases 1–3 built** (2026-12-23), with tests; the live checks below (2 and 3) are still to do.
+- **Phases 1–3 built** (2026-12-23), with tests. Live check 3 passed the same day; live check 2 (the Cloudflare Alerts webhook) is still to do, from that site repo's session.
   - `thrds/slack_app.py`: `JsonStore` (the token store's file handling, factored out), `TokenStore` and `CredStore` (`~/.config/thrds/slack-app-credentials.json`) on it, `AppCreds`. `AppClient.create` returns the client credentials, and `slck app create` stores them.
   - `thrds/slack_app_install.py`: `install_outputs`, `missing_redirect`, `authorize_url`, `Callback` (the one-shot server), `oauth_access` / `check_client_id`, `Installed`, the sinks (`Sink`, `envrc_set`, `parse_outputs`, `plan_outputs`, `deliver`). `api_request` gained `basic=(client_id, client_secret)`; `oauth.v2.access` and `oauth.v2.exchange` are in `_NOT_IDEMPOTENT`.
   - `slck app creds` and `slck app install` in `thrds/slack_app_cli.py`; `create`'s next steps are `next_steps` there.
@@ -165,7 +165,7 @@ Live check (each write only with Ryan's go-ahead):
    - `slck app install -o webhook=clipboard`, picking `#cloudflare-alerts`
    - Check by pasting the URL into Cloudflare's Slack destination and sending a test notification, if Cloudflare offers one, or `curl -d '{"text":"test"}'` with the URL read from the clipboard inside a script, never in argv.
    - If Ryan has already installed the app by hand, this adds a second webhook. Remove the extra one on the Incoming Webhooks page afterwards, unless it replaces the first.
-3. One token install, e.g. reinstalling thrds' own app (`ORG/thrds-app/slack-manifest.yml`) with `-o user=envrc:THRDS_SLACK_TOKEN@ORG/.envrc`. Check that `slck` still works with the token afterwards.
+3. ~~One token install, e.g. reinstalling thrds' own app (`ORG/thrds-app/slack-manifest.yml`) with `-o user=envrc:THRDS_SLACK_TOKEN@ORG/.envrc`. Check that `slck` still works with the token afterwards.~~ Done 2026-12-23: thrds' own app (`A0THRDS`) got `redirect_urls: [http://localhost:29382/callback]` and `slck app apply`, then `slck app creds` (the real secret via `pbpaste`, after a random one showed the first `creds` check was wrong; see Status), then `slck app install -o user=envrc:THRDS_SLACK_TOKEN@ORG/.envrc -o bot=envrc:THRDS_SLACK_BOT_TOKEN@ORG/.envrc`. The first run timed out (no Allow within 10 minutes); the second wrote both lines (`.envrc` stayed mode 600, one line each). `auth.test` passed for both tokens (user `ryan` with the manifest's user scopes; bot `thrds` with `chat:write,reactions:write`), and `slck history -r '#thrds-e2e'` worked with the new user token.
 
 When done, move this spec to `specs/done/`, and update the "Out of scope" section of `specs/done/slack-app-manifests.md` to point here.
 
