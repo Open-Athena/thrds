@@ -197,9 +197,13 @@ slck app diff             # live → local, ignoring scope order and the default
 slck app apply [-n] [-y]  # validate, show the diff, confirm, update the app
 slck app create           # new app from the file; prints the install URL and the steps with no API
 slck app delete A0123456789  # delete an app for good (names it and asks first; -y skips the prompt)
+slck app creds [-s -c ID]    # store an app's client ID and secret, for an app `create` didn't make
+slck app install -o bot=envrc:SLACK_BOT_TOKEN -o webhook=clipboard  # OAuth install; values go to sinks, never the terminal
 ```
 
-The manifest API takes an app configuration token. It belongs to you and a workspace, not to one app, and lasts 12 hours. Generate one under "Your App Configuration Tokens" at <https://api.slack.com/apps> and give `login` the refresh token. thrds keeps the pair in `~/.config/thrds/slack-app-tokens.json` (mode 600) and rotates it when it's about to expire. The file's first line, `# thrds-slack-app: APP_ID TEAM_ID`, is a YAML comment, so the file still pastes into the web UI. Icons, installs and copying the tokens stay manual; `create` prints where to do each. See [`specs/done/slack-app-manifests.md`](specs/done/slack-app-manifests.md).
+The manifest API takes an app configuration token. It belongs to you and a workspace, not to one app, and lasts 12 hours. Generate one under "Your App Configuration Tokens" at <https://api.slack.com/apps> and give `login` the refresh token. thrds keeps the pair in `~/.config/thrds/slack-app-tokens.json` (mode 600) and rotates it when it's about to expire. The file's first line, `# thrds-slack-app: APP_ID TEAM_ID`, is a YAML comment, so the file still pastes into the web UI. Icons stay manual; `create` prints where to upload one. See [`specs/done/slack-app-manifests.md`](specs/done/slack-app-manifests.md).
+
+`slck app install` runs the app's OAuth flow itself. It opens Slack's authorize page and catches the redirect on `http://localhost:29382/callback`, which the app's manifest must list under `oauth_config.redirect_urls`. It then sends each value the install makes (an incoming webhook URL, a bot token, a user token) where `-o KIND=SINK` says: `clipboard`, `envrc:VAR[@FILE]` (rewrites `export VAR=…`, mode 600), `gh:NAME[@OWNER/REPO]` or `wrangler:NAME`, always on stdin. The summary names each value by prefix and length only. It needs the app's client ID and secret: `create` keeps them (in `~/.config/thrds/slack-app-credentials.json`, mode 600), and `slck app creds` enters them for an app made in the web UI. Each install with `incoming-webhook` adds another webhook; earlier ones keep working. See [`specs/slack-app-install.md`](specs/slack-app-install.md).
 
 ### GitHub — `thrds github` / `ghpr`
 

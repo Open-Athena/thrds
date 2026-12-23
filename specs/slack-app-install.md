@@ -2,7 +2,21 @@
 
 ## Status
 
-Not started. Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]). **Phase 0 passed** the same day: Slack redirects to `http://localhost` with a code for a bot-scoped app. Phases 1–3 are next. `slck app delete` (a follow-on below) was built for the probe's cleanup.
+Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]).
+
+- **Phase 0 passed** (2026-12-23): Slack redirects to `http://localhost` with a code for a bot-scoped app. `slck app delete` (a follow-on below) was built for the probe's cleanup.
+- **Phases 1–3 built** (2026-12-23), with tests; the live checks below (2 and 3) are still to do.
+  - `thrds/slack_app.py`: `JsonStore` (the token store's file handling, factored out), `TokenStore` and `CredStore` (`~/.config/thrds/slack-app-credentials.json`) on it, `AppCreds`. `AppClient.create` returns the client credentials, and `slck app create` stores them.
+  - `thrds/slack_app_install.py`: `install_outputs`, `missing_redirect`, `authorize_url`, `Callback` (the one-shot server), `oauth_access` / `check_creds`, `Installed`, the sinks (`Sink`, `envrc_set`, `parse_outputs`, `plan_outputs`, `deliver`). `api_request` gained `basic=(client_id, client_secret)`; `oauth.v2.access` is in `_NOT_IDEMPOTENT`.
+  - `slck app creds` and `slck app install` in `thrds/slack_app_cli.py`; `create`'s next steps are `next_steps` there.
+  - Tests: `tests/test_slack_app_install.py`. The callback is driven over real HTTP by a fake browser thread; the sink commands are faked.
+- Differences from the requirements below:
+  - **`creds -c CLIENT_ID`**: the client ID may come from argv. It isn't secret (every authorize URL carries it), and `-s` needs it from somewhere other than stdin. The secret still never does.
+  - **`creds` checks the pair** with `oauth.v2.access` and a made-up code: `invalid_client_id` / `bad_client_secret` refuse it, and `invalid_code` passes it. That reading assumes Slack checks the client before the code. **Still to confirm live**: a real client ID with a wrong secret should get `bad_client_secret`.
+  - **`install` reads the scopes from the live app** (`apps.manifest.export`, already read for the redirect check), not the local file: they're what Slack will grant. With `-a` and no MANIFEST argument, no manifest file is read.
+  - **Expected values**: a bot token counts only for a bot scope other than `incoming-webhook`. Slack also returns one for a webhook-only app; the summary reports it as made, not kept, with the page that lists it.
+  - **The default port is 29382**, the probe's.
+  - **Reinstalls**: Slack doesn't say whether an app already had a webhook, so the summary notes "each install adds a webhook" whenever one was made.
 
 ## Context
 

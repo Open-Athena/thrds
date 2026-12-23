@@ -200,7 +200,7 @@ def run(channel: str, *, staging: str = 'dm', keep: bool = False) -> list[Check]
                 # The bot's documented setup is `chat:write` alone; this check is the only use of a second scope.
                 if e.code != 'missing_scope':
                     raise
-                err(f"  (the bot token lacks `reactions:write`: no reactions from someone else for `pull` to record)")
+                err("  (the bot token lacks `reactions:write`: no reactions from someone else for `pull` to record)")
         out = verb(sess, 'pull')
         check('pull finds nothing new', 'no content changes from Slack' in out.splitlines(), 'pull reported changes')
         if reacted:

@@ -4,7 +4,10 @@ Library: `thrds/slack_app.py`; design: `specs/done/slack-app-manifests.md`.
 """
 from __future__ import annotations
 
+import re
+import secrets
 import sys
+import webbrowser
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -16,8 +19,11 @@ from .slack_app import (
     DEFAULT_MANIFEST,
     HEADER_PREFIX,
     AppClient,
+    AppCreds,
+    CredStore,
     Header,
     ManifestFile,
+    NoCreds,
     NoToken,
     Problem,
     TokenDead,
@@ -31,8 +37,24 @@ from .slack_app import (
     pick_team,
     problems,
     read_header,
-    token_names,
     with_header,
+)
+from .slack_app_install import (
+    DEFAULT_PORT,
+    Callback,
+    CallbackTimeout,
+    InstallDenied,
+    Installed,
+    SinkError,
+    authorize_url,
+    check_creds,
+    deliver,
+    install_outputs,
+    missing_redirect,
+    oauth_access,
+    parse_outputs,
+    plan_outputs,
+    redirect_uri,
 )
 
 
@@ -47,7 +69,7 @@ def _errors(fn: Callable) -> Callable:
     def wrapper(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except (NoToken, TokenDead, ValueError, FileNotFoundError, SlackApiError) as e:
+        except (NoToken, NoCreds, TokenDead, ValueError, FileNotFoundError, SlackApiError, SinkError, InstallDenied, CallbackTimeout) as e:
             raise click.ClickException(str(e)) from e
     return wrapper
 
@@ -90,7 +112,10 @@ def app_cli():
     Configuration Tokens" at https://api.slack.com/apps), then `link` (or
     `export`) to tie the file to its app, `diff` to check for drift, and
     `apply` to push the file. `create` makes a new app from the file, and
-    `delete` removes one. See `specs/done/slack-app-manifests.md`.
+    `delete` removes one. `install` runs an app's OAuth flow and sends the
+    webhook URL and tokens it makes where they go (`creds` first, for an app
+    `create` didn't make). See `specs/done/slack-app-manifests.md` and
+    `specs/slack-app-install.md`.
     """
 
 
@@ -251,6 +276,133 @@ def app_delete(team: str | None, yes: bool, app_id: str):
     click.echo(f"deleted app {app_id} ({name}) from {team_id}")
 
 
+_VALUE_NAMES = {"webhook": "the webhook URL", "bot": "the Bot User OAuth Token", "user": "the User OAuth Token"}
+
+
+def next_steps(app_id: str, manifest: dict) -> list[str]:
+    """`create`'s next steps: install (with `slck app install` when the manifest lists its redirect URL), keep what
+    the install makes, upload the icon."""
+    made = install_outputs(manifest)
+    names = " and ".join(_VALUE_NAMES[k] for k in made)
+    by_hand = [f"Install it, with the Install button on OAuth & Permissions: {app_page(app_id, 'oauth')}"]
+    if "webhook" in made:
+        by_hand.append(f"Copy the webhook URL from Incoming Webhooks: {app_page(app_id, 'incoming-webhooks')}")
+    tokens = [_VALUE_NAMES[k] for k in made if k != "webhook"]
+    if tokens:
+        by_hand.append(f"Copy {' and '.join(tokens)} from OAuth & Permissions")
+    icon = f"Upload the icon (manifests have none) under Display Information: {app_page(app_id, 'general')}"
+    if not missing_redirect(manifest, DEFAULT_PORT):
+        outputs = " ".join(f"-o {k}=SINK" for k in made)
+        return [
+            "Next:",
+            f"  1. `slck app install {outputs}` installs it and sends {names} where each -o says (`slck app install --help` lists the sinks).",
+            "     Or by hand: " + "; then ".join(s[0].lower() + s[1:] for s in by_hand) + ".",
+            f"  2. {icon}",
+        ]
+    return [
+        "Next, by hand (no API for these):",
+        *(f"  {k}. {step}" for k, step in enumerate([*by_hand, icon], 1)),
+        f"Or add {redirect_uri(DEFAULT_PORT)} to the manifest's oauth_config.redirect_urls and `slck app apply`; then `slck app install` does the install and the copying.",
+    ]
+
+
+_SECRET_RE = re.compile(r"\S+")
+
+
+@app_cli.command("creds")
+@click.option("-a", "--app", help="App ID (default: the header line's).")
+@click.option("-c", "--client-id", help="The app's client ID (not secret; default: asked for). Required with -s.")
+@click.option("-s", "--stdin", "from_stdin", is_flag=True, help="Read the client secret from stdin (e.g. `pbpaste | slck app creds -s -c ID`), not a hidden prompt.")
+@click.argument("manifest", required=False)
+@_errors
+def app_creds(app: str | None, client_id: str | None, from_stdin: bool, manifest: str | None):
+    """Store APP's client ID and secret, which `slck app install` needs: for an app `create` didn't make.
+
+    Both are on the app's Basic Information page. The secret is read from a hidden prompt or stdin, never argv, and
+    never printed. Slack checks the pair before it's stored.
+    """
+    app_id = app if app is not None and manifest is None else _app_id(_manifest(manifest), app)
+    if from_stdin and client_id is None:
+        raise click.UsageError("-s reads the secret from stdin, so pass the client ID with -c")
+    if client_id is None:
+        client_id = click.prompt(f"Client ID (Basic Information: {app_page(app_id, 'general')})", err=True).strip()
+    if not re.fullmatch(r"\d+\.\d+", client_id):
+        raise click.ClickException(f"{client_id!r} doesn't look like a client ID (digits.digits)")
+    secret = (sys.stdin.read() if from_stdin else click.prompt("Client secret", hide_input=True, err=True)).strip()
+    if not _SECRET_RE.fullmatch(secret):
+        raise click.ClickException(f"the client secret is {'empty' if not secret else 'not one word'} ({len(secret)} chars)")
+    creds = AppCreds(client_id, secret)
+    check_creds(creds)
+    CredStore().put(app_id, creds)
+    click.echo(f"stored app {app_id}'s client ID and secret ({len(secret)} chars); Slack accepted the pair")
+
+
+@app_cli.command("install")
+@click.option("-a", "--app", help="App ID (default: the header line's).")
+@click.option("-B", "--no-browser", is_flag=True, help="Print the authorize URL, without opening a browser.")
+@click.option("-o", "--output", "outputs", multiple=True, metavar="KIND=SINK", help="Where a value goes (repeatable): KIND webhook, bot or user; SINK clipboard, envrc:VAR[@FILE], gh:NAME[@OWNER/REPO] or wrangler:NAME.")
+@click.option("-p", "--port", type=int, default=DEFAULT_PORT, show_default=True, help="The callback's port; the app must list http://localhost:PORT/callback as a redirect URL.")
+@click.option("-T", "--team", help="Team ID (default: the header line's, else the only stored team).")
+@click.argument("manifest", required=False)
+@_errors
+def app_install(app: str | None, no_browser: bool, outputs: tuple[str, ...], port: int, team: str | None, manifest: str | None):
+    """Install the app through Slack's OAuth flow, and send what that makes where -o says: never to the terminal.
+
+    An install makes, depending on the app's scopes, an incoming webhook URL (bot scope `incoming-webhook`), a bot
+    token and a user token. Each `-o KIND=SINK` sends one: `clipboard` (to paste into a web form); `envrc:VAR[@FILE]`
+    rewrites (or appends) `export VAR=…` in FILE (default ./.envrc) at mode 600; `gh:NAME[@OWNER/REPO]` and
+    `wrangler:NAME` set a secret, with the value on stdin. Without -o, an app that makes one value sends it to the
+    clipboard. A sink that fails gets its value copied to the clipboard instead.
+
+    Needs the app's client ID and secret (kept by `create`, or `slck app creds`), and
+    http://localhost:PORT/callback among the live app's redirect URLs. The browser opens Slack's authorize page
+    (the URL is printed too, for a browser signed in to the workspace); Allow sends it back here.
+
+    Each install with `incoming-webhook` adds a webhook for the channel picked; the earlier ones keep working, and
+    stay listed on the app's Incoming Webhooks page. So installing again is also how one app posts to more channels.
+    """
+    mf = None if app is not None and manifest is None else _manifest(manifest)
+    app_id = app if mf is None else _app_id(mf, app)
+    creds = CredStore().get(app_id)
+    wanted = parse_outputs(outputs)
+    client, team_id = _client(_team(mf, team))
+    live = client.export(app_id)
+    lines = missing_redirect(live, port)
+    if lines:
+        raise click.ClickException("\n".join([
+            f"app {app_id} doesn't list {redirect_uri(port)} as a redirect URL. Add it to the manifest:",
+            *(f"  {line}" for line in lines),
+            "then `slck app apply`",
+        ]))
+    plan = plan_outputs(wanted, install_outputs(live))
+    for sinks in plan.values():
+        for sink in sinks:
+            sink.check()
+    state = secrets.token_urlsafe(16)
+    try:
+        callback = Callback(port, state)
+    except OSError as e:
+        raise click.ClickException(f"can't listen on 127.0.0.1:{port} ({e.strerror}): free it, or pass -p with another port the app lists") from e
+    with callback:
+        url = authorize_url(creds.client_id, live, port, state, team_id)
+        err(f"Allow the install in the browser (signed in to {team_id}); waiting on {redirect_uri(port)}:\n  {url}")
+        if not no_browser:
+            webbrowser.open(url)
+        code = callback.wait()
+    installed = Installed.parse(oauth_access(creds, code, redirect_uri(port)))
+    if installed.team_id != team_id:
+        raise click.ClickException(
+            f"Slack installed the app on {installed.team_id or 'an unnamed team'}, not {team_id}: nothing was kept. "
+            "Sign the browser in to the right workspace, and run `slck app install` again"
+        )
+    click.echo(f"installed app {app_id} in {team_id}")
+    click.echo("\n".join(deliver(installed, plan, app_id)))
+    if installed.webhook is not None:
+        click.echo(f"Each install adds a webhook; earlier ones keep working, listed on {app_page(app_id, 'incoming-webhooks')}")
+    if any(s.type == "envrc" for sinks in plan.values() for s in sinks):
+        click.echo("`direnv allow` to load the new .envrc")
+
+
 @app_cli.command("create")
 @click.option("-T", "--team", help="Team ID (default: the only stored team).")
 @click.argument("manifest", required=False)
@@ -264,20 +416,15 @@ def app_create(team: str | None, manifest: str | None):
         )
     client, team_id = _client(team)
     try:
-        app_id = client.create(mf.manifest)
+        app_id, creds = client.create(mf.manifest)
     except SlackApiError as e:
         if e.code != "invalid_manifest":
             raise
         _print_problems(problems(e))
         sys.exit(1)
     click.echo(f"created app {app_id} in {team_id}")
+    CredStore().put(app_id, creds)
+    click.echo("kept its client ID and secret, for `slck app install`")
     mf.path.write_text(with_header(mf.text, Header(app_id, team_id)))
-    steps = [f"Install it, with the Install button on OAuth & Permissions: {app_page(app_id, 'oauth')}"]
-    names = token_names(mf.manifest)
-    if names:
-        steps.append(f"Copy {' and '.join(f'the {n}' for n in names)} from that page")
-    steps.append(f"Upload the icon (manifests have none) under Display Information: {app_page(app_id, 'general')}")
-    click.echo("\n".join([
-        f"wrote the header line to {mf.path}. Next, by hand (no API for these):",
-        *(f"  {k}. {step}" for k, step in enumerate(steps, 1)),
-    ]))
+    click.echo(f"wrote the header line to {mf.path}")
+    click.echo("\n".join(next_steps(app_id, mf.manifest)))

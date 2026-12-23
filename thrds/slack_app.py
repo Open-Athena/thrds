@@ -1,6 +1,7 @@
-"""Slack app manifests as code: the configuration-token store, the `apps.manifest.*` calls, the manifest file's header
-line, and the normalized live ↔ local diff. CLI: `thrds/slack_app_cli.py` (`slck app …`); design:
-`specs/done/slack-app-manifests.md`.
+"""Slack app manifests as code: the configuration-token store, the apps' client-credential store, the
+`apps.manifest.*` calls, the manifest file's header line, and the normalized live ↔ local diff. CLI:
+`thrds/slack_app_cli.py` (`slck app …`); design: `specs/done/slack-app-manifests.md`. Installing through OAuth:
+`thrds/slack_app_install.py`.
 
 The manifest API takes an app configuration token, which belongs to a user and a workspace (not an app) and lasts 12
 hours. Its refresh token gets a new pair from `tooling.tokens.rotate`. `TokenStore` keeps one pair per team, and
@@ -17,7 +18,7 @@ import tempfile
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from difflib import unified_diff
 from pathlib import Path
@@ -55,8 +56,56 @@ def _now() -> float:
     return time.time()
 
 
+def config_dir() -> Path:
+    return Path.home() / ".config" / "thrds"
+
+
 def default_store_path() -> Path:
-    return Path.home() / ".config" / "thrds" / "slack-app-tokens.json"
+    return config_dir() / "slack-app-tokens.json"
+
+
+def default_creds_path() -> Path:
+    return config_dir() / "slack-app-credentials.json"
+
+
+class JsonStore:
+    """A JSON object in a mode-600 file, in a mode-700 dir. Writes are atomic (a temp file in the same dir, then
+    `os.replace`); `locked` holds an exclusive `flock` on a sibling ``.lock`` file."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
+
+    def _ensure_dir(self) -> None:
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(self.path.parent, 0o700)
+
+    def read(self) -> dict:
+        return json.loads(self.path.read_text()) if self.path.exists() else {}
+
+    def write(self, raw: dict) -> None:
+        self._ensure_dir()
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=f".{self.path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(raw, f, indent=2)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        self._ensure_dir()
+        fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
 
 
 @dataclass(frozen=True)
@@ -84,52 +133,55 @@ class TokenDead(RuntimeError):
         self.code = code
 
 
-class TokenStore:
-    """``{team_id: {user_id, token, refresh_token, exp}}`` in a mode-600 JSON file, in a mode-700 dir. Writes are
-    atomic (a temp file in the same dir, then `os.replace`); `locked` holds an exclusive `flock` on a sibling
-    ``.lock`` file."""
+class TokenStore(JsonStore):
+    """``{team_id: {user_id, token, refresh_token, exp}}``: one configuration token pair per team."""
 
     def __init__(self, path: Path | None = None):
-        self.path = path or default_store_path()
-        self.lock_path = self.path.with_name(self.path.name + ".lock")
-
-    def _ensure_dir(self) -> None:
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(self.path.parent, 0o700)
+        super().__init__(path or default_store_path())
 
     def load(self) -> dict[str, TokenEntry]:
-        if not self.path.exists():
-            return {}
-        raw = json.loads(self.path.read_text())
-        return {team: TokenEntry(team_id=team, **fields) for team, fields in raw.items()}
+        return {team: TokenEntry(team_id=team, **fields) for team, fields in self.read().items()}
 
     def save(self, entries: Mapping[str, TokenEntry]) -> None:
-        self._ensure_dir()
-        raw = {
+        self.write({
             team: {"user_id": e.user_id, "token": e.token, "refresh_token": e.refresh_token, "exp": e.exp}
             for team, e in sorted(entries.items())
-        }
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=f".{self.path.name}.", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w") as f:
-                json.dump(raw, f, indent=2)
-                f.write("\n")
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        })
 
-    @contextmanager
-    def locked(self) -> Iterator[None]:
-        self._ensure_dir()
-        fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            yield
-        finally:
-            os.close(fd)
+
+@dataclass(frozen=True)
+class AppCreds:
+    """An app's OAuth client credentials, from `apps.manifest.create` or its Basic Information page. The client ID
+    is public (every authorize URL carries it); the secret stays out of ``repr``."""
+    client_id: str
+    client_secret: str = field(repr=False)
+
+
+class NoCreds(LookupError):
+    """No client credentials are stored for the app."""
+
+
+class CredStore(JsonStore):
+    """``{app_id: {client_id, client_secret}}``: what `slck app install` needs to run an app's OAuth flow. `create`
+    keeps them; `slck app creds` enters them for an app made another way. Nothing here prints them."""
+
+    def __init__(self, path: Path | None = None):
+        super().__init__(path or default_creds_path())
+
+    def load(self) -> dict[str, AppCreds]:
+        return {app: AppCreds(**fields) for app, fields in self.read().items()}
+
+    def get(self, app_id: str) -> AppCreds:
+        creds = self.load().get(app_id)
+        if creds is None:
+            raise NoCreds(f"no client credentials stored for app {app_id}: run `slck app creds`")
+        return creds
+
+    def put(self, app_id: str, creds: AppCreds) -> None:
+        with self.locked():
+            raw = self.read()
+            raw[app_id] = {"client_id": creds.client_id, "client_secret": creds.client_secret}
+            self.write(dict(sorted(raw.items())))
 
 
 def rotate(refresh_token: str) -> TokenEntry:
@@ -337,22 +389,17 @@ class AppClient:
         r = self._call("apps.manifest.update", {"app_id": app_id, "manifest": json.dumps(manifest)})
         return bool(r.get("permissions_updated"))
 
-    def create(self, manifest: dict) -> str:
-        """The new app's ID. Not the response's ``credentials`` (client and signing secrets), which an app installed
-        from its settings page doesn't need, and which stay visible under Basic Information; nor its
-        ``oauth_authorize_url``, a flow that needs a redirect URL."""
+    def create(self, manifest: dict) -> tuple[str, AppCreds]:
+        """The new app's ID and its client credentials, which `slck app install` needs. Not the response's signing
+        secret or verification token (nothing here verifies requests from Slack), nor its ``oauth_authorize_url``
+        (`install` builds its own, with the scopes and redirect it needs)."""
         r = self._call("apps.manifest.create", {"manifest": json.dumps(manifest)})
-        return r["app_id"]
+        c = r["credentials"]
+        return r["app_id"], AppCreds(c["client_id"], c["client_secret"])
 
     def delete(self, app_id: str) -> None:
         """Delete the app for good: its installs and tokens go with it."""
         self._call("apps.manifest.delete", {"app_id": app_id})
-
-
-def token_names(manifest: dict) -> list[str]:
-    """The tokens installing ``manifest``'s app makes, as its OAuth & Permissions page labels them."""
-    scopes = (manifest.get("oauth_config") or {}).get("scopes") or {}
-    return [name for kind, name in (("user", "User OAuth Token"), ("bot", "Bot User OAuth Token")) if scopes.get(kind)]
 
 
 def app_page(app_id: str, page: str) -> str:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import random
@@ -316,6 +317,8 @@ _NOT_IDEMPOTENT = frozenset({
     "apps.manifest.create",
     # A rotation that landed unseen may have spent the refresh token a retry would send.
     "tooling.tokens.rotate",
+    # Codes are single-use: a retry after an exchange that landed unseen gets `invalid_code`, hiding the real result.
+    "oauth.v2.access",
 })
 
 
@@ -326,14 +329,22 @@ def api_request(
     method: str = "POST",
     *,
     form: bool = False,
+    basic: tuple[str, str] | None = None,
 ) -> dict:
     """One Slack Web API call, through `_http.send`: a 429 waits out ``Retry-After``; a 5xx, a timeout or a non-JSON
     2xx is retried unless ``endpoint`` is in `_NOT_IDEMPOTENT`. Returns the ``ok: true`` body; raises `SlackApiError`.
 
     A GET sends ``data`` as the query string; a POST sends it as JSON, or form-encoded with ``form`` (string values;
-    `tooling.tokens.rotate` takes only that). ``token`` ``None`` sends no ``Authorization`` header."""
+    `tooling.tokens.rotate` takes only that). ``token`` ``None`` sends no ``Authorization`` header, unless ``basic``
+    is an app's ``(client_id, client_secret)``, sent as HTTP Basic auth (`oauth.v2.access`). Neither ever appears in
+    an error."""
     url = f"https://slack.com/api/{endpoint}"
-    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+    if token is not None and basic is not None:
+        raise ValueError("api_request: pass a token or Basic credentials, not both")
+    if basic is not None:
+        headers = {"Authorization": "Basic " + base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()}
+    else:
+        headers = {} if token is None else {"Authorization": f"Bearer {token}"}
     if method == "GET" and data:
         url = f"{url}?{urlencode(data)}"
         body = None
