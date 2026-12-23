@@ -344,6 +344,10 @@ class AppClient:
         r = self._call("apps.manifest.create", {"manifest": json.dumps(manifest)})
         return r["app_id"]
 
+    def delete(self, app_id: str) -> None:
+        """Delete the app for good: its installs and tokens go with it."""
+        self._call("apps.manifest.delete", {"app_id": app_id})
+
 
 def token_names(manifest: dict) -> list[str]:
     """The tokens installing ``manifest``'s app makes, as its OAuth & Permissions page labels them."""

@@ -2,7 +2,7 @@
 
 ## Status
 
-Not started. Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]); Phase 0's live probe is still to do.
+Not started. Written 2026-12-23, from the session of a site repo that uses thrds, after `slck app create` made the "Cloudflare Alerts" app there. The OAuth details below were checked against Slack's docs the same day ([install guide][oauth-guide], [`oauth.v2.access`][oauth-v2-access], [PKCE][pkce], [incoming webhooks][webhooks-guide]). **Phase 0 passed** the same day: Slack redirects to `http://localhost` with a code for a bot-scoped app. Phases 1–3 are next. `slck app delete` (a follow-on below) was built for the probe's cleanup.
 
 ## Context
 
@@ -24,7 +24,7 @@ Slack returns everything an install makes in one place: the `oauth.v2.access` re
 The whole design depends on this, so check it first, by hand, before building anything.
 
 - `slck app validate` accepts `http://localhost:8765/callback`, `https://localhost:8765/callback` and `http://127.0.0.1:8765/callback` in `oauth_config.redirect_urls` (checked 2026-12-23). That only shows the manifest is well-formed. Slack has a history of requiring HTTPS redirects, and the authorize step may still refuse an `http://` one.
-- **Probe, 2026-12-23, half done.** A throwaway app (`A0PROBE`, "thrds-oauth-probe": bot scope `chat:write`, redirect URL `http://localhost:29382/callback`, made with `apps.manifest.create`) got Slack's normal "Allow … to access Slack" screen for `/oauth/v2/authorize?…&scope=chat:write&redirect_uri=http://localhost:29382/callback&state=…&team=T0TEAM`, with no redirect error. So the authorize step accepts an `http://localhost` redirect alongside a bot scope. Still to see: that Allow lands on the callback with `?code=`. Then delete the app.
+- **Probe, 2026-12-23: passed.** A throwaway app (`A0PROBE`, "thrds-oauth-probe": bot scope `chat:write`, redirect URL `http://localhost:29382/callback`, PKCE off, made with `apps.manifest.create`) got Slack's normal "Allow … to access Slack" screen for `/oauth/v2/authorize?…&scope=chat:write&redirect_uri=http://localhost:29382/callback&state=…&team=T0TEAM`, with no redirect error. Allow sent the browser to `http://localhost:29382/callback?code=…&state=…`; a listener on `127.0.0.1:29382` received a 93-character `code` and the `state` it sent. (The first Allow found no listener; reloading the tab once one was up delivered the same redirect.) The code wasn't redeemed: the probe never kept the client secret. The app was then deleted with `slck app delete`.
 - The docs expect it to pass. The [PKCE page][pkce] says redirects to `localhost` (its example is `http://localhost:8080/auth`) are "desktop redirects" for an app that has opted into PKCE, and that for an app that never enabled PKCE they "will be treated like a server redirect". So `http://localhost` is a valid redirect, and for our apps (PKCE off) it may request bot scopes. The probe confirms this before anything is built.
 - Probe: create a throwaway app with one bot scope (`incoming-webhook` works) and a `http://localhost:<port>/callback` redirect URL. Listen on the port (e.g. `python3 -m http.server <port>`) and open `https://slack.com/oauth/v2/authorize?client_id=…&scope=incoming-webhook&redirect_uri=…`. Pass if the browser lands on the listener with `?code=…`. Then delete the throwaway app (`apps.manifest.delete`, or Basic Information → Delete App).
 - If Slack refuses `http://localhost`, stop and write up the options in this spec before building. Candidates:
@@ -106,7 +106,7 @@ Each install that includes `incoming-webhook` adds a webhook for the channel pic
 
 - `slck app create -i/--install [-o …]`, chaining the two, for the "give me an app and a webhook" case in one command.
 - `slck app init --webhook NAME [-o FILE]`, writing a starter manifest. Note that Slack's validation requires `features.bot_user` for any bot scope, `incoming-webhook` included ("/oauth_config/scopes/bot: Oauth requires bot_user"); the Cloudflare Alerts manifest needed it.
-- `slck app delete` (`apps.manifest.delete`), for throwaway apps like Phase 0's.
+- ~~`slck app delete` (`apps.manifest.delete`), for throwaway apps like Phase 0's.~~ Built 2026-12-23: `slck app delete [-T TEAM] [-y] APP_ID` reads the app's manifest first, names the app in its prompt, then deletes it. Tests: `test_delete_*` in `tests/test_slack_app.py`.
 
 ## Implementation notes
 
@@ -144,7 +144,7 @@ Tests (mocked HTTP as in `tests/http_fakes.py`; exact-equality assertions on out
 
 Live check (each write only with Ryan's go-ahead):
 
-1. Phase 0's probe, recording the result in this spec.
+1. ~~Phase 0's probe, recording the result in this spec.~~ Done 2026-12-23 (see Phase 0).
 2. On the site's Cloudflare Alerts app (`A0ALERTS`; manifest at the site repo's `slack-manifest.yml`):
    - `slck app creds` (secret via `pbpaste`)
    - add the redirect URL to the manifest and `slck app apply`

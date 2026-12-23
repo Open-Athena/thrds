@@ -513,3 +513,34 @@ def test_export_prints_the_header_then_slack_order(env, monkeypatch):
         "  background_color: '#1a1a2e'",
         "features:",
     ])
+
+
+# `delete`
+
+
+def test_delete_names_the_app_then_deletes_it(env, monkeypatch):
+    seed()
+    slack = fake(monkeypatch, {"apps.manifest.export": {"ok": True, "manifest": EXPORT}, "apps.manifest.delete": {"ok": True}})
+    r = run("delete", APP, input="y\n")
+    assert (r.exit_code, r.stdout, r.stderr) == (
+        0,
+        f"deleted app {APP} (PATH Data) from {TEAM}\n",
+        f"Delete app {APP} (PATH Data) from {TEAM}? Its tokens stop working; there's no undo. [y/N]: y\n",
+    )
+    assert [(c.endpoint, c.form) for c in slack.calls] == [("apps.manifest.export", {"app_id": APP}), ("apps.manifest.delete", {"app_id": APP})]
+
+
+def test_delete_declined_deletes_nothing(env, monkeypatch):
+    seed()
+    slack = fake(monkeypatch, {"apps.manifest.export": {"ok": True, "manifest": EXPORT}})
+    r = run("delete", APP, input="n\n")
+    assert (r.exit_code, r.stderr) == (1, f"Delete app {APP} (PATH Data) from {TEAM}? Its tokens stop working; there's no undo. [y/N]: n\nAborted!\n")
+    assert slack.endpoints == ["apps.manifest.export"]
+
+
+def test_delete_an_unreadable_app_asks_nothing(env, monkeypatch):
+    seed()
+    slack = fake(monkeypatch, {"apps.manifest.export": {"ok": False, "error": "app_not_found"}})
+    r = run("delete", "-y", APP)
+    assert (r.exit_code, r.stderr) == (1, "Error: Slack API error: app_not_found\n")
+    assert slack.endpoints == ["apps.manifest.export"]

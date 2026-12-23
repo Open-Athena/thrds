@@ -89,8 +89,8 @@ def app_cli():
     `login` once per workspace (an app configuration token, from "Your App
     Configuration Tokens" at https://api.slack.com/apps), then `link` (or
     `export`) to tie the file to its app, `diff` to check for drift, and
-    `apply` to push the file. `create` makes a new app from the file. See
-    `specs/done/slack-app-manifests.md`.
+    `apply` to push the file. `create` makes a new app from the file, and
+    `delete` removes one. See `specs/done/slack-app-manifests.md`.
     """
 
 
@@ -230,6 +230,25 @@ def app_apply(app: str | None, dry_run: bool, team: str | None, yes: bool, manif
             f"  Reinstall: {app_page(app_id, 'install-on-team')}",
             f"  Then check the deployed SLACK_BOT_TOKEN still matches the Bot User OAuth Token at {app_page(app_id, 'oauth')}",
         ]))
+
+
+@app_cli.command("delete")
+@click.option("-T", "--team", help="Team ID (default: the only stored team).")
+@click.option("-y", "--yes", is_flag=True, help="Delete without asking.")
+@click.argument("app_id")
+@_errors
+def app_delete(team: str | None, yes: bool, app_id: str):
+    """Delete APP_ID for good, e.g. a throwaway app: its installs and tokens go with it, and there's no undo.
+
+    Reads the app's manifest first, to name it in the prompt (a wrong ID shows up there) and to fail before deleting
+    anything if the configuration token can't reach it.
+    """
+    client, team_id = _client(team)
+    name = (client.export(app_id).get("display_information") or {}).get("name")
+    if not yes:
+        click.confirm(f"Delete app {app_id} ({name}) from {team_id}? Its tokens stop working; there's no undo.", abort=True, err=True)
+    client.delete(app_id)
+    click.echo(f"deleted app {app_id} ({name}) from {team_id}")
 
 
 @app_cli.command("create")
