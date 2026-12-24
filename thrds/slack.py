@@ -746,8 +746,9 @@ class SlackClient:
         endpoint: str,
         data: dict | None = None,
         method: str = "POST",
+        form: bool = False,
     ) -> dict:
-        return api_request(endpoint, self.token, data, method)
+        return api_request(endpoint, self.token, data, method, form=form)
 
     def _metadata_for(self, content: str) -> dict | None:
         """Look up metadata for a message by its content."""
@@ -1451,7 +1452,8 @@ class SlackClient:
         request = {"filename": name, "length": str(len(body))}
         if alt_text is not None:
             request["alt_txt"] = alt_text
-        up = self._request("files.getUploadURLExternal", request, method="GET")
+        # A form POST, as Slack documents it: it lists no JSON content type.
+        up = self._request("files.getUploadURLExternal", request, form=True)
         file_id = up["file_id"]
         self._send_upload(up["upload_url"], body)
         entry = {"id": file_id}

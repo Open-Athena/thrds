@@ -54,8 +54,8 @@ class _Files(SlackClient):
         self.fail_upload = fail_upload
         self.n = 0
 
-    def _request(self, endpoint, data=None, method="POST"):
-        self.calls.append((endpoint, data, method))
+    def _request(self, endpoint, data=None, method="POST", form=False):
+        self.calls.append((endpoint, data, f"{method} form" if form else method))
         if endpoint == "files.getUploadURLExternal":
             if data["filename"] == self.fail_upload:
                 raise SlackApiError(endpoint, "invalid_name")
@@ -116,7 +116,7 @@ def test_upload_unshared_and_processed_by_default(uploads):
     c = _Files()
     assert c.upload("fleet.png", b"PNG!", alt_text="fleet") == "F1"
     assert c.calls == [
-        ("files.getUploadURLExternal", {"filename": "fleet.png", "length": "4", "alt_txt": "fleet"}, "GET"),
+        ("files.getUploadURLExternal", {"filename": "fleet.png", "length": "4", "alt_txt": "fleet"}, "POST form"),
         ("files.completeUploadExternal", {"files": [{"id": "F1"}]}, "POST"),
         ("files.info", {"file": "F1"}, "GET"),
     ]
@@ -127,7 +127,7 @@ def test_upload_shared_into_a_thread_str_as_utf8(uploads):
     c = _Files()
     c.upload("notes.txt", "héllo", channel="C9", initial_comment="notes", thread_ts="1.0", title="Notes", processed=False)
     assert c.calls == [
-        ("files.getUploadURLExternal", {"filename": "notes.txt", "length": "6"}, "GET"),
+        ("files.getUploadURLExternal", {"filename": "notes.txt", "length": "6"}, "POST form"),
         ("files.completeUploadExternal", {
             "files": [{"id": "F1", "title": "Notes"}],
             "channel_id": "C9", "initial_comment": "notes", "thread_ts": "1.0",

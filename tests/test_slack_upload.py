@@ -32,8 +32,8 @@ class _FakeSlack(SlackClient):
         self._history = history or []
         self._n = 0
 
-    def _request(self, endpoint, data=None, method="POST"):
-        self.calls.append((endpoint, data, method))
+    def _request(self, endpoint, data=None, method="POST", form=False):
+        self.calls.append((endpoint, data, f"{method} form" if form else method))
         if endpoint == "files.getUploadURLExternal":
             self._n += 1
             return {"ok": True, "upload_url": f"https://files.slack.test/up/{self._n}",
