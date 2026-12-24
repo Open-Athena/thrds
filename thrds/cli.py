@@ -94,7 +94,7 @@ import click
 import emoji
 
 from . import mirror
-from .core import ActionType
+from .core import ActionType, SyncResult
 from .doc import Doc
 from .chrome import message_ts_from_permalink, split as split_chrome, ts_from_permalink
 from .reactions import join as join_reactions, split as split_reactions
@@ -103,7 +103,7 @@ from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, s
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
 from .slack import ScanCapReached, SlackApiError, SlackClient
-from .state import LEGACY_STATE_PATH, STATE_PATH, SessionState, ThreadTarget
+from .state import LEGACY_STATE_PATH, STATE_PATH, SessionState, ThreadEntry, ThreadTarget
 from . import remotes, tracking
 from .remotes import Remote
 from .threadfile import (
@@ -294,6 +294,14 @@ def _absorb_file_chrome(
         # the moment it's read, and a sync that fails shouldn't lose it.
         state.save()
     return applied
+
+
+def _targeted_lines(targeted: dict) -> list[str]:
+    """What `push` says about each target a chrome line in a file set (`_absorb_file_chrome`)."""
+    return [
+        f"targeted {slug} → {t.channel}{f' @ {t.thread_ts}' if t.thread_ts else ''} (from a chrome line in its file)"
+        for slug, t in targeted.items()
+    ]
 
 
 def _print_sync_summary(kind: str, result) -> None:
@@ -1160,6 +1168,19 @@ def _confirm_staging_deletes(
     plan = client.sync_threads_staging(
         threads, state, dry_run=True, filenames=names, remote=remote, frontmatter_by_slug=frontmatter_by_slug,
     )
+    doomed = _staging_deletes(plan, state, names)
+    if not doomed:
+        return
+    for line in doomed:
+        err(line)
+    if not click.confirm('Delete them?', default=False, err=True):
+        raise click.ClickException('nothing pushed')
+
+
+def _staging_deletes(plan, state: SessionState, names: dict[str, str]) -> list[str]:
+    """What a staging push (``plan``, a dry run's `DocSyncResult`) would delete, as `push` lists it before asking:
+    a header line, then replies past the end of a shortened file and whole threads whose files are gone. Empty when
+    it deletes nothing."""
     doomed = [
         f'  {slug}: the whole thread ({state.threads[slug].staging_ts}); its file is gone'
         for slug in plan.deleted_slugs
@@ -1168,13 +1189,39 @@ def _confirm_staging_deletes(
         for a in result.actions:
             if a.type == ActionType.DELETE:
                 doomed.append(f'  {names.get(slug, slug)}: {a.message_id}  {_crud_first_line(a.prior_content or "")}')
-    if not doomed:
-        return
-    err(f'push would delete from the {state.staging_label}:')
-    for line in doomed:
-        err(line)
-    if not click.confirm('Delete them?', default=False, err=True):
-        raise click.ClickException('nothing pushed')
+    return [f'push would delete from the {state.staging_label}:', *doomed] if doomed else []
+
+
+def _staging_setup(
+    state: SessionState,
+    client: SlackClient,
+    session_dir: Path,
+    remote_name: str | None,
+    dry_run: bool,
+) -> tuple[list, dict, dict[str, str], Remote, dict]:
+    """`push`'s inputs on a per-thread session: the threads in its files and their frontmatter, slug → file name, the
+    staging-role remote ``remote_name`` names (default `staging`), and the targets chrome lines in the files set
+    (`_absorb_file_chrome`, which writes the files back unless ``dry_run``)."""
+    parsed = read_threads(session_dir)
+    if not parsed:
+        raise click.UsageError('No thread files (`NN-slug.md`) in this session.')
+    threads = [p.thread for p in parsed]
+    frontmatter_by_slug = {p.thread.slug: p.frontmatter for p in parsed}
+    targeted = _absorb_file_chrome(session_dir, threads, state, client, dry_run)
+    names = {f.slug: f.name for f in thread_files(session_dir)}
+    rmts = remotes.resolve(state)
+    name = remote_name if remote_name is not None else tracking.STAGING
+    if name not in rmts:
+        raise click.UsageError(
+            f"unknown remote {name!r}; this session has: {', '.join(rmts)}."
+        )
+    rmt = rmts[name]
+    if rmt.role != tracking.STAGING:
+        raise click.UsageError(
+            f'remote {name!r} is prod-role; `slck promote <slug>` posts a '
+            f'thread to its target.'
+        )
+    return threads, frontmatter_by_slug, names, rmt, targeted
 
 
 def _verify_push(
@@ -1268,31 +1315,15 @@ def slack_push(channel: str | None, force: bool, keep_staging: bool, dry_run: bo
             )
         session_dir = Path.cwd()
         files = thread_files(session_dir)
-        parsed = read_threads(session_dir)
-        if not parsed:
-            raise click.UsageError('No thread files (`NN-slug.md`) in this session.')
-        threads = [p.thread for p in parsed]
-        frontmatter_by_slug = {p.thread.slug: p.frontmatter for p in parsed}
-        for slug, target in _absorb_file_chrome(session_dir, threads, state, client, dry_run).items():
-            where = target.channel + (f' @ {target.thread_ts}' if target.thread_ts else '')
-            err(f"targeted {slug} → {where} (from a chrome line in its file)")
+        threads, frontmatter_by_slug, names, rmt, targeted = _staging_setup(
+            state, client, session_dir, remote_name, dry_run,
+        )
+        for line in _targeted_lines(targeted):
+            err(line)
 
         is_git = mirror.is_git_repo(session_dir)
         if is_git:
             _ensure_refs(session_dir, state)
-        names = {f.slug: f.name for f in files}
-        rmts = remotes.resolve(state)
-        name = remote_name if remote_name is not None else tracking.STAGING
-        if name not in rmts:
-            raise click.UsageError(
-                f"unknown remote {name!r}; this session has: {', '.join(rmts)}."
-            )
-        rmt = rmts[name]
-        if rmt.role != tracking.STAGING:
-            raise click.UsageError(
-                f'remote {name!r} is prod-role; `slck promote <slug>` posts a '
-                f'thread to its target.'
-            )
         if is_git and not dry_run:
             _gate_push(client, state, session_dir, rmt, force)
         if not dry_run and not yes and state.staging_kind is not None and rmt.name == tracking.STAGING:
@@ -2339,26 +2370,8 @@ def _promote(
 ) -> None:
     """`slck promote`, for ``state``: resolve the target, print the plan, gate, ask (unless ``yes``), post. A
     declined prompt raises `click.Abort`."""
-    try:
-        tf, parsed = find_thread(Path.cwd(), slug)
-    except ValueError as e:
-        raise click.UsageError(str(e))
+    tf, parsed, target = _promote_draft(state, slug, Path.cwd(), channel, thread_ts)
     thread = parsed.thread
-
-    target = state.target_for(slug)
-    if channel is not None:
-        target = ThreadTarget(channel=channel, thread_ts=thread_ts or (target.thread_ts if target else None))
-    elif thread_ts is not None:
-        if target is None:
-            raise click.UsageError(
-                f'No target channel for {slug!r} — pass --channel alongside --thread-ts.'
-            )
-        target = ThreadTarget(channel=target.channel, thread_ts=thread_ts)
-    if target is None:
-        raise click.UsageError(
-            f'No target for thread {slug!r} — pass --channel, or set the session\'s '
-            f'prod_channel, before promoting.'
-        )
 
     client = client or _make_slack_client()
     resolved = _resolve_channel(client, target.channel)
@@ -2369,7 +2382,7 @@ def _promote(
     err(f"promote {slug} → {kind} {target.channel}"
         + (f" @ {target.thread_ts}" if target.thread_ts else ''))
     if entry.state == 'posted':
-        err(f"  note: already posted (ts {entry.posted_ts}) — this will sync it in place")
+        err(f"  {_already_posted(entry)}")
 
     # ALWAYS compute and show the real action plan (a dry-run sync against the
     # live thread) before anything fires. Rendering only the draft body once
@@ -2380,10 +2393,9 @@ def _promote(
     err('  ---')
     err(plan.format_preview(color=sys.stderr.isatty(), prefix='  '))
     err('  ---')
-    destructive = [a for a in plan.actions if a.type in (ActionType.EDIT, ActionType.DELETE)]
-    if destructive:
-        err(f"  ⚠ plan touches {len(destructive)} existing message(s) "
-            f"({', '.join(a.type.name for a in destructive)}) — all must be this thread's own prior posts")
+    warning = _destructive_warning(plan)
+    if warning is not None:
+        err(f"  {warning}")
 
     if dry_run:
         err('(dry run — nothing posted)')
@@ -2409,6 +2421,51 @@ def _promote(
     _autocommit(session_dir, [str(STATE_PATH)], f'thrds: promote {slug} → {target.channel}')
     if is_git:
         _verify_promote(client, state, session_dir, rmt, slug, tf.name)
+
+
+def _promote_draft(
+    state: SessionState,
+    slug: str,
+    session_dir: Path,
+    channel: str | None = None,
+    thread_ts: str | None = None,
+) -> tuple:
+    """`promote`'s draft and destination: SLUG's file and parsed thread, and its target (``channel`` /
+    ``thread_ts`` override the recorded one), the channel not yet resolved to an id."""
+    try:
+        tf, parsed = find_thread(session_dir, slug)
+    except ValueError as e:
+        raise click.UsageError(str(e))
+    target = state.target_for(slug)
+    if channel is not None:
+        target = ThreadTarget(channel=channel, thread_ts=thread_ts or (target.thread_ts if target else None))
+    elif thread_ts is not None:
+        if target is None:
+            raise click.UsageError(
+                f'No target channel for {slug!r} — pass --channel alongside --thread-ts.'
+            )
+        target = ThreadTarget(channel=target.channel, thread_ts=thread_ts)
+    if target is None:
+        raise click.UsageError(
+            f'No target for thread {slug!r} — pass --channel, or set the session\'s '
+            f'prod_channel, before promoting.'
+        )
+    return tf, parsed, target
+
+
+def _already_posted(entry: ThreadEntry) -> str:
+    return f"note: already posted (ts {entry.posted_ts}) — this will sync it in place"
+
+
+def _destructive_warning(plan: SyncResult) -> str | None:
+    """`promote`'s warning when its plan edits or deletes messages already in Slack; ``None`` when it doesn't."""
+    destructive = [a for a in plan.actions if a.type in (ActionType.EDIT, ActionType.DELETE)]
+    if not destructive:
+        return None
+    return (
+        f"⚠ plan touches {len(destructive)} existing message(s) "
+        f"({', '.join(a.type.name for a in destructive)}) — all must be this thread's own prior posts"
+    )
 
 
 @slack_cli.command("replay")

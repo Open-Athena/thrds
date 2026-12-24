@@ -10,6 +10,11 @@ history this serves raw. Endpoints, all read-only:
   commit or ref moves or a session file is edited.
 - ``GET /api/blob/<sha>/<file>``: a file at a commit (custom emoji, local images), cacheable forever; at ``WORKTREE``,
   the file on disk (a session file, or one ``HEAD`` tracks), never cached.
+- ``GET /api/plan``: what the page can ask a plan for (`thrds.plans.caps_json`); ``GET /api/plan?remote=R[&slug=S]``:
+  what ``push`` (a staging-role ``R``) or ``promote S`` (``R`` = ``prod``) would do (`thrds.plans.plan_json`), stamped
+  with the revision the files are at (``revision``: ``WORKTREE`` or ``HEAD``'s sha; ``stamp``). Read-only against
+  Slack, but each costs Slack calls, so the page asks only on demand. 503 without a Slack token, 400 for a plan the
+  CLI would refuse, 502 when Slack fails.
 
 Bound to 127.0.0.1 unless the caller names another address.
 """
@@ -17,10 +22,15 @@ from __future__ import annotations
 
 import json
 import mimetypes
+
+from click import ClickException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from ..plans import PlansUnavailable, caps_json, default_client, plan_json
+from ..slack import SlackApiError, SlackClient
 from ..versions import (
     WORKTREE,
     Session,
@@ -48,7 +58,14 @@ _CONTENT_TYPES = {
 _IMMUTABLE = "public, max-age=31536000, immutable"
 
 
-def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    session: Session,
+    name: str,
+    dist_dir: Path = DIST_DIR,
+    slack_client: Callable[[], SlackClient] = default_client,
+) -> type[BaseHTTPRequestHandler]:
+    """The server's handler; ``slack_client`` makes the client plans run on (raising `PlansUnavailable` without
+    one)."""
     def _worktree_file(file: str) -> bytes:
         """``file`` on disk, if it's a session file or one ``HEAD`` tracks: the working tree's pseudo-revision has
         nothing else."""
@@ -84,6 +101,12 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
                     self._static(path)
             except VersionsError as e:
                 self._json(404, {"error": str(e)})
+            except PlansUnavailable as e:
+                self._json(503, {"error": str(e)})
+            except ClickException as e:
+                self._json(400, {"error": e.format_message()})
+            except SlackApiError as e:
+                self._json(502, {"error": f"Slack: {e}"})
             except (KeyError, ValueError) as e:
                 self._json(400, {"error": f"bad request: {e}"})
 
@@ -118,6 +141,19 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
                     self._send(200, _worktree_file(file), ctype)
                 else:
                     self._send(200, session.blob(resolve(repo, rev), file), ctype, _IMMUTABLE)
+            elif route == "plan":
+                client = slack_client()
+                if "remote" not in q:
+                    self._json(200, caps_json(repo))
+                    return
+                revs = raw_revisions(session)
+                wt = worktree(session, revs[0]["sha"]) if revs else None
+                plan = plan_json(repo, q["remote"], q.get("slug"), client)
+                self._json(200, {
+                    "revision": WORKTREE if wt else revs[0]["sha"] if revs else None,
+                    "stamp": wt.stamp if wt else None,
+                    **plan,
+                })
             else:
                 self._json(404, {"error": f"no endpoint /api/{route}"})
 
@@ -142,6 +178,7 @@ def serve(
     dist_dir: Path = DIST_DIR,
     *,
     host: str = "127.0.0.1",
+    slack_client: Callable[[], SlackClient] = default_client,
 ) -> ThreadingHTTPServer:
     """Bind and return the server (the caller runs ``serve_forever``; port 0 picks a free one)."""
-    return ThreadingHTTPServer((host, port), make_handler(session, name, dist_dir))
+    return ThreadingHTTPServer((host, port), make_handler(session, name, dist_dir, slack_client))

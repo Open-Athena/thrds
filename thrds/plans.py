@@ -1,0 +1,126 @@
+"""What `push` and `promote` would do, for the version viewer (`specs/viewer-pending-changes.md`, phase 2).
+
+`plan_json` computes the plan `slck push -n` or `slck promote -n SLUG` prints, through the same dry-run paths
+(`SlackClient.sync_threads_staging` and `promote_thread`, ``dry_run=True``): read-only against Slack, and nothing on
+disk changes (a chrome line in a file is read as a target, as `push -n` reads it, and not written back). Each needs a
+Slack token in the server's environment, as the CLI does: without one, `PlansUnavailable`.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from . import remotes
+from .core import Action, ActionType
+from .slack import SlackClient
+from .state import ThreadTarget
+from .threadfile import thread_files
+from .tracking import PROD, STAGING
+
+
+class PlansUnavailable(RuntimeError):
+    """No Slack token where the viewer's server runs, so no plans."""
+
+
+def default_client() -> SlackClient:
+    """The CLI's client (`_make_slack_client`), or `PlansUnavailable` without a token."""
+    from .cli import SLACK_TOKEN_ENV, SLACK_TOKEN_ENV_DEPRECATED, _make_slack_client
+    if not (os.environ.get(SLACK_TOKEN_ENV) or os.environ.get(SLACK_TOKEN_ENV_DEPRECATED)):
+        raise PlansUnavailable(f'no Slack token: plans need {SLACK_TOKEN_ENV} where `slck versions` runs')
+    return _make_slack_client()
+
+
+def _state(session_dir: Path):
+    from .cli import _load_state, _require_per_thread
+    state = _load_state(expected_platform='slack', root=session_dir)
+    _require_per_thread(state)
+    return state
+
+
+def caps_json(session_dir: Path) -> dict:
+    """What the page can ask a plan for: ``push``, the staging-role remotes; ``promote``, the threads with a target
+    (recorded, or the session's ``prod_channel``), in file order."""
+    state = _state(session_dir)
+    return {
+        'push': [name for name, r in remotes.resolve(state).items() if r.role == STAGING],
+        'promote': [f.slug for f in thread_files(session_dir) if state.target_for(f.slug) is not None],
+    }
+
+
+def _action(a: Action) -> dict:
+    """One step: ``ts`` is the Slack message it acts on (none for a POST), ``content`` what would be sent, ``prior``
+    what Slack has now (EDIT, DELETE); a REACT adds and removes reactions by name."""
+    out: dict = {'type': a.type.value, 'index': a.index, 'ts': a.message_id, 'content': a.content, 'prior': a.prior_content}
+    if a.type is ActionType.REACT:
+        out |= {'add': list(a.add), 'remove': list(a.remove)}
+    return out
+
+
+def plan_json(session_dir: Path, remote: str, slug: str | None, client: SlackClient) -> dict:
+    """The plan for ``remote``: a staging-role one plans `push` (every thread; no ``slug``), ``prod`` plans
+    `promote SLUG`.
+
+    ``threads``: per thread, its ``slug``, ``file``, the ``ts`` of its root there and its ``actions`` in order.
+    ``deleted``: the threads a push would delete whole (their files are gone). ``warnings``: what the CLI would warn
+    about or ask about first, verbatim (a push deleting from staging thrds didn't create; a promote touching messages
+    already in Slack). ``notes``: what else it prints (targets read from chrome lines; a promote's destination).
+    """
+    from .cli import (
+        _already_posted,
+        _destructive_warning,
+        _promote_draft,
+        _resolve_channel,
+        _staging_deletes,
+        _staging_setup,
+        _targeted_lines,
+    )
+    from click import UsageError
+    state = _state(session_dir)
+    rmts = remotes.resolve(state)
+    if remote not in rmts:
+        raise UsageError(f"unknown remote {remote!r}; this session has: {', '.join(rmts)}.")
+    if rmts[remote].role == STAGING:
+        if slug is not None:
+            raise UsageError(f'a push to {remote} plans every thread: no slug')
+        threads, frontmatter, names, rmt, targeted = _staging_setup(state, client, session_dir, remote, dry_run=True)
+        result = client.sync_threads_staging(
+            threads, state, dry_run=True, filenames=names, remote=rmt, frontmatter_by_slug=frontmatter,
+        )
+        own_staging = state.staging_kind is None or rmt.name != STAGING
+        return {
+            'kind': 'push',
+            'remote': rmt.name,
+            'channel': result.channel,
+            'threads': [
+                {'slug': s, 'file': names.get(s), 'ts': ts, 'actions': [_action(a) for a in result.thread_results[s].actions]}
+                for s, ts in result.thread_ts_by_slug.items()
+            ],
+            'deleted': [
+                {'slug': s, 'ts': state.threads[s].remotes[rmt.name].ts}
+                for s in result.deleted_slugs
+            ],
+            'warnings': [] if own_staging else _staging_deletes(result, state, names),
+            'notes': _targeted_lines(targeted),
+        }
+    if remote != PROD:
+        raise UsageError(f'remote {remote!r} is prod-role, but not `prod`: `promote` posts to `prod`')
+    if slug is None:
+        raise UsageError('a promote plan is per thread: pass its slug')
+    tf, parsed, target = _promote_draft(state, slug, session_dir)
+    target = ThreadTarget(channel=_resolve_channel(client, target.channel), thread_ts=target.thread_ts)
+    entry = state.thread(slug)
+    plan = client.promote_thread(slug, parsed.thread, target, state, dry_run=True, frontmatter=parsed.frontmatter)
+    kind = 'reply into' if target.thread_ts else 'new thread in'
+    warning = _destructive_warning(plan)
+    return {
+        'kind': 'promote',
+        'remote': PROD,
+        'channel': target.channel,
+        'threads': [{'slug': slug, 'file': tf.name, 'ts': target.thread_ts or entry.posted_ts, 'actions': [_action(a) for a in plan.actions]}],
+        'deleted': [],
+        'warnings': [] if warning is None else [warning],
+        'notes': [
+            f"promote {slug} → {kind} {target.channel}" + (f" @ {target.thread_ts}" if target.thread_ts else ''),
+            *([_already_posted(entry)] if entry.state == 'posted' else []),
+        ],
+    }
