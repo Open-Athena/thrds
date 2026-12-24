@@ -9,7 +9,9 @@ import { BlockDiffView, itemShows, MergeAt, MessageView, shows, type ImageSrc } 
 import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
 import { Rail } from "../src/version-view/main";
-import { WORKTREE } from "../src/versions/index";
+import { PlanPane } from "../src/version-view/plan";
+import type { Plan, View } from "../src/version-view/types";
+import { memorySource, planJson, Session, WORKTREE, type RawHistory, type RawPlan } from "../src/versions/index";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -425,6 +427,78 @@ describe("the rail", () => {
         { label: "uncommitted", selected: false, worktree: true },
         { label: "abcdef0", selected: true, worktree: false },
       ],
+    ]);
+  });
+});
+
+describe("a plan", () => {
+  // `build_demo`'s session, for the engine; the plan is what `/api/plan` would send for a push of `beta`.
+  const demo = JSON.parse(readFileSync(new URL("./fixtures/versions-engine/demo.json", import.meta.url), "utf8")) as { raw: RawHistory };
+  const head = demo.raw.revisions[0]!.sha;
+  const raw: RawPlan = {
+    kind: "push",
+    remote: "staging",
+    channel: "D0SELF",
+    revision: head,
+    stamp: null,
+    threads: [
+      {
+        slug: "beta",
+        file: "01-beta.md",
+        ts: "1.0",
+        // In the order the sync runs them: deletes first.
+        actions: [
+          { type: "delete", index: 3, ts: "1.3", content: null, prior: "Gone reply" },
+          { type: "skip", index: 0, ts: "1.0", content: "Beta OP.", prior: null },
+          { type: "edit", index: 1, ts: "1.1", content: "Beta reply, now revised.", prior: "Beta reply." },
+          { type: "post", index: 2, ts: null, content: "A new reply", prior: null },
+        ],
+      },
+    ],
+    deleted: [],
+    warnings: [],
+    notes: [],
+  };
+  const plan = planJson(new Session(memorySource(demo.raw)), raw, { me: "Test" }) as unknown as Plan;
+  const blob: Blob = (sha, file) => `/api/blob/${sha}/${file}`;
+  const markup = (view: View) =>
+    renderToStaticMarkup(<PlanPane plan={plan} view={view} stale={false} fetching={false} blob={blob} src={src} onRefresh={() => {}} onClose={() => {}} />);
+  const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  /** Each action drawn: its head, and its sides (what Slack has, what would be sent) as `side:op:text`, `null` where
+   * there's none. */
+  const drawn = (h: string) =>
+    h
+      .split('<div class="tvp-action" ')
+      .slice(1)
+      .map((chunk) => ({
+        head: text(/<div class="tvp-action-head">(.*?)<\/div>/.exec(chunk)![1]!),
+        sides: chunk
+          .split(/(?=<div class="tvv-split-empty">|<div class="tvs-pane tvp-side">)/)
+          .slice(1)
+          .map((side) =>
+            side.startsWith('<div class="tvv-split-empty">')
+              ? null
+              : `${/data-side="(\w)"/.exec(side)![1]}:${/data-op="(\w+)"/.exec(side)![1]}:${text(/<div class="tvs-text">([\s\S]*)$/.exec(side)![1]!)}`,
+          ),
+      }));
+
+  it("draws each change with what Slack has beside what would be sent, in message order, unchanged ones folded", () => {
+    const h = markup("slack");
+    expect([text(/<div class="tvp-thread-head">(.*?)<\/div>/.exec(h)![1]!), drawn(h)]).toEqual([
+      "01-beta.md 1.0 3 to send 1 unchanged",
+      [
+        { head: "EDIT [1] 1.1", sides: ["a:edit:Beta reply.", "b:edit:Beta reply, now revised."] },
+        { head: "POST [2]", sides: [null, "b:ins:A new reply"] },
+        { head: "DELETE [3] 1.3", sides: ["a:del:Gone reply", null] },
+      ],
+    ]);
+  });
+
+  it("in the compact view, draws each change as one diff: an edit's changed words, a whole message added or removed", () => {
+    const h = markup("compact");
+    expect([[...h.matchAll(/class="tpv-message tvv-message tvv-msg-(\w+)"/g)].map((m) => m[1]), marks(h)]).toEqual([
+      ["edit", "ins", "del"],
+      [["ins", ", now revised"]],
     ]);
   });
 });

@@ -17,6 +17,22 @@ export const VERSION_VIEW_CSS =
 .tvv-rev-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--tpv-muted); }
 .tvv-sha { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--tpv-fg); }
 .tvv-rev[data-worktree] .tvv-sha { font-style: italic; color: var(--tvx-edit); }
+.tvp-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0 8px; }
+.tvp-stale { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--tvx-edit); color: #ffffff; }
+.tvp-notes { font-size: 12px; color: var(--tpv-muted); padding: 0 0 6px; }
+.tvp-warn { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--tvx-edit); border-radius: 6px; white-space: pre-wrap; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tvp-thread-head { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px 0; }
+.tvp-count { font-size: 12px; color: var(--tpv-muted); }
+.tvp-columns { font-size: 11px; color: var(--tpv-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tvp-action { display: flex; flex-direction: column; gap: 4px; }
+.tvp-action-head { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--tpv-muted); }
+.tvp-type { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; }
+.tvp-type-edit { color: var(--tvx-edit); }
+.tvp-type-post { color: var(--tpv-add-fg); }
+.tvp-type-delete { color: var(--tpv-del-fg); }
+.tvp-type-skip { color: var(--tpv-muted); }
+.tvp-type-react { color: var(--tpv-accent); }
+.tvp-side.tvs-pane { margin: 0; max-width: none; }
 .tvv-rev-msg { font-size: 13px; overflow-wrap: anywhere; }
 .tvv-rev-summary { font-size: 12px; color: var(--tpv-muted); overflow-wrap: anywhere; }
 .tvv-ref { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--tpv-accent); color: var(--tpv-accent); }

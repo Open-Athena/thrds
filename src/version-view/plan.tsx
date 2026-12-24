@@ -1,0 +1,157 @@
+/**
+ * What `push` or `promote` would do, drawn in the viewer's main pane (`specs/viewer-pending-changes.md`, phase 2):
+ * per thread, each action with its `[n]` index, and its sides: what Slack has now on the left, what would be sent on
+ * the right, drawn as the current `view` draws messages (`compact`: one word-level diff, as the history panel draws
+ * a version). Unchanged messages (SKIP) are folded. A plan is a snapshot of Slack and of the files at its revision:
+ * `stale` says the files have moved since, and only `onRefresh` asks again (each plan costs Slack calls).
+ */
+import { useState, type ReactNode } from "react";
+import { revLabel } from "../versions/index.js";
+import { MessageView, msgLabel, type ImageSrc } from "./render.js";
+import { Card, sideData, SlackMessage, type Blob, type Placed } from "./views.js";
+import type { ItemOp, Plan, PlanAction, PlanThread, View } from "./types.js";
+
+/** Each side of an action as the views place messages: `a` is what Slack has, `b` what would be sent. */
+function sides(x: PlanAction): [Placed | null, Placed | null] {
+  const at = (side: "a" | "b", op: ItemOp): Placed | null => {
+    const msg = side === "a" ? x.a : x.b;
+    return msg === null ? null : { msg, side, index: x.index, op, moved: false };
+  };
+  switch (x.type) {
+    case "edit":
+      return [at("a", "edit"), at("b", "edit")];
+    case "post":
+      return [null, at("b", "ins")];
+    case "delete":
+      return [at("a", "del"), null];
+    case "skip":
+      return [null, at("b", "same")];
+    case "react":
+      return [null, null];
+  }
+}
+
+function ActionView({ x, view, plan, blob, src }: { x: PlanAction; view: View; plan: Plan; blob: Blob; src: ImageSrc }): ReactNode {
+  const data = sideData({ sha: plan.revision ?? "", platform: "slack", me: plan.me, emoji: plan.emoji, unicode: plan.unicode, threads: [] }, blob);
+  const [a, b] = sides(x);
+  const draw = (p: Placed | null) =>
+    p === null ? (
+      <div className="tvv-split-empty" />
+    ) : view === "source" || view === "blocks" ? (
+      <Card p={p} view={view} />
+    ) : (
+      <div className="tvs-pane tvp-side">
+        <SlackMessage p={p} data={data} blob={blob} grouped={false} removed={false} />
+      </div>
+    );
+  return (
+    <div className="tvp-action" data-type={x.type}>
+      <div className="tvp-action-head">
+        <span className={`tvp-type tvp-type-${x.type}`}>{x.type.toUpperCase()}</span>
+        <span>{msgLabel(x.index)}</span>
+        {x.ts !== null && <code>{x.ts}</code>}
+        {x.type === "react" && <span>{[...(x.add ?? []).map((n) => `+${n}`), ...(x.remove ?? []).map((n) => `−${n}`)].join(" ")}</span>}
+      </div>
+      {x.type === "react" ? null : view === "compact" ? (
+        x.diff && <MessageView m={x.diff} label={msgLabel(x.index)} side="both" emoji={data.emoji} src={src} />
+      ) : x.type === "skip" ? (
+        draw(b)
+      ) : (
+        <div className="tvx-row">
+          {draw(a)}
+          {draw(b)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThreadPlan({ t, view, plan, blob, src }: { t: PlanThread; view: View; plan: Plan; blob: Blob; src: ImageSrc }): ReactNode {
+  const [all, setAll] = useState(false);
+  const skips = t.actions.filter((x) => x.type === "skip").length;
+  const shown = all ? t.actions : t.actions.filter((x) => x.type !== "skip");
+  return (
+    <section className="tvv-thread tvp-thread">
+      <div className="tvp-thread-head">
+        <b>{t.file ?? t.slug}</b>
+        {t.ts !== null && <code>{t.ts}</code>}
+        <span className="tvp-count">{t.actions.length === skips ? "nothing to send" : `${t.actions.length - skips} to send`}</span>
+        {skips > 0 && (
+          <button type="button" className="tpv-link" onClick={() => setAll(!all)}>
+            {all ? "hide unchanged" : `${skips} unchanged`}
+          </button>
+        )}
+      </div>
+      {shown.length > 0 && (
+        <div className="tvx-rows">
+          {view !== "compact" && (
+            <div className="tvx-row tvp-columns">
+              <span>in Slack now</span>
+              <span>would be sent</span>
+            </div>
+          )}
+          {shown.map((x) => (
+            <ActionView key={`${x.type}:${x.index}`} x={x} view={view} plan={plan} blob={blob} src={src} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PlanPane({
+  plan,
+  view,
+  stale,
+  fetching,
+  blob,
+  src,
+  onRefresh,
+  onClose,
+}: {
+  plan: Plan;
+  view: View;
+  stale: boolean;
+  fetching: boolean;
+  blob: Blob;
+  src: ImageSrc;
+  onRefresh: () => void;
+  onClose: () => void;
+}): ReactNode {
+  const what = plan.kind === "push" ? `push → ${plan.remote}` : `promote ${plan.threads[0]?.slug ?? ""} → ${plan.remote}`;
+  return (
+    <div className="tvp-plan">
+      <div className="tvp-head">
+        <b>{what}</b>
+        <code>{plan.channel}</code>
+        <span>
+          files at <code>{plan.revision === null ? "–" : revLabel(plan.revision)}</code>
+        </span>
+        {stale && <span className="tvp-stale">stale: the files changed since</span>}
+        <span className="tpv-spacer" />
+        <button type="button" className="tpv-btn" disabled={fetching} onClick={onRefresh}>
+          {fetching ? "planning…" : "refresh"}
+        </button>
+        <button type="button" className="tpv-btn" onClick={onClose}>
+          close
+        </button>
+      </div>
+      {plan.notes.length > 0 && (
+        <div className="tvp-notes">
+          {plan.notes.map((n, i) => (
+            <div key={i}>{n}</div>
+          ))}
+        </div>
+      )}
+      {plan.warnings.length > 0 && <div className="tvp-warn">{plan.warnings.join("\n")}</div>}
+      {plan.deleted.length > 0 && (
+        <div className="tvp-warn">
+          {plan.deleted.map((d) => `${d.slug}: the whole thread (${d.ts ?? "–"}); its file is gone`).join("\n")}
+        </div>
+      )}
+      {plan.threads.map((t) => (
+        <ThreadPlan key={t.slug} t={t} view={view} plan={plan} blob={blob} src={src} />
+      ))}
+    </div>
+  );
+}

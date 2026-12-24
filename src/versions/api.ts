@@ -2,6 +2,8 @@
  * The viewer's API responses (`thrds.versions_view`), computed from a `Session`: what the Python server returns for
  * `/api/revisions`, `/api/snapshot/<sha>`, `/api/messages/<sha>`, `/api/diff` and `/api/history`.
  */
+import { parseBlocks } from "./blocks.js";
+import type { Message } from "./diff.js";
 import { emojize } from "./emoji.js";
 import { messagePayload } from "./payload.js";
 import { splitReactions } from "./reactions.js";
@@ -57,6 +59,76 @@ export function messagesJson(session: Session, sha: string, opts: MessagesOption
     if (c !== undefined) unicode[n] = c;
   }
   return { sha, platform, me: opts.me ?? null, emoji: { ...snap.emoji }, unicode, threads };
+}
+
+/** One step of a plan (`slck versions`' `/api/plan`, `thrds.plans`): `ts` the Slack message it acts on, `content`
+ * what would be sent, `prior` what Slack has now (EDIT, DELETE). */
+export interface RawPlanAction {
+  type: "skip" | "edit" | "post" | "delete" | "react";
+  index: number;
+  ts: string | null;
+  content: string | null;
+  prior: string | null;
+  add?: string[];
+  remove?: string[];
+}
+
+/** What `push` (`kind: "push"`, every thread) or `promote` (one thread) would do, computed from the files at
+ * `revision` (`WORKTREE`, with its `stamp`, or `HEAD`'s sha). */
+export interface RawPlan {
+  kind: "push" | "promote";
+  remote: string;
+  channel: string;
+  revision: string | null;
+  stamp: string | null;
+  threads: { slug: string; file: string | null; ts: string | null; actions: RawPlanAction[] }[];
+  deleted: { slug: string; ts: string | null }[];
+  warnings: string[];
+  notes: string[];
+}
+
+const ACTION_ORDER = ["delete", "skip", "edit", "post", "react"];
+
+/**
+ * A plan made drawable. Each action gets its sides as `messagesJson` gives messages (`a`: what Slack has, `b`: what
+ * would be sent; `null` where there's none), and `diff`, the two diffed as `history` diffs a message's versions
+ * (`null` for a REACT). Actions are in message order (the plan lists them in the order the sync runs them: deletes
+ * first). Also, like `messagesJson`, the emoji the messages use: custom ones from the files at the plan's revision.
+ */
+export function planJson(session: Session, plan: RawPlan, opts: MessagesOptions = {}): Record<string, unknown> {
+  const names = new Set<string>();
+  const side = (md: string | null, ts: string | null) => {
+    if (md === null) return null;
+    const [body, reactions] = reactionsOf(md);
+    const payload = messagePayload(body);
+    emojiNames(payload, names);
+    for (const r of reactions) names.add(r.split("::")[0]!);
+    return { md, sender: null, icon: null, ids: ts === null ? [] : [`${plan.remote}:${ts}`], reactions, payload };
+  };
+  const msg = (md: string | null): Message | null => (md === null ? null : { md, blocks: parseBlocks(md), sender: null, icon: null, ids: [] });
+  const threads = plan.threads.map((t) => ({
+    ...t,
+    actions: [...t.actions]
+      .sort((x, y) => x.index - y.index || ACTION_ORDER.indexOf(x.type) - ACTION_ORDER.indexOf(y.type))
+      .map((x) => {
+        // A SKIP's message is the same on both sides.
+        const before = x.type === "skip" ? x.content : x.prior;
+        return {
+          ...x,
+          a: side(before, x.ts),
+          b: side(x.content, x.ts),
+          diff: x.type === "react" ? null : session.differ.messageDiff(msg(before), msg(x.content)),
+        };
+      }),
+  }));
+  let custom: Record<string, string> = {};
+  if (plan.revision !== null && session.revisions().some((r) => r.sha === plan.revision)) custom = { ...session.snapshot(plan.revision).emoji };
+  const unicode: Record<string, string> = {};
+  for (const n of [...names].filter((n) => !Object.hasOwn(custom, n)).sort()) {
+    const c = emojize(n);
+    if (c !== undefined) unicode[n] = c;
+  }
+  return { ...plan, threads, me: opts.me ?? null, emoji: custom, unicode };
 }
 
 /** `/api/revisions`. */

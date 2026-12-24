@@ -5,7 +5,8 @@
  * state is in the URL (`?a&b&t&m&mode&view&ws&merge&pair`); without `b` it follows the newest revision, so the page
  * keeps up while an agent commits. Locally, the newest can be the working tree (`WORKTREE`, labeled `uncommitted`):
  * what `push` is about to send. `merge` and `pair` also persist in localStorage. Where the data comes from is the
- * caller's `Api` (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves.
+ * caller's `Api` (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves. There, the bar's
+ * `plan…` menu shows what `push` or `promote` would do (`plan.tsx`) in place of the diff, until closed.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,6 +17,7 @@ import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
 import { revLabel, WORKTREE } from "../versions/index.js";
 import { PAIR_DEFAULT, type Api } from "./data.js";
+import { PlanPane } from "./plan.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
@@ -25,6 +27,7 @@ import {
   type AlignedMessage,
   type HistoryVersion,
   type Mode,
+  type PlanTarget,
   type Revision,
   type Side,
   type SnapshotDiff,
@@ -401,6 +404,29 @@ function App(): ReactNode {
   useEffect(() => {
     if (stamp !== undefined) void client.invalidateQueries({ predicate: (q) => q.queryKey.includes(WORKTREE) });
   }, [client, stamp]);
+  // Plans: what the server can plan (no token, no plans), and the one asked for, only when asked (Slack calls).
+  const newest = revisions[0];
+  const caps = useQuery({
+    queryKey: ["plan-caps", newest?.sha, newest?.stamp],
+    queryFn: () => api.plans!.caps(),
+    enabled: api.plans !== undefined && newest !== undefined,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const [planTarget, setPlanTarget] = useState<PlanTarget | null>(null);
+  const plan = useQuery({
+    queryKey: ["plan", planTarget?.remote, planTarget?.slug ?? "", pair],
+    queryFn: () => api.plans!.plan(planTarget!, pair),
+    enabled: planTarget !== null,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const planStale = plan.data !== undefined && (plan.data.revision !== newest?.sha || (plan.data.stamp ?? undefined) !== newest?.stamp);
+  const planKey = planTarget === null ? "" : planTarget.slug === undefined ? `push:${planTarget.remote}` : `promote:${planTarget.slug}`;
+  const choosePlan = (key: string) => {
+    const [kind, name] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+    setPlanTarget(key === "" ? null : kind === "push" ? { remote: name } : { remote: "prod", slug: name });
+  };
   const diff = useQuery({
     queryKey: ["diff", a ?? "", bSha, ws, pair],
     queryFn: () => api.diff(a, bSha!, ws, pair),
@@ -478,7 +504,15 @@ function App(): ReactNode {
       defaultBindings: ["v"],
       handler: () => setValues({ view: VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length] }),
     },
-    "history:close": { label: "Close message history", group: "Diff", defaultBindings: ["escape"], handler: () => setValues({ t: undefined, m: null }) },
+    "history:close": {
+      label: "Close message history, or the plan",
+      group: "Diff",
+      defaultBindings: ["escape"],
+      handler: () => {
+        setValues({ t: undefined, m: null });
+        setPlanTarget(null);
+      },
+    },
   });
 
   const bRev = revisions.find((r) => r.sha === d?.b);
@@ -559,12 +593,47 @@ function App(): ReactNode {
                 </Tip>
               ))}
             </span>
+            {caps.data && (caps.data.push.length > 0 || caps.data.promote.length > 0) && (
+              <Tip tip="What push or promote would do now: a dry run against Slack (read-only), asked for once; refresh to ask again.">
+                <select className="tvv-plan-select" value={planKey} onChange={(e) => choosePlan(e.target.value)}>
+                  <option value="">plan…</option>
+                  {caps.data.push.map((r) => (
+                    <option key={`push:${r}`} value={`push:${r}`}>{`push → ${r}`}</option>
+                  ))}
+                  {caps.data.promote.map((slug) => (
+                    <option key={`promote:${slug}`} value={`promote:${slug}`}>{`promote ${slug}`}</option>
+                  ))}
+                </select>
+              </Tip>
+            )}
             {d && <span className="tvv-summary">{d.summary}</span>}
           </div>
           {revs.error && <div className="tpv-error">{revs.error.message}</div>}
           {diff.error && <div className="tpv-error">{diff.error.message}</div>}
           {(msgsA.error ?? msgsB.error) && <div className="tpv-error">{(msgsA.error ?? msgsB.error)!.message}</div>}
-          {!props ? (
+          {planTarget !== null ? (
+            plan.error ? (
+              <div className="tpv-error">
+                {plan.error.message}{" "}
+                <button type="button" className="tpv-btn" onClick={() => setPlanTarget(null)}>
+                  close
+                </button>
+              </div>
+            ) : plan.data ? (
+              <PlanPane
+                plan={plan.data}
+                view={view}
+                stale={planStale}
+                fetching={plan.isFetching}
+                blob={blob}
+                src={srcAt(plan.data.revision ?? "")}
+                onRefresh={() => void plan.refetch()}
+                onClose={() => setPlanTarget(null)}
+              />
+            ) : (
+              <div className="tpv-muted">Planning (a dry run against Slack)…</div>
+            )
+          ) : !props ? (
             <div className="tpv-muted">Loading…</div>
           ) : mode === "lines" ? (
             <Lines a={props.d.a} b={props.d.b} />

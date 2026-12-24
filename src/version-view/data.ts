@@ -7,7 +7,8 @@
  * - `httpApi`: a server computes it and the page fetches JSON (`/api/diff`, …): the hosted Worker, running the same
  *   engine.
  *
- * `blobUrl` is where an image file at a commit loads from (custom emoji, local images).
+ * `blobUrl` is where an image file at a commit loads from (custom emoji, local images). `plans`, locally only, is what
+ * `push` and `promote` would do (`/api/plan`), each asked for on demand: they cost Slack calls.
  *
  * `pair` (removed/added blocks at this word ratio get word highlights) is an engine parameter, so it's part of every
  * call that depends on it; `merge` is display-only (`render.tsx`'s `MergeAt`) and never reaches here.
@@ -17,12 +18,25 @@ import {
   linesJson,
   memorySource,
   messagesJson,
+  planJson,
   revisionsJson,
   Session,
   type RawHistory,
+  type RawPlan,
   type RawRevision,
 } from "../versions/index.js";
-import { EMPTY_TREE, noMessages, type HistoryVersion, type LinesFile, type Messages, type Revisions, type SnapshotDiff } from "./types.js";
+import {
+  EMPTY_TREE,
+  noMessages,
+  type HistoryVersion,
+  type LinesFile,
+  type Messages,
+  type Plan,
+  type PlanCaps,
+  type PlanTarget,
+  type Revisions,
+  type SnapshotDiff,
+} from "./types.js";
 
 export const PAIR_DEFAULT = 0.2;
 
@@ -33,7 +47,25 @@ export interface Api {
   history(sha: string, slug: string, index: number, pair: number): Promise<{ versions: HistoryVersion[] }>;
   messages(sha: string): Promise<Messages>;
   blobUrl(sha: string, file: string): string;
+  plans?: Plans;
 }
+
+/** The pending plans, drawable: absent where there's no working tree or Slack token to plan with. */
+export interface Plans {
+  caps(): Promise<PlanCaps>;
+  plan(target: PlanTarget, pair: number): Promise<Plan>;
+}
+
+/** Where plans come from: a server's `/api/plan`. */
+export interface PlanSource {
+  caps(): Promise<PlanCaps>;
+  plan(target: PlanTarget): Promise<RawPlan>;
+}
+
+export const serverPlans = (base = ""): PlanSource => ({
+  caps: () => getJson(`${base}/api/plan`),
+  plan: ({ remote, slug }) => getJson(`${base}/api/plan?remote=${encodeURIComponent(remote)}${slug === undefined ? "" : `&slug=${encodeURIComponent(slug)}`}`),
+});
 
 /** A server's `/api/blob/<sha>/<file>`. */
 export const serverBlobs =
@@ -68,7 +100,11 @@ export function rawLoader(base = ""): RawLoader {
 /** The viewer's API computed in the page, from the history `load` returns. Each `pair` value gets its own engine
  * session (sessions cache snapshots and diffs); a new history replaces them all. Images load from `blobUrl` (default:
  * the server's `/api/blob`), which may read the history through `raw` (the last one loaded, if any). */
-export function engineApi(load: RawLoader, blobUrl: (sha: string, file: string, raw: Raw | null) => string = serverBlobs()): Api {
+export function engineApi(
+  load: RawLoader,
+  blobUrl: (sha: string, file: string, raw: Raw | null) => string = serverBlobs(),
+  plans?: PlanSource,
+): Api {
   let raw: Raw | null = null;
   let sessions = new Map<number, Session>();
   const refresh = async (): Promise<Raw> => {
@@ -113,6 +149,14 @@ export function engineApi(load: RawLoader, blobUrl: (sha: string, file: string, 
       return messagesJson(s, s.resolve(sha), { me: r.me }) as unknown as Messages;
     },
     blobUrl: (sha, file) => blobUrl(sha, file, raw),
+    plans: plans && {
+      caps: () => plans.caps(),
+      async plan(target, pair) {
+        const p = await plans.plan(target);
+        const r = await current();
+        return planJson(session(r, pair), p, { me: r.me }) as unknown as Plan;
+      },
+    },
   };
 }
 

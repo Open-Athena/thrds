@@ -116,7 +116,7 @@ function SlackBody({ msg, sha, data, blob }: { msg: SnapMessage; sha: string; da
 
 const change = (p: Placed): true | undefined => p.op !== "same" || p.moved || undefined;
 
-function SlackMessage({ p, data, blob, grouped, removed }: { p: Placed; data: SideData; blob: Blob; grouped: boolean; removed: boolean }): ReactNode {
+export function SlackMessage({ p, data, blob, grouped, removed }: { p: Placed; data: SideData; blob: Blob; grouped: boolean; removed: boolean }): ReactNode {
   const name = nameOf(p.msg, data.m.me);
   const time = msgTime(p.msg.ids);
   // The CLI's `[n]` (`push -n`, `promote -n`), on every message: Slack's grouping leaves a run from one sender with no
@@ -211,7 +211,7 @@ export function SlackPane({
   );
 }
 
-function Card({ p, view }: { p: Placed; view: "source" | "blocks" }): ReactNode {
+export function Card({ p, view }: { p: Placed; view: "source" | "blocks" }): ReactNode {
   const sender = p.msg.sender;
   return (
     <div className="tvx-card" data-op={p.op} data-side={p.side} data-change={change(p)}>

@@ -214,3 +214,51 @@ export const VIEWS: View[] = ["compact", "slack", "source", "blocks"];
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 export const noMessages = (sha: string): Messages => ({ sha, platform: null, me: null, emoji: {}, unicode: {}, threads: [] });
+
+/** A plan's step, drawable (`planJson`): its sides (`a`: what Slack has now, `b`: what would be sent) and their diff. */
+export interface PlanAction {
+  type: "skip" | "edit" | "post" | "delete" | "react";
+  index: number;
+  ts: string | null;
+  content: string | null;
+  prior: string | null;
+  add?: string[];
+  remove?: string[];
+  a: SnapMessage | null;
+  b: SnapMessage | null;
+  diff: MessageDiff | null;
+}
+
+export interface PlanThread {
+  slug: string;
+  file: string | null;
+  ts: string | null;
+  actions: PlanAction[];
+}
+
+/** What `push` or `promote` would do (`/api/plan`, through `planJson`), computed from the files at `revision`. */
+export interface Plan {
+  kind: "push" | "promote";
+  remote: string;
+  channel: string;
+  revision: string | null;
+  stamp: string | null;
+  threads: PlanThread[];
+  deleted: { slug: string; ts: string | null }[];
+  warnings: string[];
+  notes: string[];
+  me: string | null;
+  emoji: Record<string, string>;
+  unicode: Record<string, string>;
+}
+
+/** What a plan can be asked for: `push` to a staging-role remote, or `promote` of a thread with a target. */
+export interface PlanCaps {
+  push: string[];
+  promote: string[];
+}
+
+export interface PlanTarget {
+  remote: string;
+  slug?: string;
+}
