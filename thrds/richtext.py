@@ -203,6 +203,10 @@ def _list(el: dict) -> str:
 
     A ``checklist`` list's items read back as ``- [ ]`` / ``- [x]`` (their ``checked``), and an ordered list numbers
     from its ``offset`` + 1.
+
+    An item's trailing spaces come off (the composer leaves one after ``example.dev `` typed that way): the lists
+    `push` sends can't carry them (their items are trimmed, as Markdown trims a paragraph), so a file holding one
+    would never match Slack's copy after the next `push` of that message.
     """
     ordered = el.get('style') == 'ordered'
     checklist = el.get('checklist', False)
@@ -214,7 +218,8 @@ def _list(el: dict) -> str:
             marker += '[x] ' if item.get('checked') else '[ ] '
             if item.get('checked'):
                 item = _unstrike(item)
-        lines.append(f'{pad}{marker}{_section(item)}')
+        text = _section(item).rstrip(' \t')
+        lines.append(f'{pad}{marker}{text}')
     return '\n'.join(lines)
 
 

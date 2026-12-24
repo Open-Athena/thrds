@@ -2,7 +2,11 @@
 
 ## Status
 
-Proposed 2026-12-23, from another session, while the user revised a real Slack draft (staged in a self-DM). Not started. It builds on `specs/viewer-pending-changes.md` Phase 1 (the working tree as an `uncommitted` revision), which looked live in the viewer when this was written.
+Proposed 2026-12-23, from another session, while the user revised a real Slack draft (staged in a self-DM). It builds on `specs/done/viewer-pending-changes.md` (the working tree as an `uncommitted` revision, and the pending plans in the page).
+
+- The trailing-whitespace fix: done.
+- Phase 1 (mentions by name): not started.
+- Phase 2 (editing): not started.
 
 ## Context
 
@@ -36,9 +40,13 @@ Editing writes the session's thread files in the working tree, the same files a 
 - **Who can edit:** binding to `127.0.0.1` (the default) allows edits. With `-H <other address>`, edits are off unless `-E/--edit` is passed, since anyone who can reach the port could then write the files.
 - **Tests:** `PUT` with a stale `base` returns 409 and leaves the file untouched; a split, a join and a move each produce the exact file text expected (golden strings); the `uncommitted` revision appears after a save.
 
-### Small fix found on the way: trailing whitespace round-trip
+### Small fix found on the way: trailing whitespace round-trip (done)
 
-`pull` brought in a list item that the user had typed in Slack with a trailing space (`- example.dev `). `push` sent it back, and Slack stored it without the space ("Slack's stored copy differs from what was sent"). From then on, `diff` reported `changed locally — push sends it` until the space was deleted by hand. It's the same class as `pull-fence-normalization`: strip trailing whitespace per line when ingesting from Slack, or compare without it, so a pull → push round trip with no edits ends with `diff` clean. Test: a fake pulled message with trailing spaces gives a clean `diff` after push.
+`pull` brought in a list item that the user had typed in Slack with a trailing space (`- example.dev `). `push` sent it back, and Slack stored it without the space ("Slack's stored copy differs from what was sent"). From then on, `diff` reported `changed locally — push sends it` until the space was deleted by hand.
+
+The space was dropped by thrds, not Slack: `message_payload` sends a message with a list as `rich_text`, and its list items are trimmed (as Markdown trims a paragraph), while every other line keeps its trailing spaces as written. So the fix trims exactly what the writer trims, on read: a `rich_text_list` item's trailing spaces (`thrds.richtext._list`). Stripping every line on read would have started the same loop for a paragraph whose trailing space round-trips today. Test: a composer list with `example.dev ` adopts as `- example.dev`, an edit elsewhere in the message pushes with no stored-copy note, and `diff` and `push -n` are clean after (`tests/test_self_dm_staging.py`).
+
+A file that already holds such a space (from an earlier pull, or an editor) still differs from Slack's copy after a push of that message; deleting the space by hand settles it, as before.
 
 ## Out of scope
 

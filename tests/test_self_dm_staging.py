@@ -193,6 +193,30 @@ def test_push_after_adopting_a_composer_list_plans_nothing(ws, tmp_path, monkeyp
     assert _lines(_run('push', '-n')) == ['pushed to staging (dry-run): channel=D0SELF', f'  launch: {root}']
 
 
+def test_a_trailing_space_inside_a_composer_list_round_trips(ws, tmp_path, monkeypatch):
+    """A list item typed with a trailing space (`example.dev `): the list `push` sends can't carry it (its items are
+    trimmed), so the file mustn't either, or after the first `push` that re-sends the message, Slack's copy never
+    matches the file again (`diff` says "changed locally" forever, and every `push` re-edits it)."""
+    root = ws.add(SELF_DM, 'OP')
+    reply = ws.add(SELF_DM, 'Hosts:\n\n• example.dev \n• example.org', thread_ts=root)
+    ws.channels[SELF_DM][reply]['blocks'] = [{'type': 'rich_text', 'elements': [
+        {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'Hosts:\n\n'}]},
+        {'type': 'rich_text_list', 'style': 'bullet', 'indent': 0, 'border': 0, 'elements': [
+            {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'example.dev '}]},
+            {'type': 'rich_text_section', 'elements': [{'type': 'text', 'text': 'example.org'}]},
+        ]},
+    ]}]
+    _run('init', '-G', '-f', _link(SELF_DM, root), 'launch')
+    monkeypatch.chdir(tmp_path / 'slck' / 'launch')
+    assert Path('01-launch.md').read_text() == 'OP\n\n+++\n\nHosts:\n\n- example.dev\n- example.org\n'
+    # An edit elsewhere in the message, so `push` re-sends the list.
+    Path('01-launch.md').write_text(Path('01-launch.md').read_text().replace('Hosts:', 'The hosts:'))
+    assert _lines(_run('push')) == ['pushed to staging: channel=D0SELF', f'  launch: {root}', '    edit [1]']
+    diff = _run('diff')
+    assert (diff.stdout, diff.stderr) == ('', '')
+    assert _lines(_run('push', '-n')) == ['pushed to staging (dry-run): channel=D0SELF', f'  launch: {root}']
+
+
 def test_push_posts_an_added_reply(drafted, ws):
     root, _, _ = drafted
     Path('01-launch.md').write_text(DRAFT_FILE + '\n+++\n\nReply three\n')
