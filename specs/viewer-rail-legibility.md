@@ -71,9 +71,20 @@ An entry whose diff changes no message (no thread or message added, removed, edi
 
 `adopt --staging` records the root's ts only. `push` and `pull` should keep `remotes.staging.msg_ts` for adopted threads as they do for threads they posted: every message's ts, in order, from what they just read or wrote. The engine already pairs by `msg_ts` (`session.ts`'s `ids`), so a rewrite of the same Slack message then reads "[1] edited", and with this spec's titles "Pulled from Slack: [1] edited, [5] added".
 
+## Built (phase 1, `ts` c235cc0)
+
+As designed above, with these settled while building it:
+
+- **A push's changes are what it sent.** A push commit usually carries only `thrds.yml` (the edits were committed before it), so against its parent it reads "no content changes". The timeline gives a push `since`: the last sync with its target along its first-parent line (a `push` or `pull` of it, or an `adopt`), or the empty tree for a first push, and takes its `changes` against that. Clicking it compares with `since` too, so the title and the diff agree; the header says "vs. the last sync with staging" ("vs. nothing (the first push sent it all)" for a first). `Session.resolve` takes the empty tree for this.
+- **Rewrites.** A message removed and one added at the same place read as one `rewrite` ("[1] rewritten").
+- **Snippets** are an edit's first added run (a removal's when it only removes), with ~20 characters of unchanged words either side: "Weekly usage: 1,**345** GPU-hours across 57…".
+- **Bookkeeping** is a version that changed no message and isn't an event in Slack: `push`, `pull`, `promote`, `adopt`, `archive`, `drop`, `reopen` and `capture` always show (a promote changes only state, and is the thread's posting). `fetch` records (snapshots of what Slack showed, merged by `pull`) always hide: the pull says what they brought. Its title uses a dash: "Edited — digest: state – → draft".
+- **The gist branch** ("gist ✓") came into phase 1: the response names the gist mirror's remote (`thrds.yml`'s `gist_remote`, default `g`, when there's a `gist_id`). "N versions behind" and "staging matches / differs" stay in phase 2.
+- **Kind badges** are lower case now ("to Slack · staging"), not upper.
+
 ## Phases
 
-1. **Viewer (`ts`)**: titles, snippets, kind badges and tips, `HEAD`/`upstream` dropped, the working tree's label and whitespace-only state, bookkeeping hidden, the header and hint, times on hover. The timeline API gains, per revision, its change list (structured, beside `summary`) and whether its trees differ beyond whitespace.
+1. **Viewer (`ts`)**, done: titles, snippets, kind badges and tips, `HEAD`/`upstream` dropped, the working tree's label and whitespace-only state, bookkeeping hidden, the header and hint, times on hover. The timeline API gains, per revision, its change list (structured, beside `summary`) and whether its trees differ beyond whitespace.
 2. **Sync state (`ts` + `py`)**: `gist ✓` / "N behind", "staging matches / differs". `slck versions`' `/api/revisions` adds the gist remote's name and the `staging` / `prod` refs' shas (even when outside HEAD's history).
 3. **Adopted threads' `msg_ts` (`py`)**: `push` / `pull` record them; a test that a pulled rewrite of an adopted thread's reply reads as an edit.
 
