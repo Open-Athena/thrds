@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from thrds.versions import WORKTREE, Session, VersionsError, engine, raw_json, resolve, revisions, worktree
+from thrds.versions import WORKTREE, Session, VersionsError, engine, raw_etag, raw_json, raw_revisions, resolve, revisions, worktree
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -226,6 +226,40 @@ def test_raw_adds_the_working_tree_when_it_differs_from_head(tmp_path):
         '01-alpha.md': ALPHA_V2, '03-gamma.md': 'Gamma OP.\n',
     }
     assert sorted(raw['blobs']) == sorted({o for t in raw['trees'].values() for o in t.values()})
+
+
+def test_raw_sends_the_tracking_refs_and_the_snapshots_outside_the_history(tmp_path):
+    """A staging snapshot is a commit of its own (`commit-tree`, thread files only), not in ``HEAD``'s history: its
+    tree goes with the history so the page can compare it with the newest version. Its ref moving changes the ETag,
+    though no commit did."""
+    r = Repo(tmp_path)
+    r.commit('thrds: init', {'thrds.yml': _threads({'alpha': {'state': 'draft'}}), '01-alpha.md': ALPHA})
+    r.commit('edit alpha', {'01-alpha.md': ALPHA_V2})
+    blob = _git(r.d, 'hash-object', '-w', '01-alpha.md').strip()
+    tree = subprocess.run(
+        ['git', 'mktree'], cwd=r.d, input=f'100644 blob {blob}\t01-alpha.md\n', check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    snap = _git(r.d, 'commit-tree', tree, '-p', r.shas[0], '-m', 'staging').strip()
+    _git(r.d, 'update-ref', 'refs/remotes/staging', snap)
+    _git(r.d, 'update-ref', 'refs/remotes/prod', r.shas[0])
+    _git(r.d, 'update-ref', 'refs/remotes/g/main', r.shas[0])
+    time = lambda sha: int(_git(r.d, 'show', '-s', '--format=%ct', sha))
+    with closing(Session(r.d)) as s:
+        raw = raw_json(s, 'demo')
+        revs = raw_revisions(s)
+        before = raw_etag('demo', s, revs)
+        _git(r.d, 'update-ref', 'refs/remotes/staging', r.shas[1])
+        after = raw_etag('demo', s, revs)
+    assert (raw['remotes'], sorted(raw['trees']), raw['trees'][snap], before != after) == (
+        {
+            'g/main': {'sha': r.shas[0], 'time': time(r.shas[0])},
+            'prod': {'sha': r.shas[0], 'time': time(r.shas[0])},
+            'staging': {'sha': snap, 'time': time(snap)},
+        },
+        sorted([*r.shas, snap]),
+        {'01-alpha.md': _git(r.d, 'rev-parse', 'HEAD:01-alpha.md').strip()},
+        True,
+    )
 
 
 def test_the_working_tree_stamp_follows_its_files(tmp_path):

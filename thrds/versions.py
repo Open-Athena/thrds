@@ -280,10 +280,37 @@ def worktree(session: Session, head: str) -> Worktree | None:
     )
 
 
-def raw_etag(name: str, session: Session, revs: list[dict], wt: Worktree | None = None) -> str:
-    """What `raw_json` is a function of: the commits and their refs (trees and blobs follow from the shas), and the
-    working tree's files (`Worktree.stamp`)."""
-    key = json.dumps([name, session.doc_hint, revs, wt and wt.stamp], sort_keys=True).encode()
+#: The tracking remotes whose snapshots `raw_json` sends (`thrds.tracking`'s ``STAGING`` and ``PROD``): the page
+#: compares the newest version with each.
+SNAPSHOT_REMOTES = ('staging', 'prod')
+
+
+def raw_remotes(session: Session) -> dict[str, dict]:
+    """The tracking refs (``refs/remotes/<name>``: ``staging``, ``prod``, the gist mirror's ``<remote>/<branch>``),
+    each's commit and its committer time, whether or not ``HEAD``'s history has it: the engine's ``Source.remotes``.
+    """
+    out: dict[str, dict] = {}
+    fmt = '--format=%(objectname) %(committerdate:unix) %(refname)'
+    for line in _git(session.repo, 'for-each-ref', fmt, 'refs/remotes').splitlines():
+        sha, time, ref = line.split(' ', 2)
+        name = ref[len('refs/remotes/'):]
+        if name.endswith('/HEAD') or not time:
+            continue
+        out[name] = {'sha': sha, 'time': int(time)}
+    return out
+
+
+def raw_etag(
+    name: str,
+    session: Session,
+    revs: list[dict],
+    wt: Worktree | None = None,
+    remotes: dict[str, dict] | None = None,
+) -> str:
+    """What `raw_json` is a function of: the commits and their refs (trees and blobs follow from the shas), the
+    working tree's files (`Worktree.stamp`), and the tracking refs (`raw_remotes`), which move outside the history."""
+    remotes = raw_remotes(session) if remotes is None else remotes
+    key = json.dumps([name, session.doc_hint, revs, wt and wt.stamp, remotes], sort_keys=True).encode()
     return f'"{hashlib.sha1(key).hexdigest()}"'
 
 
@@ -292,10 +319,17 @@ def _text(data: bytes) -> str:
     return data.decode('latin-1') if b'\0' in data else data.decode('utf-8', errors='replace')
 
 
-def raw_json(session: Session, name: str, revs: list[dict] | None = None, wt: Worktree | None = None) -> dict:
+def raw_json(
+    session: Session,
+    name: str,
+    revs: list[dict] | None = None,
+    wt: Worktree | None = None,
+    remotes: dict[str, dict] | None = None,
+) -> dict:
     """The session's history as the engine reads it (``memorySource``): ``revisions`` (`raw_revisions`), ``trees``
-    (commit sha → file name → blob id) and ``blobs`` (blob id → text), plus ``session``, ``me`` (the repo's git
-    ``user.name``) and ``docHint``.
+    (commit sha → file name → blob id) and ``blobs`` (blob id → text), ``remotes`` (`raw_remotes`; the
+    `SNAPSHOT_REMOTES`' trees are in ``trees`` too, in or out of the history), plus ``session``, ``me`` (the repo's
+    git ``user.name``) and ``docHint``.
 
     With ``wt`` (`worktree`), the working tree comes first, as revision `WORKTREE`: its parent is ``HEAD``, its
     message ``uncommitted changes``, and its ``stamp`` the `Worktree`'s, which the page keys its caches on.
@@ -313,13 +347,17 @@ def raw_json(session: Session, name: str, revs: list[dict] | None = None, wt: Wo
             'message': 'uncommitted changes', 'refs': [], 'stamp': wt.stamp,
         }, *revs]
         trees = {WORKTREE: wt.tree, **trees}
+    remotes = raw_remotes(session) if remotes is None else remotes
+    for r in SNAPSHOT_REMOTES:
+        if r in remotes and remotes[r]['sha'] not in trees:
+            trees[remotes[r]['sha']] = session.git.tree(remotes[r]['sha'])
     for tree in trees.values():
         for oid in tree.values():
             if oid not in blobs:
                 blobs[oid] = _text(session.git.blob(oid))
     return {
         'session': name, 'me': me, 'docHint': session.doc_hint,
-        'revisions': revs, 'trees': trees, 'blobs': blobs,
+        'revisions': revs, 'trees': trees, 'blobs': blobs, 'remotes': remotes,
     }
 
 

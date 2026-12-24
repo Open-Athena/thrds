@@ -161,8 +161,10 @@ def test_raw_is_the_history_the_page_computes_from_and_polls_as_304s(repo, serve
     raw = json.loads(body)
     shas = repo.shas
     assert (status, cache, sorted(raw), raw['session']) == (
-        200, 'no-cache', ['blobs', 'docHint', 'me', 'revisions', 'session', 'trees'], 'demo',
+        200, 'no-cache', ['blobs', 'docHint', 'me', 'remotes', 'revisions', 'session', 'trees'], 'demo',
     )
+    # The staging snapshot is in the history here (`build_demo` points the ref at a commit), so it adds no tree.
+    assert raw['remotes'] == {'staging': {'sha': shas[2], 'time': raw['revisions'][3]['time']}}
     assert [(r['sha'], r['parent'], r['message'], r['refs']) for r in raw['revisions']] == [
         (shas[5], shas[4], 'rename alpha', ['HEAD']),
         (shas[4], shas[3], 'thrds: promote alpha', []),

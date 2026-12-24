@@ -46,6 +46,7 @@ from ..versions import (
     is_session_file,
     raw_etag,
     raw_json,
+    raw_remotes,
     raw_revisions,
     resolve,
     worktree,
@@ -142,14 +143,15 @@ def make_handler(
             if route == "raw":
                 revs = raw_revisions(session)
                 wt = worktree(session, revs[0]["sha"]) if revs else None
-                etag = raw_etag(name, session, revs, wt)
+                remotes = raw_remotes(session)
+                etag = raw_etag(name, session, revs, wt, remotes)
                 if self.headers.get("If-None-Match") == etag:
                     self.send_response(304)
                     self.send_header("ETag", etag)
                     self.send_header("Cache-Control", "no-cache")
                     self.end_headers()
                     return
-                body = json.dumps(raw_json(session, name, revs, wt), ensure_ascii=False).encode()
+                body = json.dumps(raw_json(session, name, revs, wt, remotes), ensure_ascii=False).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))

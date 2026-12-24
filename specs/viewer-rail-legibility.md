@@ -81,13 +81,20 @@ As designed above, with these settled while building it:
 - **Whitespace only** is a version that changed no message whose files differ only in whitespace, compared as text: a trailing space the parser drops before the diff sees it counts too (on a real session, one read "Local edits: no message changes"). The working tree reads "Whitespace only", a commit "Edited — whitespace only".
 - **The header's change line** shows only when the comparison isn't the rail's own pick (the selected entry's title says it then), in the rail's wording.
 - **Bookkeeping** is a version that changed no message and isn't an event in Slack: `push`, `pull`, `promote`, `adopt`, `archive`, `drop`, `reopen` and `capture` always show (a promote changes only state, and is the thread's posting). `fetch` records (snapshots of what Slack showed, merged by `pull`) always hide: the pull says what they brought. Its title uses a dash: "Edited — digest: state – → draft".
-- **The gist branch** ("gist ✓") came into phase 1: the response names the gist mirror's remote (`thrds.yml`'s `gist_remote`, default `g`, when there's a `gist_id`). "N versions behind" and "staging matches / differs" stay in phase 2.
+- **The gist branch** ("gist ✓") came into phase 1: the response names the gist mirror's remote (`thrds.yml`'s `gist_remote`, default `g`, when there's a `gist_id`). "N versions behind" and "staging matches / differs" came in phase 2.
 - **Kind badges** are lower case now ("to Slack · staging"), not upper.
+
+## Built (phase 2, `ts` 81105fb)
+
+- **The data.** `/api/raw` sends `remotes`: each tracking ref (`refs/remotes/<name>`) with its commit and committer time, in or out of `HEAD`'s history, and `staging`'s and `prod`'s trees in `trees`. Its ETag covers them, since a fetch can move a snapshot ref with no new commit. The engine's `Session.sync()` (`/api/revisions`' `sync`) computes the rest; Python serves only the refs.
+- **Comparing with a snapshot.** A snapshot holds only thread files (no `thrds.yml`, no images), and often isn't in `HEAD`'s history. So the comparison base is the newest version's tree (the working tree's, if it differs) with the snapshot's copy of each thread the remote holds swapped in, or that thread's file removed when the remote hasn't got it. Staging holds the unposted threads (`draft`, `ready`), prod the posted; a posted thread's frozen copy in staging isn't compared. The newest `thrds.yml` pairs messages by `msg_ts`, as a push would: the snapshot and its `msg_ts` are written by the same push or pull, so their counts agree.
+- **The head line**: "staging matches · prod differs: [0] edited · gist: 1 version behind", each item with a tip: what the remote is, when thrds last saw it change (the snapshot commit's time: a snapshot only moves when its content does), and that a push would send the changes. Nothing for a gist with the newest commit: its entry's "gist ✓" says so. "gist: not in this history" when its branch isn't on `HEAD`'s first-parent line.
+- **Not done**: clicking "staging differs" to see that diff in the main pane (the comparison base isn't a commit the URL can name).
 
 ## Phases
 
 1. **Viewer (`ts`)**, done: titles, snippets, kind badges and tips, `HEAD`/`upstream` dropped, the working tree's label and whitespace-only state, bookkeeping hidden, the header and hint, times on hover. The timeline API gains, per revision, its change list (structured, beside `summary`) and whether its trees differ beyond whitespace.
-2. **Sync state (`ts` + `py`)**: `gist ✓` / "N behind", "staging matches / differs". `slck versions`' `/api/revisions` adds the gist remote's name and the `staging` / `prod` refs' shas (even when outside HEAD's history).
+2. **Sync state (`ts` + `py`)**, done: `gist ✓` / "N behind", "staging matches / differs". `slck versions`' `/api/revisions` adds the gist remote's name and the `staging` / `prod` refs' shas (even when outside HEAD's history).
 3. **Adopted threads' `msg_ts` (`py`)**: `push` / `pull` record them; a test that a pulled rewrite of an adopted thread's reply reads as an edit.
 
 Tests per phase: the rail read back as text (badges, title, snippet per entry), as `plan-view.test.tsx` reads threads; the engine's change list in `spec.test.ts`; phase 3 in `test_versions.py` with `build_demo`-style sessions.
