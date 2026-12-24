@@ -126,6 +126,8 @@ export function revTitle(r: Revision): string {
   if (c.bookkeeping) {
     if (c.wsOnly) return `${action} — whitespace only`;
     if (r.kind === "push") return `${action}: nothing new`;
+    // A pull that only recorded what Slack showed (message ids, names) says why it's there.
+    if (r.kind === "pull") return `${action}: no message changes`;
     if (EVENTS.has(r.kind)) return action;
     return r.summary === "no content changes" ? `${action} — no message changes` : `${action} — ${r.summary}`;
   }
@@ -178,6 +180,9 @@ export function syncItems(sync: Sync): { label: string; tip: string; differs: bo
   const out = sync.remotes.map(({ name, time, changes }) => {
     const [who, what, push] = HOLDS_WORDS[name];
     const seen = `as thrds last saw it change (${when(time)})`;
+    if (changes.wsOnly) {
+      return { label: `${name}: spacing differs`, tip: `${who} showed ${what} with different spacing (a trailing space, say) and nothing else changed, ${seen}.`, differs: true };
+    }
     return changes.bookkeeping
       ? { label: `${name} matches`, tip: `${who} shows ${what} as they are here, ${seen}.`, differs: false }
       : { label: `${name} differs: ${changeList(changes)}`, tip: `${who} showed ${what} differently, ${seen}: ${push} would send these changes.`, differs: true };

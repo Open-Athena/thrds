@@ -9,7 +9,7 @@ import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
 import { commitKind, EMPTY_TREE, memorySource, messagesJson, renderText, revisionsJson, revLabel, Session, WORKTREE, type Changes, type RawHistory } from "../../src/versions/index.js";
-import { DOC_V2, draftCommits, draftSession, draftWorktree, history, remoteSha, shaOf, T0 } from "./history.js";
+import { DOC_V2, draftCommits, draftSession, history, remoteSha, shaOf, T0 } from "./history.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -471,9 +471,8 @@ describe("sync state (the rail's head)", () => {
   const sync = (raw: RawHistory) => new Session(memorySource(raw)).sync();
 
   it("staging matches when the newest version's drafts are what it last showed; the gist is a commit behind", () => {
-    expect(sync(history(draftCommits, draftWorktree, { staging: 6, "g/main": 5 }))).toEqual({
+    expect(sync(history(draftCommits, undefined, { staging: 6, "g/main": 5 }))).toEqual({
       gist: { ref: "g/main", behind: 1 },
-      // The working tree's doubled space isn't a change.
       remotes: [{ name: "staging", sha: shaOf(6), time: T0 + 6 * 3600, changes: { ...none, bookkeeping: true } }],
     });
   });
@@ -493,6 +492,13 @@ describe("sync state (the rail's head)", () => {
         },
       ],
     });
+  });
+
+  it("a snapshot that differs only in spacing (a trailing space the parser drops) still matches, spacing aside", () => {
+    const commits = draftCommits.slice(0, 6).map((c) => ({ ...c, refs: [] }));
+    expect(sync(history(commits, undefined, { staging: { "01-digest.md": DOC_V2.replace("57 jobs.", "57 jobs. ") } })).remotes.map((r) => r.changes)).toEqual([
+      { ...none, bookkeeping: true, wsOnly: true },
+    ]);
   });
 
   it("each remote compares only the threads it holds: staging the drafts, prod the posted", () => {

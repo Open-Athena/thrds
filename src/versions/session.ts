@@ -69,7 +69,8 @@ export interface RemoteSync {
   /** When thrds last saw it change (the snapshot commit's time). */
   time: number;
   /** The newest version's changes to the threads the remote holds (drafts for `staging`, posted ones for `prod`)
-   * since then: what a push would send. `bookkeeping` when they match. */
+   * since then: what a push would send. `bookkeeping` when they match, `wsOnly` too when their files differ in
+   * spacing alone. */
   changes: Changes;
 }
 
@@ -514,7 +515,10 @@ export class Session {
         }
         const key = `${name}@${remote.sha}:${newest.sha}`;
         this.extra.set(key, base);
-        out.push({ name, sha: remote.sha, time: remote.time, changes: changesOf(this.diff(key, newest.sha), users) });
+        const changes = changesOf(this.diff(key, newest.sha), users);
+        // A trailing space the parser drops is no change to the diff, but the CLI's `diff` sees it.
+        if (changes.bookkeeping && this.spacingOnly(key, newest.sha)) changes.wsOnly = true;
+        out.push({ name, sha: remote.sha, time: remote.time, changes });
       }
     }
     return { gist, remotes: out };

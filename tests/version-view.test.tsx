@@ -512,7 +512,8 @@ describe("the rail", () => {
     };
     const head = /<div class="tvv-hint tvv-sync">([\s\S]*?)<\/div>/.exec(renderToStaticMarkup(<Rail {...railProps} sync={sync} />))?.[1]?.replace(/<[^>]+>/g, "");
     const seen = `as thrds last saw it change (${when(t)})`;
-    expect([head, syncItems(sync), syncItems({ gist: { ref: "g/main", behind: null }, remotes: [] }).map((x) => x.label), syncItems({ gist: { ref: "g/main", behind: 0 }, remotes: [] })]).toEqual([
+    const spacing = syncItems({ gist: null, remotes: [{ name: "staging", sha: "s", time: t, changes: { ...none, bookkeeping: true, wsOnly: true } }] });
+    expect([head, syncItems(sync), syncItems({ gist: { ref: "g/main", behind: null }, remotes: [] }).map((x) => x.label), syncItems({ gist: { ref: "g/main", behind: 0 }, remotes: [] }), spacing]).toEqual([
       "staging matches · prod differs: [0] edited · gist: 2 versions behind",
       [
         { label: "staging matches", tip: `Staging (your self-DM, or a private channel) shows the drafts as they are here, ${seen}.`, differs: false },
@@ -522,16 +523,19 @@ describe("the rail", () => {
       ["gist: not in this history"],
       // Up to date: the newest entry's "gist ✓" says so.
       [],
+      [{ label: "staging: spacing differs", tip: `Staging (your self-DM, or a private channel) showed the drafts with different spacing (a trailing space, say) and nothing else changed, ${seen}.`, differs: true }],
     ]);
   });
 
   it("says what a push is compared with: the last sync with its target, or nothing for the first", () => {
     const push = (since: string | undefined) => ({ ...revisions.find((r) => r.sha === shaOf(5))!, since });
-    expect([baseWords(push(shaOf(3))), baseWords(push(EMPTY_TREE)), baseWords(push(undefined)), revTitle({ ...push(shaOf(3)), changes: { ...push(shaOf(3)).changes!, messages: [], bookkeeping: true } })]).toEqual([
+    const pull = revisions.find((r) => r.kind === "pull")!;
+    expect([baseWords(push(shaOf(3))), baseWords(push(EMPTY_TREE)), baseWords(push(undefined)), revTitle({ ...push(shaOf(3)), changes: { ...push(shaOf(3)).changes!, messages: [], bookkeeping: true } }), revTitle({ ...pull, changes: { ...pull.changes!, messages: [], bookkeeping: true } })]).toEqual([
       "the last sync with staging",
       "nothing (the first push sent it all)",
       "the version before",
       "Sent to staging: nothing new",
+      "Pulled from Slack: no message changes",
     ]);
   });
 });
