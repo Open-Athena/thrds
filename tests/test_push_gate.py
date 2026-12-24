@@ -62,6 +62,9 @@ class PushSpy:
     def adopt_new_staging_threads(self, state, session_dir):
         return []
 
+    def record_staging_msg_ts(self, state) -> None:
+        """The staging reads here return threads, not Slack's messages: no ts to record."""
+
     def sync_threads_staging(self, threads, state, dry_run=False, filenames=None, remote=None, **kw):
         self.synced.append([t.slug for t in threads])
         self.synced_remotes.append(remote.name if remote is not None else None)

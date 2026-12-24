@@ -709,6 +709,9 @@ class SlackClient:
         # Every message's reactions as last read (ts → Slack's `reactions`), for `pull` to record others' (§2 of
         # `specs/reactions.md`); reads fill it, nothing writes state from here.
         self.observed_reactions: dict[str, list[dict]] = {}
+        # Each thread's own messages' ts, in order, as last read (root ts → ts list): `record_staging_msg_ts` copies
+        # them into the staging pointers.
+        self.read_own_ts: dict[str, list[str]] = {}
         # Set while a staging thread is read or synced (`_staging_controls`): `slck watch`'s controls there aren't
         # the draft's. `_command_bot` is the app's bot user (`SessionState.bot_user`), whose mention starts a command.
         self._controls: bool = False
@@ -2724,6 +2727,8 @@ class SlackClient:
                 )
                 if not dry_run:
                     entry.pointer(remote.name).ts = op_ts
+                    # Every message's ts, in order, as prod keeps them: the version viewer pairs messages by them.
+                    entry.pointer(remote.name).msg_ts = list(sync_result.message_ids) or None
                     # The OP's body may have been SKIPped (unchanged) while its
                     # chrome drifted — e.g. the thread got promoted since the
                     # last push, so a `✓ posted` link is now due.
@@ -3041,10 +3046,19 @@ class SlackClient:
             "ts": thread_ts,
         }, method="GET")
         self._observe_reactions(result.get("messages", []))
-        return [
-            self._raw_to_doc_message(m) for m in result.get("messages", [])
-            if not is_command(m, self._command_bot)
-        ]
+        kept = [m for m in result.get("messages", []) if not is_command(m, self._command_bot)]
+        out = [self._raw_to_doc_message(m) for m in kept]
+        self.read_own_ts[thread_ts] = [m["ts"] for m, d in zip(kept, out) if d.author is None]
+        return out
+
+    def record_staging_msg_ts(self, state: SessionState) -> None:
+        """Each staging thread this client read: its own messages' ts, in order, into its staging pointer's
+        ``msg_ts`` (what `pull` and `adopt -s` read, as a push records what it wrote). The version viewer pairs a
+        thread's messages by them, so a reply rewritten in Slack reads as an edit of that reply."""
+        for entry in state.threads.values():
+            p = entry.remotes.get(STAGING)
+            if p is not None and p.ts is not None and p.ts in self.read_own_ts:
+                p.msg_ts = list(self.read_own_ts[p.ts]) or None
 
     def _reverse_cross_refs(
         self,

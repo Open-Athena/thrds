@@ -72,6 +72,9 @@ class SyncSpy:
     def adopt_new_staging_threads(self, state, session_dir):
         return []
 
+    def record_staging_msg_ts(self, state) -> None:
+        """The staging reads here return threads, not Slack's messages: no ts to record."""
+
 
 @pytest.fixture
 def spy(monkeypatch):

@@ -6,8 +6,10 @@ say exactly which messages a verb wrote to.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,7 @@ from thrds import SessionState, ThreadEntry
 from thrds.cli import SLACK_TOKEN_ENV, cli
 from thrds.slack import display_name
 from thrds.state import RemotePointer
+from thrds.versions import Session as VersionsSession, engine, raw_json
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -111,13 +114,13 @@ def test_init_staging_dm_needs_a_user_token(ws, tmp_path):
 
 
 def test_init_from_reads_a_hand_draft_into_a_session(ws, tmp_path):
-    root, _, _ = _draft(ws)
+    root, one, two = _draft(ws)
     result = _run('init', '-G', '-f', _link(SELF_DM, root), 'launch')
     session = tmp_path / 'slck' / 'launch'
     assert (session / '01-launch.md').read_text() == DRAFT_FILE
     state = SessionState.load(session)
     assert (state.staging_channel, state.staging_kind, state.doc_path, state.session_slug) == (SELF_DM, 'dm', None, 'launch')
-    assert state.threads == {'launch': ThreadEntry(remotes={'staging': RemotePointer(ts=root, adopted=True)})}
+    assert state.threads == {'launch': ThreadEntry(remotes={'staging': RemotePointer(ts=root, msg_ts=[root, one, two], adopted=True)})}
     assert ws.writes() == []
     assert [re.sub(r'session \S+ at \S+', 'session <id> at <dir>', line) for line in _lines(result)] == [
         'staging: initialized (1 file)',
@@ -334,6 +337,35 @@ def test_pull_brings_back_an_edit_made_in_slack(drafted, ws):
     assert (_git(Path.cwd(), 'log', '-1', '--format=%s'), ws.writes()) == ('thrds: pull staging', [])
 
 
+def _staging_msg_ts() -> list[str] | None:
+    return SessionState.load(Path.cwd()).threads['launch'].remotes['staging'].msg_ts
+
+
+def test_adopt_push_and_pull_record_each_staging_messages_ts(drafted, ws):
+    """Staging keeps every message's ts, in order, as prod does: what adopting read, what a push wrote, what a pull
+    read. The version viewer pairs a thread's messages by them."""
+    root, one, two = drafted
+    adopted = _staging_msg_ts()
+    Path('01-launch.md').write_text(DRAFT_FILE + '\n+++\n\nReply three\n')
+    _run('push')
+    [three] = [m['ts'] for m in ws._thread(SELF_DM, root)][3:]
+    pushed = _staging_msg_ts()
+    four = ws.add(SELF_DM, 'Reply four, written in Slack', thread_ts=root)
+    _run('pull')
+    assert (adopted, pushed, _staging_msg_ts()) == ([root, one, two], [root, one, two, three], [root, one, two, three, four])
+
+
+def test_a_pulled_rewrite_of_an_adopted_threads_reply_reads_as_an_edit(drafted, ws):
+    """Rewritten in Slack past any likeness, a reply is still the same message there: the version viewer pairs it by
+    its ts, so the pull reads "[1] edited", not one message removed and another added."""
+    _, one, _ = drafted
+    ws.channels[SELF_DM][one]['text'] = 'Something else entirely, written over the first reply in Slack'
+    _run('pull')
+    with closing(VersionsSession(Path.cwd())) as s:
+        [pull, *_] = json.loads(engine(raw_json(s, 'launch'), 'timeline'))
+    assert (pull['message'], pull['changes']['messages']) == ('thrds: pull staging', [{'slug': 'launch', 'index': 1, 'op': 'edit'}])
+
+
 @pytest.mark.parametrize('chrome', [
     '→ <#C0BOARD>',
     '→ <#C0BOARD> · <https://ex.slack.com/archives/C0BOARD/p1000000000000100|posted>',
@@ -362,12 +394,12 @@ def per_thread(ws, tmp_path) -> Path:
 
 
 def test_adopt_staging_reads_the_thread_into_a_new_file(per_thread, ws):
-    root, _, _ = _draft(ws)
+    root, one, two = _draft(ws)
     result = _run('adopt', '-s', '-c', SELF_DM, '-t', root, 'plan')
     assert (per_thread / '01-plan.md').read_text() == DRAFT_FILE
     state = SessionState.load(per_thread)
     assert (state.staging_channel, state.staging_kind) == (SELF_DM, 'dm')
-    assert state.threads == {'plan': ThreadEntry(remotes={'staging': RemotePointer(ts=root, adopted=True)})}
+    assert state.threads == {'plan': ThreadEntry(remotes={'staging': RemotePointer(ts=root, msg_ts=[root, one, two], adopted=True)})}
     assert _lines(result) == [
         f"adopted {SELF_DM} @ {root} as plan's staging thread; wrote 01-plan.md",
         'staging: initialized (1 file)',
@@ -461,7 +493,7 @@ def _extra(ws) -> tuple[str, str]:
 
 
 def test_archive_deletes_the_sessions_messages_and_keeps_adopted_threads(drafted, ws):
-    root, _, _ = drafted
+    root, one, two = drafted
     op, reply = _extra(ws)
     result = _run('archive', '-f', input='y\n')
     assert _lines(result) == [
@@ -477,7 +509,7 @@ def test_archive_deletes_the_sessions_messages_and_keeps_adopted_threads(drafted
     assert ws.texts(SELF_DM, root) == ['Draft OP', 'Reply one', 'Reply two']
     state = SessionState.load(Path.cwd())
     assert ({slug: e.remotes for slug, e in state.threads.items()}, state.staging_archived) == (
-        {'launch': {'staging': RemotePointer(ts=root, adopted=True)}, 'extra': {}},
+        {'launch': {'staging': RemotePointer(ts=root, msg_ts=[root, one, two], adopted=True)}, 'extra': {}},
         False,
     )
 

@@ -170,7 +170,10 @@ class RemotePointer:
     """One thread's footprint at one remote (`specs/remotes-model.md`).
 
     ``ts`` is our root message there; ``msg_ts`` every message id we've posted
-    there — the reconcile whitelist for re-converging into shared threads.
+    there — the reconcile whitelist for re-converging into shared threads. A
+    staging pointer keeps them too (each push records what it wrote, each pull
+    and ``adopt -s`` what it read), so the version viewer can pair a thread's
+    messages across versions by id.
     ``channel`` + ``thread_ts`` say where, and what we replied *into*
     (staging-role pointers omit them, inheriting the session's staging
     channel). ``url`` is the root's permalink — stored rather than derived

@@ -91,10 +91,17 @@ As designed above, with these settled while building it:
 - **The head line**: "staging matches · prod differs: [0] edited · gist: 1 version behind", each item with a tip: what the remote is, when thrds last saw it change (the snapshot commit's time: a snapshot only moves when its content does), and that a push would send the changes. Nothing for a gist with the newest commit: its entry's "gist ✓" says so. "gist: not in this history" when its branch isn't on `HEAD`'s first-parent line.
 - **Not done**: clicking "staging differs" to see that diff in the main pane (the comparison base isn't a commit the URL can name).
 
+## Built (phase 3, `py`)
+
+- **Staging never recorded `msg_ts`, for any thread**, not just adopted ones (checked across real sessions: only prod pointers had them), so every staging thread paired by similarity. Now a staging push records each message's ts as it wrote them (`SyncResult.message_ids`, as prod does), and a pull and `adopt -s` (and a thread a pull adopts) what they read: `_pull_thread_docmessages` keeps each read thread's own messages' ts (`SlackClient.read_own_ts`), and `record_staging_msg_ts` copies them into the staging pointers. Prod's `msg_ts` is untouched: it's the whitelist of our messages in shared threads, which a pull mustn't widen.
+- Adopting records them too, so the first pull after an adopt already pairs (a diff needs ids on both sides).
+- What else reads a staging pointer's `msg_ts`: nothing that acts. `_record_others_reactions` runs for prod only, and the prod-role pull filter isn't staging's.
+- Tests: `test_self_dm_staging.py` runs adopt → push → pull against the in-memory workspace, and checks that a reply rewritten in Slack past likeness reads "[1] edited" in the engine's timeline (it read "rewrite").
+
 ## Phases
 
 1. **Viewer (`ts`)**, done: titles, snippets, kind badges and tips, `HEAD`/`upstream` dropped, the working tree's label and whitespace-only state, bookkeeping hidden, the header and hint, times on hover. The timeline API gains, per revision, its change list (structured, beside `summary`) and whether its trees differ beyond whitespace.
 2. **Sync state (`ts` + `py`)**, done: `gist ✓` / "N behind", "staging matches / differs". `slck versions`' `/api/revisions` adds the gist remote's name and the `staging` / `prod` refs' shas (even when outside HEAD's history).
-3. **Adopted threads' `msg_ts` (`py`)**: `push` / `pull` record them; a test that a pulled rewrite of an adopted thread's reply reads as an edit.
+3. **Adopted threads' `msg_ts` (`py`)**, done (every staging thread's, it turned out): `push` / `pull` record them; a test that a pulled rewrite of an adopted thread's reply reads as an edit.
 
 Tests per phase: the rail read back as text (badges, title, snippet per entry), as `plan-view.test.tsx` reads threads; the engine's change list in `spec.test.ts`; phase 3 in `test_versions.py` with `build_demo`-style sessions.

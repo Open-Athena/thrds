@@ -996,6 +996,7 @@ def _adopt_staging(
         remotes.resolve(state)[tracking.STAGING], state,
         session_dir=session_dir, slugs=[slug], download_emoji=write,
     )
+    client.record_staging_msg_ts(state)
     frontmatter = None
     if existing is not None:
         local = existing.path.read_text()
@@ -1623,6 +1624,7 @@ def slack_pull(channel: str | None, mode: str | None, dry_run: bool, prod: bool,
             by_slug[t.slug] = t
             err(f"pulled prod state for {t.slug} (posted)")
         if write:
+            client.record_staging_msg_ts(state)
             _record_others_reactions(client, state, rmts[tracking.PROD].name)
             client.resolve_user_names(state, [
                 m.content for t in [*threads, *(a.thread for a in adopted), *prod_threads] for m in t.messages

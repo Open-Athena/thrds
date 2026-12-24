@@ -51,6 +51,9 @@ class PullSpy:
     def adopt_new_staging_threads(self, state, session_dir):
         return []
 
+    def record_staging_msg_ts(self, state) -> None:
+        """The staging reads here return threads, not Slack's messages: no ts to record."""
+
 
 def thread(slug: str, *contents: str) -> DocThread:
     return DocThread(slug=slug, messages=[DocMessage(content=c) for c in contents])

@@ -50,7 +50,7 @@ def test_sync_posts_to_the_remotes_channel_and_pointer(client, tmp_path, monkeyp
     )
     posts = [c for c in client.calls if c['endpoint'] == 'chat.postMessage']
     assert [p['channel'] for p in posts] == ['C0SCRATCH']
-    assert state.threads['a'].remotes == {'scratch': RemotePointer(ts='7.7')}
+    assert state.threads['a'].remotes == {'scratch': RemotePointer(ts='7.7', msg_ts=['7.7'])}
 
 
 def test_default_push_still_writes_the_staging_pointer(client, tmp_path, monkeypatch):
@@ -58,7 +58,7 @@ def test_default_push_still_writes_the_staging_pointer(client, tmp_path, monkeyp
     client.sync_threads_staging([_thread('a', 'Body.')], state, pace=0.0)
     posts = [c for c in client.calls if c['endpoint'] == 'chat.postMessage']
     assert [p['channel'] for p in posts] == ['C0STAGE']
-    assert state.threads['a'].remotes == {'staging': RemotePointer(ts='7.7')}
+    assert state.threads['a'].remotes == {'staging': RemotePointer(ts='7.7', msg_ts=['7.7'])}
 
 
 def test_terraform_scope_is_per_remote(client, tmp_path, monkeypatch):
