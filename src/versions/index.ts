@@ -6,7 +6,7 @@
  *     revisionsJson(session); session.snapshotJson(sha); messagesJson(session, sha, { me });
  *     diffJson(session, a, b, ws); linesJson(session, a, b); session.history(sha, slug, i);
  */
-import type { RawRevision, Source } from "./session.js";
+import type { RawRevision, RemoteRef, Source } from "./session.js";
 
 export { diffJson, linesJson, messagesJson, planJson, revisionsJson, type MessagesOptions, type RawPlan, type RawPlanAction } from "./api.js";
 export { parseBlocks } from "./blocks.js";
@@ -23,9 +23,12 @@ export {
   Session,
   WORKTREE,
   type RawRevision,
+  type RemoteRef,
+  type RemoteSync,
   type Revision,
   type SessionOptions,
   type Source,
+  type Sync,
 } from "./session.js";
 
 /** A session's history held in memory: `revisions` newest first, `trees` sha → name → blob id, `blobs` id → text. */
@@ -33,11 +36,14 @@ export interface RawHistory {
   revisions: RawRevision[];
   trees: Record<string, Record<string, string>>;
   blobs: Record<string, string>;
+  /** `Source.remotes`: the tracking refs; `staging`'s and `prod`'s trees are in `trees`. */
+  remotes?: Record<string, RemoteRef>;
 }
 
-export function memorySource({ revisions, trees, blobs }: RawHistory): Source {
+export function memorySource({ revisions, trees, blobs, remotes = {} }: RawHistory): Source {
   return {
     revisions: () => revisions,
+    remotes: () => remotes,
     tree: (sha) => {
       const t = trees[sha];
       if (t === undefined) throw new Error(`no tree for ${sha}`);

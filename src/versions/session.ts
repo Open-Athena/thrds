@@ -52,7 +52,39 @@ export interface Source {
   tree(sha: string): Record<string, string>;
   /** A blob's contents as text (UTF-8). */
   blob(id: string): string;
+  /** The tracking refs (`refs/remotes/<name>`: `staging`, `prod`, the gist mirror's branch), each's commit and its
+   * time, in or out of `HEAD`'s history; `staging`'s and `prod`'s trees are in `tree`. */
+  remotes?(): Record<string, RemoteRef>;
 }
+
+export interface RemoteRef {
+  sha: string;
+  time: number;
+}
+
+/** What a tracking remote last showed (`refs/remotes/<name>`) against the newest version. */
+export interface RemoteSync {
+  name: "staging" | "prod";
+  sha: string;
+  /** When thrds last saw it change (the snapshot commit's time). */
+  time: number;
+  /** The newest version's changes to the threads the remote holds (drafts for `staging`, posted ones for `prod`)
+   * since then: what a push would send. `bookkeeping` when they match. */
+  changes: Changes;
+}
+
+export interface Sync {
+  /** The gist mirror's branch; `behind`: how many commits on `HEAD`'s first-parent line are newer, `null` when it
+   * isn't on that line. */
+  gist: { ref: string; behind: number | null } | null;
+  remotes: RemoteSync[];
+}
+
+/** Which threads each tracking remote holds, by their state: staging the unposted, prod the posted. */
+const HOLDS: Record<RemoteSync["name"], (state: unknown) => boolean> = {
+  staging: (st) => st === "draft" || st === "ready",
+  prod: (st) => st === "posted",
+};
 
 /** `commit_kind(subject)`: `init`, `push`, … for a `thrds: <verb>` subject; `thrds` for another `thrds:` one; else
  * `edit`. */
@@ -218,6 +250,8 @@ export class Session {
   private readonly snaps = new Map<string, Snapshot>();
   private readonly diffs = new Map<string, Diff>();
   private readonly parsed = new Map<string, Parsed>();
+  /** Trees no commit has (`sync`'s comparison bases), by a made-up key. */
+  private readonly extra = new Map<string, Record<string, string>>();
 
   constructor(
     readonly source: Source,
@@ -226,6 +260,10 @@ export class Session {
     const { docHint = null, ...t } = opts;
     this.differ = new Differ({ ...DEFAULTS, ...t });
     this.docHint = docHint;
+  }
+
+  private tree(sha: string): Record<string, string> {
+    return this.extra.get(sha) ?? this.source.tree(sha);
   }
 
   /** The commits reachable from `HEAD`, newest first, each with its `kind`. */
@@ -291,7 +329,7 @@ export class Session {
 
   /** `thrds.yml` (or legacy `thrds.json`) at commit `sha`; empty when the tree has neither. */
   state(sha: string): State {
-    return sha === EMPTY_TREE ? {} : this.loadState(this.source.tree(sha));
+    return sha === EMPTY_TREE ? {} : this.loadState(this.tree(sha));
   }
 
   /** `thrds.yml`'s `user_names` at the newest revision: user id → the name Slack shows in a mention (`<@U…>`). A
@@ -324,7 +362,7 @@ export class Session {
   }
 
   private buildSnapshot(sha: string): Snapshot {
-    const names = this.source.tree(sha);
+    const names = this.tree(sha);
     const state = this.loadState(names);
     const emoji: Record<string, string> = {};
     const files = Object.keys(names)
@@ -369,8 +407,8 @@ export class Session {
   /** Thread slugs renamed from `a` to `b` (old → new), paired as `git diff -M` pairs files (`renames.ts`). */
   renames(a: string, b: string): Record<string, string> {
     if (a === EMPTY_TREE) return {};
-    const ta = this.source.tree(a);
-    const tb = this.source.tree(b);
+    const ta = this.tree(a);
+    const tb = this.tree(b);
     const found: Record<string, string> = {};
     for (const { from, to } of detectRenames(ta, tb, (id) => this.source.blob(id))) {
       const po = parseThreadFilename(from);
@@ -384,7 +422,7 @@ export class Session {
    * first parent. */
   lines(a: string | null, b: string): FilePatch[] {
     const from = a ?? this.parent(b);
-    return treeDiff(from === EMPTY_TREE ? {} : this.source.tree(from), this.source.tree(b), (id) => this.source.blob(id));
+    return treeDiff(from === EMPTY_TREE ? {} : this.tree(from), this.tree(b), (id) => this.source.blob(id));
   }
 
   /** `a` → `b`; `a` `null` is `b`'s first parent (the empty tree for a root commit). */
@@ -430,11 +468,63 @@ export class Session {
     });
   }
 
+  /**
+   * `/api/revisions`' `sync`: how far the gist mirror's branch is behind, and, for `staging` and `prod`, how the
+   * newest version (the working tree's, if it differs) differs from what the remote last showed. A snapshot holds
+   * only thread files, and often isn't in `HEAD`'s history, so each is compared as the newest version's tree with
+   * the snapshot's copy of each thread the remote holds swapped in (or that thread's file removed, when the remote
+   * hasn't got it): its `thrds.yml` pairs the messages as a push would.
+   */
+  sync(): Sync {
+    const revs = this.revisions();
+    const remotes = this.source.remotes?.() ?? {};
+    let gist: Sync["gist"] = null;
+    const g = this.gistRemote();
+    if (g !== null) {
+      const mine = (ref: string) => ref.startsWith(`${g}/`);
+      const line: Revision[] = [];
+      for (let r = revs.find((x) => x.sha !== WORKTREE); r !== undefined; r = r.parent === null ? undefined : this.bySha!.get(r.parent)) line.push(r);
+      const ref = revs.flatMap((r) => r.refs).find(mine) ?? Object.keys(remotes).find(mine);
+      if (ref !== undefined) {
+        const at = line.findIndex((r) => r.refs.includes(ref) || r.sha === remotes[ref]?.sha);
+        gist = { ref, behind: at >= 0 ? at : null };
+      }
+    }
+    const out: RemoteSync[] = [];
+    const newest = revs[0];
+    const snap = newest === undefined ? null : this.snapshot(newest.sha);
+    if (newest !== undefined && snap!.layout === "threads") {
+      const users = this.userNames();
+      for (const name of ["staging", "prod"] as const) {
+        const remote = remotes[name];
+        const held = snap!.threads.filter((t) => HOLDS[name](t.state));
+        if (remote === undefined || !held.length) continue;
+        const theirs = this.tree(remote.sha);
+        const bySlug = new Map(
+          Object.keys(theirs).flatMap((n) => {
+            const p = parseThreadFilename(n);
+            return p === null ? [] : [[p[1], n] as const];
+          }),
+        );
+        const base = { ...this.tree(newest.sha) };
+        for (const t of held) {
+          const n = bySlug.get(t.slug);
+          if (n === undefined) delete base[t.file];
+          else base[t.file] = theirs[n]!;
+        }
+        const key = `${name}@${remote.sha}:${newest.sha}`;
+        this.extra.set(key, base);
+        out.push({ name, sha: remote.sha, time: remote.time, changes: changesOf(this.diff(key, newest.sha), users) });
+      }
+    }
+    return { gist, remotes: out };
+  }
+
   /** Whether `a`'s and `b`'s files differ, and only in whitespace: a doubled space, or a trailing one the parser
    * drops before the diff sees it. */
   spacingOnly(a: string, b: string): boolean {
-    const ta = a === EMPTY_TREE ? {} : this.source.tree(a);
-    const tb = this.source.tree(b);
+    const ta = a === EMPTY_TREE ? {} : this.tree(a);
+    const tb = this.tree(b);
     const text = (t: Record<string, string>, f: string) => (t[f] === undefined ? "" : this.source.blob(t[f]!).replace(/\s+/g, ""));
     const differ = [...new Set([...Object.keys(ta), ...Object.keys(tb)])].filter((f) => ta[f] !== tb[f]);
     return differ.length > 0 && differ.every((f) => text(ta, f) === text(tb, f));

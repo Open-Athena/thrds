@@ -3,10 +3,12 @@
  * a badge for what happened (sent to Slack, pulled from it, a local edit, …), its time, a title (the action and what
  * changed: "Sent to staging: [1] edited, [3] added"), the commit's own subject when someone wrote one, and the first
  * change's words. Bookkeeping versions (no message changed) hide until shown. Every badge says what it means on hover.
+ * The head says where Slack and the gist mirror stand: "staging matches", "staging differs: [1] edited", "gist: 2
+ * versions behind".
  */
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import type { Changes, MessageChange, Snippet } from "../versions/changes.js";
-import { EMPTY_TREE, revLabel, WORKTREE } from "../versions/session.js";
+import { EMPTY_TREE, revLabel, WORKTREE, type Sync } from "../versions/session.js";
 import { msgLabel, Tip } from "./render.js";
 import type { Revision } from "./types.js";
 
@@ -165,12 +167,39 @@ function SnippetView({ s }: { s: Snippet }): ReactNode {
   );
 }
 
+const HOLDS_WORDS = {
+  staging: ["Staging (your self-DM, or a private channel)", "the drafts", "a push to staging"],
+  prod: ["The threads' channels", "the posted threads", "a push to prod"],
+} as const;
+
+/** The rail head's sync line, item by item: how each tracking remote's last-seen state compares with the newest
+ * version, and how far behind the gist mirror is (nothing when it has the newest commit: its entry says so). */
+export function syncItems(sync: Sync): { label: string; tip: string; differs: boolean }[] {
+  const out = sync.remotes.map(({ name, time, changes }) => {
+    const [who, what, push] = HOLDS_WORDS[name];
+    const seen = `as thrds last saw it change (${when(time)})`;
+    return changes.bookkeeping
+      ? { label: `${name} matches`, tip: `${who} shows ${what} as they are here, ${seen}.`, differs: false }
+      : { label: `${name} differs: ${changeList(changes)}`, tip: `${who} showed ${what} differently, ${seen}: ${push} would send these changes.`, differs: true };
+  });
+  const g = sync.gist;
+  if (g !== null && g.behind !== 0) {
+    out.push(
+      g.behind === null
+        ? { label: "gist: not in this history", tip: `The gist mirror's branch (${g.ref}) isn't on this history's line: it has commits this copy hasn't, or this copy was rewritten.`, differs: true }
+        : { label: `gist: ${plural(g.behind, "version")} behind`, tip: `The gist mirror (the session's shared link, ${g.ref}) has an older version, ${plural(g.behind, "commit")} back.`, differs: true },
+    );
+  }
+  return out;
+}
+
 export function Rail({
   revisions,
   session,
   b,
   base,
   gist,
+  sync,
   hidden,
   showAll,
   setShowAll,
@@ -185,6 +214,8 @@ export function Rail({
   base: string | undefined;
   /** The gist mirror's git remote (`Revisions.gist`). */
   gist?: string | null;
+  /** Where Slack and the gist mirror stand (`Revisions.sync`). */
+  sync?: Sync;
   /** How many bookkeeping versions `revisions` leaves out. */
   hidden: number;
   showAll: boolean;
@@ -216,6 +247,18 @@ export function Rail({
         <div className="tvv-hint">
           Click a version to see what it changed; shift-click another to compare the two. <kbd>?</kbd> keys
         </div>
+        {sync !== undefined && syncItems(sync).length > 0 && (
+          <div className="tvv-hint tvv-sync">
+            {syncItems(sync).map((x, i) => (
+              <span key={x.label}>
+                {i > 0 && " · "}
+                <Tip tip={x.tip}>
+                  <span className={x.differs ? "tvv-sync-differs" : "tvv-sync-ok"}>{x.label}</span>
+                </Tip>
+              </span>
+            ))}
+          </div>
+        )}
         {(hidden > 0 || showAll) && (
           <div className="tvv-hint tvv-bookkeeping">
             <Tip tip={bookkeepingTip}>

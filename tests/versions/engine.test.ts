@@ -48,7 +48,7 @@ describe.each(fixtures.map((f) => [f.session, f] as const))("%s", (_, fx) => {
   const shas = fx.raw.revisions.map((r) => r.sha);
 
   it("revisions", () => {
-    expect(json(revisionsJson(session))).toEqual({ revisions: fx.out.timeline, users: {}, gist: null });
+    expect(json(revisionsJson(session))).toEqual({ revisions: fx.out.timeline, users: {}, gist: null, sync: { gist: null, remotes: [] } });
   });
 
   it.each(shas)("snapshot %s", (sha) => {

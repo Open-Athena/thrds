@@ -9,7 +9,7 @@ import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
 import { commitKind, EMPTY_TREE, memorySource, messagesJson, renderText, revisionsJson, revLabel, Session, WORKTREE, type Changes, type RawHistory } from "../../src/versions/index.js";
-import { draftSession, history, shaOf } from "./history.js";
+import { DOC_V2, draftCommits, draftSession, draftWorktree, history, remoteSha, shaOf, T0 } from "./history.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -465,3 +465,49 @@ describe("a revision's changes (the rail's titles)", () => {
     ]);
   });
 });
+
+describe("sync state (the rail's head)", () => {
+  const none: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+  const sync = (raw: RawHistory) => new Session(memorySource(raw)).sync();
+
+  it("staging matches when the newest version's drafts are what it last showed; the gist is a commit behind", () => {
+    expect(sync(history(draftCommits, draftWorktree, { staging: 6, "g/main": 5 }))).toEqual({
+      gist: { ref: "g/main", behind: 1 },
+      // The working tree's doubled space isn't a change.
+      remotes: [{ name: "staging", sha: shaOf(6), time: T0 + 6 * 3600, changes: { ...none, bookkeeping: true } }],
+    });
+  });
+
+  it("staging differs by what a push would send, against a snapshot outside the history; a gist off HEAD's line is behind by an unknown count", () => {
+    // As of the second push: staging shows what it sent, and the working tree edits a reply since.
+    const commits = draftCommits.slice(0, 6).map((c) => ({ ...c, refs: [] }));
+    const worktree = { "01-digest.md": DOC_V2.replace("Training ran 950 GPU-h", "Training ran 960 GPU-h") };
+    expect(sync(history(commits, worktree, { staging: { "01-digest.md": DOC_V2 }, "g/main": { "01-digest.md": DOC_V2 } }))).toEqual({
+      gist: { ref: "g/main", behind: null },
+      remotes: [
+        {
+          name: "staging",
+          sha: remoteSha("staging"),
+          time: T0 + 5 * 3600,
+          changes: { ...none, messages: [{ slug: "digest", index: 1, op: "edit" }], snippet: { op: "ins", before: "Training ran ", text: "960", after: " GPU-h, most of it on…" } },
+        },
+      ],
+    });
+  });
+
+  it("each remote compares only the threads it holds: staging the drafts, prod the posted", () => {
+    const yml = JSON.stringify({ session_id: "sid", platform: "slack", threads: { news: { state: "posted" }, plan: { state: "draft" } } }, null, 1) + "\n";
+    const raw = history(
+      [{ message: "thrds: init", files: { "thrds.yml": yml, "01-news.md": "We shipped the new queue.\n", "02-plan.md": "Next: the eval pool.\n" } }],
+      undefined,
+      // Staging still has the posted thread's frozen copy (not compared), and not the new draft; prod has the posted
+      // thread as it was posted.
+      { staging: { "01-news.md": "We shipped a queue.\n" }, prod: { "01-news.md": "We shipped the queue.\n" } },
+    );
+    expect(sync(raw).remotes.map((r) => [r.name, r.changes])).toEqual([
+      ["staging", { ...none, added: [{ slug: "plan", messages: 1 }], snippet: { op: "ins", before: "", text: "Next: the eval pool.", after: "" } }],
+      ["prod", { ...none, messages: [{ slug: "news", index: 0, op: "edit" }], snippet: { op: "ins", before: "We shipped the ", text: "new", after: " queue." } }],
+    ]);
+  });
+});
+

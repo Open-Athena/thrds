@@ -43,6 +43,8 @@ export const VERSION_VIEW_CSS =
 .tvv-rev[data-ws-only] { opacity: 0.6; }
 .tvv-rev[data-bookkeeping] .tvv-rev-title { color: var(--tpv-muted); }
 .tvv-bookkeeping .tpv-link { font-size: 12px; }
+.tvv-sync-ok { color: var(--tpv-muted); }
+.tvv-sync-differs { color: var(--tvx-edit); }
 .tvv-ref { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--tpv-accent); color: var(--tpv-accent); }
 .tvv-following { background: var(--tpv-accent); color: #ffffff; }
 .tvv-kind { font-size: 11px; font-weight: 600; }

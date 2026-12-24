@@ -3,6 +3,7 @@
  * revisions, and semantic diffs between two of them (thread → message → block → word or table cell).
  */
 import type { Changes } from "../versions/changes.js";
+import type { Sync } from "../versions/session.js";
 
 /** A segment's change: unchanged, removed (only in A), or added (only in B). */
 export type Op = "eq" | "del" | "ins";
@@ -152,6 +153,8 @@ export interface Revisions {
   users?: Record<string, string>;
   /** The gist mirror's git remote (its branches show as `<gist>/<branch>`), or `null` without a gist. */
   gist?: string | null;
+  /** Where Slack and the gist mirror stand against the newest version (`Session.sync`). */
+  sync?: Sync;
 }
 
 export interface LinesFile {

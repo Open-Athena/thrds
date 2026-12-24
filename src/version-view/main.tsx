@@ -490,6 +490,7 @@ function App(): ReactNode {
             b={bSha}
             base={d?.a}
             gist={revs.data?.gist}
+            sync={revs.data?.sync}
             hidden={hidden}
             showAll={all}
             setShowAll={(x) => setValues({ all: x })}

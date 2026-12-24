@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDiffView, itemShows, MergeAt, MessageView, shows, type ImageSrc } from "../src/version-view/render";
 import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
-import { baseWords, changeList, isBookkeeping, kindInfo, Rail, refBadges, revTitle } from "../src/version-view/rail";
+import { baseWords, changeList, isBookkeeping, kindInfo, Rail, refBadges, revTitle, syncItems, when } from "../src/version-view/rail";
 import { changeCount, PlanPane, type Send } from "../src/version-view/plan";
 import { serverPlans } from "../src/version-view/data";
 import { MentionNames } from "../src/plan-view/slack";
 import type { Plan, View } from "../src/version-view/types";
-import { EMPTY_TREE, memorySource, planJson, revisionsJson, Session, WORKTREE, type Changes, type RawHistory, type RawPlan } from "../src/versions/index";
+import { EMPTY_TREE, memorySource, planJson, revisionsJson, Session, WORKTREE, type Changes, type RawHistory, type RawPlan, type Sync } from "../src/versions/index";
 import { draftSession, shaOf } from "./versions/history";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
@@ -410,24 +410,22 @@ describe("the rail", () => {
    * when the commit's is its author's own, then its snippet with `{+added+}` / `[-removed-]` marks; flags first (`>`
    * selected, `~` whitespace only, `·` bookkeeping). Times are left out (they're relative to now).
    */
+  const railProps: Parameters<typeof Rail>[0] = {
+    revisions,
+    session: "digest",
+    b: undefined,
+    base: undefined,
+    gist: "g",
+    hidden: 0,
+    showAll: true,
+    setShowAll: () => {},
+    filter: "",
+    setFilter: () => {},
+    filterRef: { current: null },
+    onSelect: () => {},
+  };
   const read = (props: Partial<Parameters<typeof Rail>[0]> = {}) => {
-    const markup = renderToStaticMarkup(
-      <Rail
-        revisions={revisions}
-        session="digest"
-        b={undefined}
-        base={undefined}
-        gist="g"
-        hidden={0}
-        showAll={true}
-        setShowAll={() => {}}
-        filter=""
-        setFilter={() => {}}
-        filterRef={{ current: null }}
-        onSelect={() => {}}
-        {...props}
-      />,
-    );
+    const markup = renderToStaticMarkup(<Rail {...railProps} {...props} />);
     const head = /<div class="tvv-hint tvv-bookkeeping">([\s\S]*?)<\/div>/.exec(markup)?.[1];
     const items = [...markup.matchAll(/<li ([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, body]) => {
       const badges = [...body!.matchAll(/<span class="tvv-(?:kind|ref) [^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
@@ -499,6 +497,31 @@ describe("the rail", () => {
       ],
       ["in staging", "in prod", "gist ✓", "v1"],
       ["g/main"],
+    ]);
+  });
+
+  it("says in its head where Slack and the gist mirror stand: matching, differing by what a push would send, versions behind", () => {
+    const none: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+    const t = 1796104800;
+    const sync: Sync = {
+      gist: { ref: "g/main", behind: 2 },
+      remotes: [
+        { name: "staging", sha: "s", time: t, changes: { ...none, bookkeeping: true } },
+        { name: "prod", sha: "p", time: t, changes: { ...none, messages: [{ slug: "news", index: 0, op: "edit" }] } },
+      ],
+    };
+    const head = /<div class="tvv-hint tvv-sync">([\s\S]*?)<\/div>/.exec(renderToStaticMarkup(<Rail {...railProps} sync={sync} />))?.[1]?.replace(/<[^>]+>/g, "");
+    const seen = `as thrds last saw it change (${when(t)})`;
+    expect([head, syncItems(sync), syncItems({ gist: { ref: "g/main", behind: null }, remotes: [] }).map((x) => x.label), syncItems({ gist: { ref: "g/main", behind: 0 }, remotes: [] })]).toEqual([
+      "staging matches · prod differs: [0] edited · gist: 2 versions behind",
+      [
+        { label: "staging matches", tip: `Staging (your self-DM, or a private channel) shows the drafts as they are here, ${seen}.`, differs: false },
+        { label: "prod differs: [0] edited", tip: `The threads' channels showed the posted threads differently, ${seen}: a push to prod would send these changes.`, differs: true },
+        { label: "gist: 2 versions behind", tip: "The gist mirror (the session's shared link, g/main) has an older version, 2 commits back.", differs: true },
+      ],
+      ["gist: not in this history"],
+      // Up to date: the newest entry's "gist ✓" says so.
+      [],
     ]);
   });
 
