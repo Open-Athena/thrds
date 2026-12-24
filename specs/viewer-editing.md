@@ -7,6 +7,8 @@ Proposed 2026-12-23, from another session, while the user revised a real Slack d
 - The trailing-whitespace fix: done.
 - Phase 1 (mentions by name): not started.
 - Phase 2 (editing): not started.
+- Phase 3 (push to self-DM staging from the page): approved 2026-12-24, not started.
+- Phase 4 (`thrds ui DIR`): approved 2026-12-24, not started.
 
 ## Context
 
@@ -40,6 +42,22 @@ Editing writes the session's thread files in the working tree, the same files a 
 - **Who can edit:** binding to `127.0.0.1` (the default) allows edits. With `-H <other address>`, edits are off unless `-E/--edit` is passed, since anyone who can reach the port could then write the files.
 - **Tests:** `PUT` with a stale `base` returns 409 and leaves the file untouched; a split, a join and a move each produce the exact file text expected (golden strings); the `uncommitted` revision appears after a save.
 
+### Phase 3: push to self-DM staging from the page
+
+The user approved this on 2026-12-24, reversing the earlier "no sending from the page": a self-DM is visible only to its owner, so pushing there is a preview, not a publication.
+
+- **Where:** the plan pane's "push → staging" plan gets a "push" button, only when the session's staging is the token user's self-DM. A session staged in a channel gets no button; `promote` never does.
+- **What it sends:** exactly the plan the page shows. `POST /api/push` carries the plan's `revision` and `stamp`; the server re-plans and refuses (409, with the fresh plan) if either differs, so the page never sends something the user didn't read. Otherwise it runs what `slck push` runs, including the auto-commit, and returns the CLI's summary lines.
+- **Confirm:** the button asks once ("send N actions to your self-DM?"), as `push` does in a terminal.
+- **Who:** as with editing, only when bound to `127.0.0.1`, unless `-E/--edit` is passed.
+- **Tests:** a stale `revision` / `stamp` returns 409 and sends nothing (fake client); a channel-staged session has no push capability; a successful push returns the same lines `slck push` prints, and the next plan is empty.
+
+### Phase 4: `thrds ui [DIR]`
+
+A viewer for every session under `DIR` (default: cwd), found by `thrds.yml`, each listed with its kind, its threads and their states (draft, staged, posted), and opening one in the version viewer.
+
+It's `thrds ui`, not `slck ui`: the viewer already serves every session kind (`versions` is registered under each platform group: `slack`, `discord`, `bsky`, `mastodon`, `capture`), so the list spans platforms. The Slack-only parts (the plan menu, the push button, mentions by name) appear only for Slack sessions.
+
 ### Small fix found on the way: trailing whitespace round-trip (done)
 
 `pull` brought in a list item that the user had typed in Slack with a trailing space (`- example.dev `). `push` sent it back, and Slack stored it without the space ("Slack's stored copy differs from what was sent"). From then on, `diff` reported `changed locally — push sends it` until the space was deleted by hand.
@@ -50,16 +68,13 @@ A file that already holds such a space (from an earlier pull, or an editor) stil
 
 ## Out of scope
 
-- Sending from the page: `push` and `promote` stay in the CLI (or `slck watch`), as `viewer-pending-changes` decided. Phase 2 there (showing the pending plans) pairs well with this: edit in the page, read the plan in the page, push from the terminal.
+- Sending anywhere but the self-DM: pushing to a channel-staged session, and `promote`, stay in the CLI (or `slck watch`).
 - The hosted viewer (`thrds.oa.dev`): it has no working tree.
 - Rich-text (WYSIWYG) editing: the textarea edits Markdown, the session's source format, and the preview shows the result.
-
-## Open questions (for the user)
-
-- A viewer that isn't tied to one session's cwd: e.g. `thrds ui [DIR]`, listing every session under `DIR` (by `thrds.yml`) with its threads' states, and opening one in the viewer. The user called it "thrds web UI", which may mean this. Worth a follow-up spec if so.
-- Whether a "push to staging" button belongs in the page after all, for staging in a self-DM only (it is visible only to the user). The current decision says no.
 
 ## Acceptance
 
 - Phase 1: on a real session, the thread pane shows a mentioned user's display name where the draft has `<@U…>`.
 - Phase 2: on a demo session, split a reply in the page, see the `uncommitted` revision with one edited and one added message, then `slck push -n` prints the plan expected for that split (edits to the shifted messages, plus a post for the last one). Checked in Chrome, including the 409 path (edit the file in a terminal while the page has the message open).
+- Phase 3: on a self-DM-staged scratch session, edit a file, push from the page, and see the self-DM match the plan; then edit the file again with the plan open, and see the push refused as stale. Checked in Chrome.
+- Phase 4: `thrds ui ~/c` lists the sessions found, and opening one shows its viewer. Checked in Chrome.
