@@ -1,8 +1,9 @@
 /**
  * What `push` or `promote` would do, drawn in the viewer's main pane (`specs/viewer-pending-changes.md`, phase 2):
  * per thread, each action with its `[n]` index, and its sides: what Slack has now on the left, what would be sent on
- * the right, drawn as the current `view` draws messages (`compact`: one word-level diff, as the history panel draws
- * a version). Unchanged messages (SKIP) are folded. A plan is a snapshot of Slack and of the files at its revision:
+ * the right, each side with its changes marked (`slack`), or as one word-level diff (`compact`, as the history panel
+ * draws a version); `source` and `blocks` show each side's card. A change draws with `ActionDiff`, as `PlanView` draws a
+ * bulk rewrite's. Unchanged messages (SKIP) are folded. A plan is a snapshot of Slack and of the files at its revision:
  * `stale` says the files have moved since, and only `onRefresh` asks again (each plan costs Slack calls).
  *
  * A push to the session's self-DM staging can be sent from here (`send`; `specs/viewer-editing.md`, Phase 3): the
@@ -10,7 +11,8 @@
  */
 import { useState, type ReactNode } from "react";
 import { revLabel } from "../versions/index.js";
-import { MessageView, msgLabel, Tip, type ImageSrc } from "./render.js";
+import { ActionDiff } from "../plan-view/diff.js";
+import { msgLabel, Tip, type ImageSrc } from "./render.js";
 import { Card, sideData, SlackMessage, type Blob, type Placed } from "./views.js";
 import type { ItemOp, Plan, PlanAction, PlanThread, PushOutcome, View } from "./types.js";
 
@@ -77,15 +79,15 @@ function ActionView({ x, view, plan, blob, src }: { x: PlanAction; view: View; p
         {x.ts !== null && <code>{x.ts}</code>}
         {x.type === "react" && <span>{[...(x.add ?? []).map((n) => `+${n}`), ...(x.remove ?? []).map((n) => `−${n}`)].join(" ")}</span>}
       </div>
-      {x.type === "react" ? null : view === "compact" ? (
-        x.diff && <MessageView m={x.diff} label={msgLabel(x.index)} side="both" emoji={data.emoji} src={src} />
-      ) : x.type === "skip" ? (
+      {x.type === "react" ? null : x.type === "skip" ? (
         draw(b)
-      ) : (
+      ) : view === "source" || view === "blocks" ? (
         <div className="tvx-row">
           {draw(a)}
           {draw(b)}
         </div>
+      ) : (
+        x.diff && <ActionDiff diff={x.diff} view={view === "compact" ? "compact" : "slack"} label={msgLabel(x.index)} emoji={data.emoji} src={src} />
       )}
     </div>
   );

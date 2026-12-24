@@ -16,7 +16,8 @@ import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import { MentionNames, type EmojiMap, type UserNames } from "../plan-view/slack.js";
 import { revLabel, WORKTREE } from "../versions/index.js";
-import { PAIR_DEFAULT, type Api } from "./data.js";
+import { MERGE_TIP, MERGES, mergeAt, PAIR_DEFAULT, PAIR_TIP, PAIRS, pct } from "../plan-view/thresholds.js";
+import type { Api } from "./data.js";
 import { PlanPane } from "./plan.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
@@ -53,10 +54,6 @@ const PARAMS = {
 /** Set once, by `mount`. */
 let api: Api;
 
-/** `merge` choices: percent, or `never` (an edited line always shows old above new). */
-const MERGES = ["50", "60", "70", "80", "90", "never"];
-/** `pair` choices, percent; 50 pairs nothing an edit wouldn't already. */
-const PAIRS = ["10", "20", "30", "40", "50"];
 const THRESHOLDS_KEY = "thrds-versions-thresholds";
 
 interface Stored {
@@ -72,9 +69,6 @@ function readStored(): Stored {
   }
 }
 
-const pct = (x: number) => String(Math.round(x * 100));
-/** `merge` as `MergeAt` takes it: a ratio, or `Infinity` for never. */
-const mergeAt = (v: string) => (v === "never" ? Infinity : Number(v) / 100);
 
 function ago(time: number): string {
   const s = max(0, Date.now() / 1000 - time);
@@ -570,7 +564,7 @@ function App(): ReactNode {
               <label className="tvv-hint">
                 <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
               </label>
-              <Tip tip="An edited line whose old and new words are at least this similar draws as one line, removed words struck through; below it, old above new. One column only.">
+              <Tip tip={MERGE_TIP}>
                 <label className="tvv-hint">
                   merge ≥{" "}
                   <select value={merge} disabled={mode !== "rendered"} onChange={(e) => setThreshold("merge", e.target.value)}>
@@ -582,7 +576,7 @@ function App(): ReactNode {
                   </select>
                 </label>
               </Tip>
-              <Tip tip="A removed line and an added one at least this similar get their changed words highlighted; below it, each is all red or all green.">
+              <Tip tip={PAIR_TIP}>
                 <label className="tvv-hint">
                   pair ≥{" "}
                   <select value={pct(pair)} disabled={mode === "lines"} onChange={(e) => setThreshold("pair", e.target.value)}>

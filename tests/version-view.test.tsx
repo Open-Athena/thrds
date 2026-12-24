@@ -466,8 +466,10 @@ describe("a plan", () => {
   const markup = (view: View) =>
     renderToStaticMarkup(<PlanPane plan={plan} view={view} stale={false} fetching={false} blob={blob} src={src} onRefresh={() => {}} onClose={() => {}} />);
   const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  /** Each action drawn: its head, and its sides (what Slack has, what would be sent) as `side:op:text`, `null` where
-   * there's none. */
+  /** A side's blocks as text, with git's word-diff marks (`[-removed-]`, `{+added+}`). */
+  const marked = (h: string) => text(h.replace(/<del class="tvv-del">(.*?)<\/del>/g, "[-$1-]").replace(/<ins class="tvv-ins">(.*?)<\/ins>/g, "{+$1+}"));
+  /** Each action drawn: its head, and its sides (what Slack has, what would be sent) as `op:text`, its marks
+   * included, `null` where there's none. */
   const drawn = (h: string) =>
     h
       .split('<div class="tvp-action" ')
@@ -475,23 +477,21 @@ describe("a plan", () => {
       .map((chunk) => ({
         head: text(/<div class="tvp-action-head">(.*?)<\/div>/.exec(chunk)![1]!),
         sides: chunk
-          .split(/(?=<div class="tvv-split-empty">|<div class="tvs-pane tvp-side">)/)
+          .split(/(?=<div class="tvv-split-empty">|<div class="tpv-message tvv-message )/)
           .slice(1)
           .map((side) =>
-            side.startsWith('<div class="tvv-split-empty">')
-              ? null
-              : `${/data-side="(\w)"/.exec(side)![1]}:${/data-op="(\w+)"/.exec(side)![1]}:${text(/<div class="tvs-text">([\s\S]*)$/.exec(side)![1]!)}`,
+            side.startsWith('<div class="tvv-split-empty">') ? null : `${/tvv-msg-(\w+)/.exec(side)![1]}:${marked(side.slice(side.indexOf('<div class="tvv-block')))}`,
           ),
       }));
 
-  it("draws each change with what Slack has beside what would be sent, in message order, unchanged ones folded", () => {
+  it("draws each change with what Slack has beside what would be sent, each side's changes marked, in message order, unchanged ones folded", () => {
     const h = markup("slack");
     expect([text(/<div class="tvp-thread-head">(.*?)<\/div>/.exec(h)![1]!), drawn(h)]).toEqual([
       "01-beta.md 1.0 3 to send 1 unchanged",
       [
-        { head: "EDIT [1] 1.1", sides: ["a:edit:Beta reply.", "b:edit:Beta reply, now revised."] },
-        { head: "POST [2]", sides: [null, "b:ins:A new reply"] },
-        { head: "DELETE [3] 1.3", sides: ["a:del:Gone reply", null] },
+        { head: "EDIT [1] 1.1", sides: ["edit:Beta reply.", "edit:Beta reply{+, now revised+}."] },
+        { head: "POST [2]", sides: [null, "ins:A new reply"] },
+        { head: "DELETE [3] 1.3", sides: ["del:Gone reply", null] },
       ],
     ]);
   });

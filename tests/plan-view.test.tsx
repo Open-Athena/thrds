@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Diff, Mrkdwn, PlanView, SlackMessage, BlockView } from "../src/plan-view/index";
+import { Diff, Mrkdwn, PlanView, SlackMessage, BlockView, type PlanViewProps } from "../src/plan-view/index";
+import RewriteDiff from "../src/plan-view/rewrite-diff";
 import type { PlannedAction, RewriteContent, RewritePlan, RewriteSender } from "../src/rewrite";
 
 const noSender: RewriteSender = { username: null, icon_url: null, icon_emoji: null };
@@ -147,6 +148,39 @@ describe("PlanView", () => {
     expect(markup.match(/<div class="tpv-side-label">Planned<\/div>(.*?)<\/div><\/div>/)?.[1]).toBe("<em>:white_check_mark: ok</em>");
   });
 
+  it("shows an edit by the view chosen, the engine's diff loading lazily, with the thresholds where they apply", async () => {
+    const edits = (props: Partial<PlanViewProps> = {}) => html(<PlanView plan={plan} unstyled initialKinds={["edit"]} {...props} />);
+    // The first render starts loading the engine (an earlier test's may have); once it's loaded, renders draw the diff.
+    edits();
+    await new Promise((r) => setTimeout(r, 0));
+    /** The view pressed; each threshold, whether it applies, and its choice; the edit's body. */
+    const drawn = (m: string) => [
+      [...m.matchAll(/<button type="button" class="tpv-chip" aria-pressed="true">(\w+)<\/button>/g)].map((x) => x[1]),
+      [...m.matchAll(/<label class="tpv-threshold">(\w+) ≥ <select( disabled="")?>.*?<option value="(\w+)" selected="">/g)].map((x) => [x[1], x[2] === undefined, x[3]]),
+      /<li class="tpv-action tpv-action-edit"><div class="tpv-action-head">.*?<\/div>([\s\S]*)<\/li>/.exec(m)![1],
+    ];
+    const msg = (badge: string) =>
+      `<div class="tpv-message tvv-message tvv-msg-edit" data-change="true"><div class="tvv-msg-head"><span class="tvv-msg-label"></span>${badge}</div>`;
+    const before =
+      '<div class="tvv-block tvv-para tvv-op-del tvv-stacked tvv-stacked-del" data-change="true">' +
+      '<del class="tvv-del"><span class="tpv-emoji" title=":large_green_circle:">🟢</span></del><del class="tvv-del"> </del>ok</div>';
+    const after = '<div class="tvv-block tvv-para tvv-op-ins tvv-stacked tvv-stacked-ins" data-change="true"><ins class="tvv-ins">✅ </ins>ok</div>';
+    expect([edits(), edits({ initialView: "compact", initialMerge: Infinity, initialPair: 0.4 }), edits({ initialView: "lines" })].map(drawn)).toEqual([
+      [["slack"], [["merge", false, "70"], ["pair", true, "20"]], `<div class="tvx-row tvv-sides">${msg("")}${before}</div>${msg("")}${after}</div></div>`],
+      [["compact"], [["merge", true, "never"], ["pair", true, "40"]], `${msg('<span class="tvv-badge tvv-op-badge-edit">edited</span>')}${before}${after}</div>`],
+      [
+        ["lines"],
+        [["merge", false, "70"], ["pair", false, "20"]],
+        '<pre class="tpv-diff"><span class="tpv-del">-:large_green_circle: ok\n</span><span class="tpv-add">+:white_check_mark: ok\n</span></pre>',
+      ],
+    ]);
+  });
+
+  it("lists a change of files beside the diff", () => {
+    const files: RewritePlan = { thrds_rewrite_plan: 1, actions: [action("1.0", "edit", content("plot", { files: ["F1"] }), content("plot", { files: ["F1", "F2"] }))] };
+    expect(html(<PlanView plan={files} unstyled />).match(/<div class="tpv-sender-change">([^<]*)<\/div>/g)).toEqual(['<div class="tpv-sender-change">Files: F1 → F1, F2</div>']);
+  });
+
   it("diffs text", () => {
     expect(html(<Diff from={"a\nb"} to={"a\nc"} />)).toBe(
       '<pre class="tpv-diff"><span> a\n</span><span class="tpv-del">-b\n</span><span class="tpv-add">+c\n</span></pre>',
@@ -178,7 +212,7 @@ describe("PlanView: posts and deletes", () => {
       [" tpv-struck", ""],
       ["", '<div class="tpv-side-label">New</div>'],
     ]);
-    expect(markup.includes("Rendered")).toBe(false);
+    expect(markup.includes("Diffing…")).toBe(false);
   });
 
   it("applies an atomic plan whole, with no per-row selection", () => {
@@ -193,5 +227,43 @@ describe("PlanView: posts and deletes", () => {
     const markup = html(<PlanView plan={edits} unstyled />);
     expect(chips(markup).map((c) => c[0])).toEqual(["edit", "repost", "noop", "skip", "blocked"]);
     expect(markup.match(/<span class="tpv-summary">([^<]+)<\/span>/)?.[1]).toBe("1 to edit");
+  });
+});
+
+describe("a rewrite's edit, drawn (`RewriteDiff`, which `PlanView` loads lazily)", () => {
+  const edit: PlannedAction = {
+    kind: "edit",
+    channel: "C1",
+    ts: "1.0",
+    thread_ts: null,
+    hash: "h",
+    old: content("Usage: 1,234 GPU-h on *gpu*"),
+    new: content("Usage: 1,345 GPU-h on *gpu*"),
+    reason: null,
+  };
+  const head = '<div class="tvv-msg-head"><span class="tvv-msg-label"></span>';
+
+  it("`slack`: each side as Slack shows it, the removal marked on the left and the addition on the right", () => {
+    expect(html(<RewriteDiff action={edit} view="slack" merge={0.7} pair={0.2} />)).toBe(
+      '<div class="tvx-row tvv-sides">' +
+        `<div class="tpv-message tvv-message tvv-msg-edit" data-change="true">${head}</div>` +
+        '<div class="tvv-block tvv-para tvv-op-del tvv-stacked tvv-stacked-del" data-change="true">Usage: 1,<del class="tvv-del">234 </del>GPU-h on <b>gpu</b></div></div>' +
+        `<div class="tpv-message tvv-message tvv-msg-edit" data-change="true">${head}</div>` +
+        '<div class="tvv-block tvv-para tvv-op-ins tvv-stacked tvv-stacked-ins" data-change="true">Usage: 1,<ins class="tvv-ins">345 </ins>GPU-h on <b>gpu</b></div></div>' +
+        "</div>",
+    );
+  });
+
+  it("`compact`: one message, the change marked inline; old above new once `merge` is never", () => {
+    expect([
+      html(<RewriteDiff action={edit} view="compact" merge={0.7} pair={0.2} />),
+      html(<RewriteDiff action={edit} view="compact" merge={Infinity} pair={0.2} />),
+    ]).toEqual([
+      `<div class="tpv-message tvv-message tvv-msg-edit" data-change="true">${head}<span class="tvv-badge tvv-op-badge-edit">edited</span></div>` +
+        '<div class="tvv-block tvv-para tvv-op-edit" data-change="true">Usage: 1,<del class="tvv-del">234 </del><ins class="tvv-ins">345 </ins>GPU-h on <b>gpu</b></div></div>',
+      `<div class="tpv-message tvv-message tvv-msg-edit" data-change="true">${head}<span class="tvv-badge tvv-op-badge-edit">edited</span></div>` +
+        '<div class="tvv-block tvv-para tvv-op-del tvv-stacked tvv-stacked-del" data-change="true">Usage: 1,<del class="tvv-del">234 </del>GPU-h on <b>gpu</b></div>' +
+        '<div class="tvv-block tvv-para tvv-op-ins tvv-stacked tvv-stacked-ins" data-change="true">Usage: 1,<ins class="tvv-ins">345 </ins>GPU-h on <b>gpu</b></div></div>',
+    ]);
   });
 });

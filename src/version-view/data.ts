@@ -39,7 +39,8 @@ import {
   type SnapshotDiff,
 } from "./types.js";
 
-export const PAIR_DEFAULT = 0.2;
+export { PAIR_DEFAULT } from "../plan-view/thresholds.js";
+import { PAIR_DEFAULT } from "../plan-view/thresholds.js";
 
 export interface Api {
   revisions(pair: number): Promise<Revisions>;

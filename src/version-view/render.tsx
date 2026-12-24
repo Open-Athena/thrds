@@ -190,8 +190,8 @@ export interface RenderProps {
   src: ImageSrc;
 }
 
-/** The default `merge`: an edited prose block whose old and new words are at least this similar draws as one line. */
-export const MERGE_DEFAULT = 0.7;
+export { MERGE_DEFAULT } from "../plan-view/thresholds.js";
+import { MERGE_DEFAULT } from "../plan-view/thresholds.js";
 
 /**
  * How a changed prose block (paragraph, item, heading, quote) draws. In `rendered`, an edited block whose `sim` (the

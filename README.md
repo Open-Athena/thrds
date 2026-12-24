@@ -380,7 +380,8 @@ import { PlanView } from "@open-athena/thrds/plan-view";
 ```
 
 - **Filters:** by kind (all but `noop` at first) and by text or ts.
-- **Each row:** the message before and after, rendered as Slack would, or by `renderContent` when it returns something; a text diff; the sender change; and the outcome.
+- **Each row:** an edit or repost's change, diffed as the version viewer diffs a message's versions: by word within a line (a link's URL counts), tables by cell, code by line. Both sides are read from how Slack stores them (mrkdwn, `rich_text`, `section` / `context` / `table` / `image` blocks) as `slck pull` reads a message, so a change only in escaping or link syntax isn't one. Plus the sender and files changes, and the outcome.
+- **Views:** `slack` (both sides, removals marked on the left, additions on the right), `compact` (one message, marked inline) or `lines` (a line diff of the raw `text`), with the viewer's `merge` and `pair` thresholds (`initialView`, `initialMerge`, `initialPair`). In `slack`, an edit either side of which `renderContent` draws shows both sides its way, unmarked. The versions engine that diffs them loads lazily (a dynamic import), so it stays out of the app's main bundle.
 - **Posts and deletes:** a post shows only its new message, a delete only the old one, struck; the header counts the writes ("5 to post · 27 to delete").
 - **Selection:** writes are selectable, and go to `onCheck` / `onApply` in `applyOrder` (deletes last), so batches never delete before they post. An `atomic` plan has no per-row selection: it applies whole. `Apply` asks for confirmation inside the view before calling `onApply`, naming how many deletes can't be undone.
 - **Styling:** `PLAN_VIEW_CSS`, `tpv-` classes, light and dark. Pass `unstyled` to style the classes yourself.
