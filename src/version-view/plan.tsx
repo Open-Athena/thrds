@@ -4,12 +4,37 @@
  * the right, drawn as the current `view` draws messages (`compact`: one word-level diff, as the history panel draws
  * a version). Unchanged messages (SKIP) are folded. A plan is a snapshot of Slack and of the files at its revision:
  * `stale` says the files have moved since, and only `onRefresh` asks again (each plan costs Slack calls).
+ *
+ * A push to the session's self-DM staging can be sent from here (`send`; `specs/viewer-editing.md`, Phase 3): the
+ * button asks once, then the server sends exactly this plan, or refuses if it has changed since.
  */
 import { useState, type ReactNode } from "react";
 import { revLabel } from "../versions/index.js";
-import { MessageView, msgLabel, type ImageSrc } from "./render.js";
+import { MessageView, msgLabel, Tip, type ImageSrc } from "./render.js";
 import { Card, sideData, SlackMessage, type Blob, type Placed } from "./views.js";
-import type { ItemOp, Plan, PlanAction, PlanThread, View } from "./types.js";
+import type { ItemOp, Plan, PlanAction, PlanThread, PushOutcome, View } from "./types.js";
+
+/** Sending a push plan from the page: `onSend` pushes it, `sending` while it runs, `outcome` once it has. */
+export interface Send {
+  onSend: () => void;
+  sending: boolean;
+  outcome: PushOutcome | null;
+}
+
+/** A plan's changes: its non-SKIP actions, and the threads it deletes whole. */
+export const changeCount = (plan: Plan): number => plan.threads.reduce((n, t) => n + t.actions.filter((a) => a.type !== "skip").length, 0) + plan.deleted.length;
+
+function Outcome({ o }: { o: PushOutcome }): ReactNode {
+  if (o.kind === "sent") {
+    return (
+      <div className="tvp-sent">
+        <b>pushed</b>
+        <pre>{o.lines.join("\n")}</pre>
+      </div>
+    );
+  }
+  return <div className="tvp-warn">{[o.error, ...(o.kind === "failed" ? o.lines : [])].join("\n")}</div>;
+}
 
 /** Each side of an action as the views place messages: `a` is what Slack has, `b` what would be sent. */
 function sides(x: PlanAction): [Placed | null, Placed | null] {
@@ -108,6 +133,7 @@ export function PlanPane({
   src,
   onRefresh,
   onClose,
+  send,
 }: {
   plan: Plan;
   view: View;
@@ -117,8 +143,12 @@ export function PlanPane({
   src: ImageSrc;
   onRefresh: () => void;
   onClose: () => void;
+  send?: Send;
 }): ReactNode {
   const what = plan.kind === "push" ? `push → ${plan.remote}` : `promote ${plan.threads[0]?.slug ?? ""} → ${plan.remote}`;
+  const [confirming, setConfirming] = useState(false);
+  const changes = changeCount(plan);
+  const blocked = stale ? "the files changed since this plan: refresh first" : changes === 0 ? "nothing to send" : null;
   return (
     <div className="tvp-plan">
       <div className="tvp-head">
@@ -129,6 +159,13 @@ export function PlanPane({
         </span>
         {stale && <span className="tvp-stale">stale: the files changed since</span>}
         <span className="tpv-spacer" />
+        {send && (
+          <Tip tip={blocked ?? "Send this plan to your self-DM, as `slck push` would (it asks first)."}>
+            <button type="button" className="tpv-btn tvp-send" disabled={blocked !== null || fetching || send.sending} onClick={() => setConfirming(true)}>
+              {send.sending ? "pushing…" : "push"}
+            </button>
+          </Tip>
+        )}
         <button type="button" className="tpv-btn" disabled={fetching} onClick={onRefresh}>
           {fetching ? "planning…" : "refresh"}
         </button>
@@ -136,6 +173,27 @@ export function PlanPane({
           close
         </button>
       </div>
+      {send && confirming && blocked === null && !send.sending && (
+        <div className="tvp-confirm">
+          <span>
+            Send {changes} change{changes === 1 ? "" : "s"} to your self-DM (<code>{plan.channel}</code>)?
+          </span>
+          <button
+            type="button"
+            className="tpv-btn tvp-send"
+            onClick={() => {
+              setConfirming(false);
+              send.onSend();
+            }}
+          >
+            send
+          </button>
+          <button type="button" className="tpv-btn" onClick={() => setConfirming(false)}>
+            cancel
+          </button>
+        </div>
+      )}
+      {send?.outcome && <Outcome o={send.outcome} />}
       {plan.notes.length > 0 && (
         <div className="tvp-notes">
           {plan.notes.map((n, i) => (

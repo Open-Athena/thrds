@@ -4,12 +4,13 @@
  */
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDiffView, itemShows, MergeAt, MessageView, shows, type ImageSrc } from "../src/version-view/render";
 import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
 import { Rail } from "../src/version-view/main";
-import { PlanPane } from "../src/version-view/plan";
+import { changeCount, PlanPane, type Send } from "../src/version-view/plan";
+import { serverPlans } from "../src/version-view/data";
 import { MentionNames } from "../src/plan-view/slack";
 import type { Plan, View } from "../src/version-view/types";
 import { memorySource, planJson, Session, WORKTREE, type RawHistory, type RawPlan } from "../src/versions/index";
@@ -502,6 +503,36 @@ describe("a plan", () => {
       [["ins", ", now revised"]],
     ]);
   });
+
+  describe("pushed from the page", () => {
+    const pane = (send: Send | undefined, stale = false) =>
+      renderToStaticMarkup(<PlanPane plan={plan} view="compact" stale={stale} fetching={false} blob={blob} src={src} onRefresh={() => {}} onClose={() => {}} send={send} />);
+    /** The push button: whether it's disabled, and its label; `null` when there's none. */
+    const button = (h: string) => {
+      const m = /<button type="button" class="tpv-btn tvp-send"( disabled="")?>([^<]+)<\/button>/.exec(h);
+      return m === null ? null : [m[1] !== undefined, m[2]];
+    };
+    const idle: Send = { onSend: () => {}, sending: false, outcome: null };
+
+    it("offers a push only where the server allows one, and not for a stale plan or while one runs", () => {
+      expect([button(pane(undefined)), button(pane(idle)), button(pane(idle, true)), button(pane({ ...idle, sending: true }))]).toEqual([
+        null,
+        [false, "push"],
+        [true, "push"],
+        [true, "pushing…"],
+      ]);
+      expect(changeCount(plan)).toBe(3);
+    });
+
+    it("shows what `slck push` printed, or why it didn't send", () => {
+      const sent = pane({ ...idle, outcome: { kind: "sent", lines: ["pushed to staging: channel=D0SELF", "  beta: 1.0", "    edit [1]"] } });
+      const failed = pane({ ...idle, outcome: { kind: "failed", error: "`slck push` exited 1", lines: ["Error: staging changed since the last pull"] } });
+      expect([
+        text(/<div class="tvp-sent">([\s\S]*?)<\/div>/.exec(sent)![1]!),
+        /<div class="tvp-warn">([^<]*)<\/div>/.exec(failed)![1],
+      ]).toEqual(["pushed pushed to staging: channel=D0SELF beta: 1.0 edit [1]", "`slck push` exited 1\nError: staging changed since the last pull"]);
+    });
+  });
 });
 
 describe("mentions", () => {
@@ -540,6 +571,44 @@ describe("mentions", () => {
     expect([mentions(h), [...h.matchAll(/<pre class="tvx-src">([\s\S]*?)<\/pre>/g)].map((m) => m[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">"))]).toEqual([
       [],
       ["Beta reply.", content],
+    ]);
+  });
+});
+
+describe("`serverPlans().push`", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const answer = (status: number, body: object) => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    });
+    return sent;
+  };
+
+  it("POSTs the remote and the plan's digest as JSON, and reads the lines `slck push` printed", async () => {
+    const sent = answer(200, { lines: ["pushed to staging: channel=D0SELF"] });
+    const out = await serverPlans("http://viewer.test").push("staging", "d1");
+    expect([out, sent.map(({ url, init }) => [url, init.method, init.headers, init.body])]).toEqual([
+      { kind: "sent", lines: ["pushed to staging: channel=D0SELF"] },
+      [["http://viewer.test/api/push", "POST", { "Content-Type": "application/json" }, '{"remote":"staging","digest":"d1"}']],
+    ]);
+  });
+
+  it("reads a 409 as stale, with the fresh plan, and any other refusal as failed", async () => {
+    const fresh = { kind: "push", remote: "staging", channel: "D0SELF", revision: "WORKTREE", stamp: "s2", threads: [], deleted: [], warnings: [], notes: [], digest: "d2" };
+    answer(409, { error: "the plan changed since the page showed it: read it again", plan: fresh });
+    const stale = await serverPlans().push("staging", "d1");
+    answer(502, { error: "`slck push` exited 1", lines: ["Error: no"] });
+    const failed = await serverPlans().push("staging", "d1");
+    answer(403, { error: "a push from another origin (https://example.com)" });
+    const refused = await serverPlans().push("staging", "d1");
+    expect([stale, failed, refused]).toEqual([
+      { kind: "stale", error: "the plan changed since the page showed it: read it again", plan: fresh },
+      { kind: "failed", error: "`slck push` exited 1", lines: ["Error: no"] },
+      { kind: "failed", error: "a push from another origin (https://example.com)", lines: [] },
     ]);
   });
 });

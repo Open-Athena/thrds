@@ -10,7 +10,7 @@
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "use-prms";
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
@@ -28,6 +28,7 @@ import {
   type HistoryVersion,
   type Mode,
   type PlanTarget,
+  type PushOutcome,
   type Revision,
   type Side,
   type SnapshotDiff,
@@ -424,8 +425,22 @@ function App(): ReactNode {
   });
   const planStale = plan.data !== undefined && (plan.data.revision !== newest?.sha || (plan.data.stamp ?? undefined) !== newest?.stamp);
   const planKey = planTarget === null ? "" : planTarget.slug === undefined ? `push:${planTarget.remote}` : `promote:${planTarget.slug}`;
+  // A push from the page (self-DM staging only): sent, it's re-planned (nothing left, if all went out); refused as
+  // stale, the fresh plan it came back with replaces the one shown.
+  const [pushOutcome, setPushOutcome] = useState<PushOutcome | null>(null);
+  const push = useMutation({
+    mutationFn: ({ target, digest }: { target: PlanTarget; digest: string }) => api.plans!.push(target, digest, pair),
+    onSuccess: (out, { target }) => {
+      setPushOutcome(out);
+      if (out.kind === "stale") client.setQueryData(["plan", target.remote, target.slug ?? "", pair], out.plan);
+      else void plan.refetch();
+    },
+    onError: (e) => setPushOutcome({ kind: "failed", error: e.message, lines: [] }),
+  });
+  const canSend = planTarget !== null && planTarget.slug === undefined && (caps.data?.send ?? []).includes(planTarget.remote);
   const choosePlan = (key: string) => {
     const [kind, name] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+    setPushOutcome(null);
     setPlanTarget(key === "" ? null : kind === "push" ? { remote: name } : { remote: "prod", slug: name });
   };
   const diff = useQuery({
@@ -511,7 +526,7 @@ function App(): ReactNode {
       defaultBindings: ["escape"],
       handler: () => {
         setValues({ t: undefined, m: null });
-        setPlanTarget(null);
+        choosePlan("");
       },
     },
   });
@@ -617,7 +632,7 @@ function App(): ReactNode {
               plan.error ? (
                 <div className="tpv-error">
                   {plan.error.message}{" "}
-                  <button type="button" className="tpv-btn" onClick={() => setPlanTarget(null)}>
+                  <button type="button" className="tpv-btn" onClick={() => choosePlan("")}>
                     close
                   </button>
                 </div>
@@ -629,8 +644,16 @@ function App(): ReactNode {
                   fetching={plan.isFetching}
                   blob={blob}
                   src={srcAt(plan.data.revision ?? "")}
-                  onRefresh={() => void plan.refetch()}
-                  onClose={() => setPlanTarget(null)}
+                  onRefresh={() => {
+                    setPushOutcome(null);
+                    void plan.refetch();
+                  }}
+                  onClose={() => choosePlan("")}
+                  send={
+                    canSend && plan.data.digest !== undefined
+                      ? { onSend: () => push.mutate({ target: planTarget, digest: plan.data!.digest! }), sending: push.isPending, outcome: pushOutcome }
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="tpv-muted">Planning (a dry run against Slack)…</div>

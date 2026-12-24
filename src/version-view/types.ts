@@ -250,15 +250,26 @@ export interface Plan {
   deleted: { slug: string; ts: string | null }[];
   warnings: string[];
   notes: string[];
+  /** What it would send, fingerprinted (`thrds.plans.plan_digest`): a push from the page sends it back. */
+  digest?: string;
   me: string | null;
   emoji: Record<string, string>;
   unicode: Record<string, string>;
 }
 
+/** What a push from the page did (`POST /api/push`): `sent`, with what `slck push` printed; refused as `stale`, with
+ * the plan as it is now; or `failed`, with why. */
+export type PushOutcome =
+  | { kind: "sent"; lines: string[] }
+  | { kind: "stale"; error: string; plan: Plan }
+  | { kind: "failed"; error: string; lines: string[] };
+
 /** What a plan can be asked for: `push` to a staging-role remote, or `promote` of a thread with a target. */
 export interface PlanCaps {
   push: string[];
   promote: string[];
+  /** The remotes the page may push to itself: the session's self-DM staging, where the server allows writes. */
+  send?: string[];
 }
 
 export interface PlanTarget {

@@ -33,6 +33,10 @@ export const VERSION_VIEW_CSS =
 .tvp-type-skip { color: var(--tpv-muted); }
 .tvp-type-react { color: var(--tpv-accent); }
 .tvp-side.tvs-pane { margin: 0; max-width: none; }
+.tvp-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--tpv-accent); border-radius: 6px; font-size: 13px; }
+.tvp-sent { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--tpv-add-fg); border-radius: 6px; font-size: 12px; }
+.tvp-sent pre { margin: 4px 0 0; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.tvp-send:not(:disabled) { border-color: var(--tpv-accent); color: var(--tpv-accent); font-weight: 600; }
 .tvv-rev-msg { font-size: 13px; overflow-wrap: anywhere; }
 .tvv-rev-summary { font-size: 12px; color: var(--tpv-muted); overflow-wrap: anywhere; }
 .tvv-ref { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--tpv-accent); color: var(--tpv-accent); }

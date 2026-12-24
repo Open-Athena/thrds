@@ -34,6 +34,7 @@ import {
   type Plan,
   type PlanCaps,
   type PlanTarget,
+  type PushOutcome,
   type Revisions,
   type SnapshotDiff,
 } from "./types.js";
@@ -54,17 +55,33 @@ export interface Api {
 export interface Plans {
   caps(): Promise<PlanCaps>;
   plan(target: PlanTarget, pair: number): Promise<Plan>;
+  /** Push to `target`'s remote, if the plan the page showed (its `digest`) still holds. */
+  push(target: PlanTarget, digest: string, pair: number): Promise<PushOutcome>;
 }
 
-/** Where plans come from: a server's `/api/plan`. */
+/** `POST /api/push`'s answer, before a stale one's plan is made drawable. */
+export type RawPushOutcome =
+  | { kind: "sent"; lines: string[] }
+  | { kind: "stale"; error: string; plan: RawPlan }
+  | { kind: "failed"; error: string; lines: string[] };
+
+/** Where plans come from: a server's `/api/plan`, and its `/api/push`. */
 export interface PlanSource {
   caps(): Promise<PlanCaps>;
   plan(target: PlanTarget): Promise<RawPlan>;
+  push(remote: string, digest: string): Promise<RawPushOutcome>;
 }
 
 export const serverPlans = (base = ""): PlanSource => ({
   caps: () => getJson(`${base}/api/plan`),
   plan: ({ remote, slug }) => getJson(`${base}/api/plan?remote=${encodeURIComponent(remote)}${slug === undefined ? "" : `&slug=${encodeURIComponent(slug)}`}`),
+  async push(remote, digest) {
+    const r = await fetch(`${base}/api/push`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remote, digest }) });
+    const body = (await r.json().catch(() => ({}))) as { lines?: string[]; error?: string; plan?: RawPlan };
+    if (r.ok) return { kind: "sent", lines: body.lines ?? [] };
+    if (r.status === 409 && body.plan !== undefined) return { kind: "stale", error: body.error ?? "stale", plan: body.plan };
+    return { kind: "failed", error: body.error ?? `${r.status} ${r.statusText}`, lines: body.lines ?? [] };
+  },
 });
 
 /** A server's `/api/blob/<sha>/<file>`. */
@@ -155,6 +172,13 @@ export function engineApi(
         const p = await plans.plan(target);
         const r = await current();
         return planJson(session(r, pair), p, { me: r.me }) as unknown as Plan;
+      },
+      async push(target, digest, pair) {
+        const out = await plans.push(target.remote, digest);
+        if (out.kind !== "stale") return out;
+        // The fresh plan may be at files the loaded history hasn't seen yet: load it first.
+        const r = await refresh();
+        return { ...out, plan: planJson(session(r, pair), out.plan, { me: r.me }) as unknown as Plan };
       },
     },
   };

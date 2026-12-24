@@ -85,6 +85,8 @@ export interface RawPlan {
   deleted: { slug: string; ts: string | null }[];
   warnings: string[];
   notes: string[];
+  /** What it would send, fingerprinted: a push from the page returns it, and the server sends only if it still holds. */
+  digest?: string;
 }
 
 const ACTION_ORDER = ["delete", "skip", "edit", "post", "react"];
