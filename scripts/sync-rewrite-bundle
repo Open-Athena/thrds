@@ -9,8 +9,10 @@
 # `thrds/rewrite_review/dist/` wholesale, and writes
 # `thrds/rewrite_review/BUNDLE_PROVENANCE` (source, commit + dirty flag, build
 # date). Then regenerates the checkout's `tests/fixtures/rewrite-{hashes,plan}.json`
-# from this side's `thrds.rewrite` (`scripts/rewrite_ts_fixtures.py`); a diff
-# there means the two sides' hashes or plans drifted.
+# from this side's `thrds.rewrite` (`scripts/rewrite_ts_fixtures.py`), and its
+# `tests/fixtures/slack-read.json` from this side's reader (`read_ts_fixtures.py`,
+# which the review's diffs read Slack's stored form with); a diff there means the
+# two sides drifted.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,4 +39,5 @@ dirty=""
 } > "$root/thrds/rewrite_review/BUNDLE_PROVENANCE"
 
 (cd "$root" && python scripts/rewrite_ts_fixtures.py "$src/tests/fixtures")
+(cd "$root" && python scripts/read_ts_fixtures.py "$src/tests/fixtures")
 git -C "$src" status --short -- tests/fixtures >&2

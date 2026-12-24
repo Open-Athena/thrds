@@ -10,10 +10,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 from tests.test_rewrite import DIGEST, LONG, LONG_IMAGE, LONG_LINE, LONG_SECTIONS, FakeChannel, RICH, SAME_CASES, SECTION  # noqa: E402
 from tests.test_rewrite_post_delete import WEEKS, Refusing, switch, thread  # noqa: E402
 from thrds.rewrite import Content, Desired, Post, Sender, find_history, find_thread, plan, same_content, substitute  # noqa: E402
+from thrds.tableblock import table_block  # noqa: E402
 
 out = Path(sys.argv[1])
 contents = [
@@ -24,6 +26,9 @@ contents = [
     Content("blocks", blocks=[{"type": "section", "block_id": "b1", "text": {"type": "mrkdwn", "text": "*x* ✓", "verbatim": False}, "fields": [{"type": "plain_text", "text": "1", "emoji": True}]}]),
     Content("files", files=("F1", "F2"), sender=Sender(username="U", icon_url="https://example.com/a.png")),
     Content("nested", blocks=[{"z": 1, "a": [2, -3, 1234567890123], "m": {"b": None, "a": True}}]),
+    # Tables: ours (`table_block`), and a `markdown` block's as Slack stored it (cell `block_id`s; probe P11).
+    Content("table", blocks=[table_block([["**Work**", "Owner"], ["Validate *10k* ✓", ""], ["`a|b` :tada:", "Amy"]], aligns=[None, "center"])]),
+    Content.from_json(json.loads((ROOT / "tests/fixtures/slack-table/p11-markdown-block.json").read_text())["steps"][0]["stored"]),
 ]
 (out / "rewrite-hashes.json").write_text(json.dumps([{"content": c.to_json(), "hash": c.hash} for c in contents], indent=2, ensure_ascii=False) + "\n")
 

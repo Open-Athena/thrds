@@ -4,6 +4,20 @@
 
 Proposed 2026-12-24, from disky (the hf deployment's session), while reviewing a digest re-apply's rewrite plan in disky's `/admin/slack`.
 
+- Phase 1 (requirements 1, 2, 4, 5; `slack` / `compact` / `lines`): done 2026-12-24 (`ts` 3d39a35), checked in Chrome (below). Built against the first version of requirement 3, whose `slack` view (both sides, each marked) the revision replaces with `thread`.
+- Phase 2 (the revision: requirement 3's `thread` view, 6, 7): not started.
+
+Phase 1, built with these details:
+
+- **Reading Slack's stored form:** `src/versions/read.ts` ports Python's reader: `mrkdwn.to_markdown`, `richtext.render_elements`, `tableblock.cell_markdown` and `SlackClient._message_markdown`'s choice of source (block by block, an app's `section`s, Slack's `rich_text` parse, else `text`). Unlike pull, it reads `context` blocks' text (an app's footer) and leaves no draft chrome off. Parity: `scripts/read_ts_fixtures.py` (py) records every input the Python reader's own tests pass those three functions, and what each gave (`tests/fixtures/slack-read.json`, 309 cases); `scripts/sync-rewrite-bundle` regenerates it.
+- **Emoji names:** a `:name:` the `emoji` library doesn't know (Slack's own `:large_green_circle:`, a workspace's custom ones) becomes an emoji element, which the view draws from the app's `emoji` map (else `COMMON_EMOJI`); code keeps it as text.
+- **The diff:** `src/versions/rewrite.ts`: `rewriteDiff(action, pair)` is `Differ.messageDiff` over the two sides read that way, with the similarity scores `merge` reads. A sender change is listed on its own line, as before; a files change too ("Files: F1 → F1, F2").
+- **One drawing:** `ActionDiff` (`src/plan-view/diff.tsx`) draws a message diff in `slack` (each side marked) or `compact`; the viewer's plan pane draws its actions with it too, so its `slack` view now marks each side's changes, where it showed each side unmarked.
+- **Lazy engine:** `PlanView` loads `rewrite-diff.tsx` (the engine, its emoji table) with `React.lazy`; the library build keeps them in a chunk only that import reaches (~600 KB unminified). The thresholds' choices and defaults live in `src/plan-view/thresholds.ts`, shared with the viewer, so the main chunk shows them without the engine.
+- **Views and thresholds:** a toolbar choice of view, replacing the per-row `Rendered | Diff`; `merge` applies in `compact`, `pair` in both diff views. New props: `initialView`, `initialMerge`, `initialPair`. In `slack`, an edit either side of which `renderContent` draws shows both sides its way, unmarked.
+- **Tests:** `tests/versions/read.test.ts` (parity, and `messageMarkdown`'s choice of source), `tests/versions/rewrite.test.ts` (the acceptance cases below, an app's sections and footer, emoji names), `tests/plan-view.test.tsx` (the toolbar's states, each view's drawing, the files line, `RewriteDiff`'s markup).
+- **Checked in Chrome** on a digest-like fixture plan (`slck rewrite review`'s server on a fresh build): an OP of sections, a context footer and an image, with a figure changed, a line split, a link's URL moved and the footer's date changed; replies with figures changed, escaping alone, an added list line, and a repost with a new sender. `slack` marked each side; `compact` drew each inline; `merge` at 50% merged the footer's edit, at never stacked every edit; `pair` at 50% left the repost's rewrite unpaired; `lines` showed the raw text, both thresholds off.
+
 ## Context
 
 A bulk rewrite's review (`PlanView`, `@open-athena/thrds/plan-view`) shows each action's message before and after, rendered as Slack would, or as a text diff. That text diff is `lineDiff`: an LCS over whole lines. Apps embed the view behind their own auth: disky's `/admin/slack` reviews each digest re-apply this way, and `slck rewrite review` serves it locally.
