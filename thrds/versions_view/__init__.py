@@ -1,7 +1,7 @@
 """HTTP plumbing for `slck versions`: the version viewer over a session repo (`specs/version-viewer.md`).
 
 The page computes everything (revisions, diffs, line diffs, histories, Slack payloads) with the TS engine, from the
-history this serves raw. Endpoints, all read-only:
+history this serves raw. Endpoints, all read-only but the last:
 
 - ``GET /``, ``GET /<asset>``: the vendored ``dist/`` (built from the `ts` branch's ``src/version-view/``; see
   ``BUNDLE_PROVENANCE``).
@@ -14,14 +14,21 @@ history this serves raw. Endpoints, all read-only:
   what ``push`` (a staging-role ``R``) or ``promote S`` (``R`` = ``prod``) would do (`thrds.plans.plan_json`), stamped
   with the revision the files are at (``revision``: ``WORKTREE`` or ``HEAD``'s sha; ``stamp``). Read-only against
   Slack, but each costs Slack calls, so the page asks only on demand. 503 without a Slack token, 400 for a plan the
-  CLI would refuse, 502 when Slack fails.
+  CLI would refuse, 502 when Slack fails. A plan carries a ``digest`` of what it would send (`thrds.plans.plan_digest`),
+  and the caps a ``send`` list: the remotes the page may push to (`thrds.plans.caps_json`).
+- ``POST /api/push`` ``{"remote", "digest"}``: push to the session's self-DM staging, from the page
+  (`specs/viewer-editing.md`, Phase 3). Only when the server allows writes (``send``), only from the page's own
+  origin, and only if a fresh plan's digest is the one the page showed; else 409 with the fresh plan. Then it runs
+  ``slck push -y -r REMOTE`` in the session (`run_push`), and returns its output's lines.
 
-Bound to 127.0.0.1 unless the caller names another address.
+Bound to 127.0.0.1 unless the caller names another address; writes are allowed there, and elsewhere only when asked.
 """
 from __future__ import annotations
 
 import json
 import mimetypes
+import subprocess
+import sys
 
 from click import ClickException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +36,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from ..plans import PlansUnavailable, caps_json, default_client, plan_json
+from ..plans import PlansUnavailable, caps_json, default_client, plan_digest, plan_json
 from ..slack import SlackApiError, SlackClient
 from ..versions import (
     WORKTREE,
@@ -57,15 +64,31 @@ _CONTENT_TYPES = {
 
 _IMMUTABLE = "public, max-age=31536000, immutable"
 
+PushRunner = Callable[[Path, str], tuple[int, list[str]]]
+
+
+def run_push(repo: Path, remote: str) -> tuple[int, list[str]]:
+    """``slck push -y -r REMOTE`` in the session at ``repo``, as a terminal runs it (its own process, so its commit,
+    its Slack client and its output are the CLI's): the exit code, and the output's lines, stdout and stderr
+    interleaved. ``-y``: the page asked before sending, with the plan's deletions in view."""
+    r = subprocess.run(
+        [sys.executable, "-c", "from thrds.cli import slack_main; slack_main()", "push", "-y", "-r", remote],
+        cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600,
+    )
+    return r.returncode, r.stdout.splitlines()
+
 
 def make_handler(
     session: Session,
     name: str,
     dist_dir: Path = DIST_DIR,
     slack_client: Callable[[], SlackClient] = default_client,
+    *,
+    send: bool = False,
+    push_runner: PushRunner = run_push,
 ) -> type[BaseHTTPRequestHandler]:
     """The server's handler; ``slack_client`` makes the client plans run on (raising `PlansUnavailable` without
-    one)."""
+    one). ``send`` allows ``POST /api/push``, which runs ``push_runner``."""
     def _worktree_file(file: str) -> bytes:
         """``file`` on disk, if it's a session file or one ``HEAD`` tracks: the working tree's pseudo-revision has
         nothing else."""
@@ -94,11 +117,15 @@ def make_handler(
             url = urlsplit(self.path)
             path = url.path
             q = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            self._guarded(lambda: self._api(path[len("/api/"):], q) if path.startswith("/api/") else self._static(path))
+
+        def do_POST(self) -> None:
+            path = urlsplit(self.path).path
+            self._guarded(lambda: self._push() if path == "/api/push" else self._json(404, {"error": f"no endpoint {path}"}))
+
+        def _guarded(self, handle: Callable[[], None]) -> None:
             try:
-                if path.startswith("/api/"):
-                    self._api(path[len("/api/"):], q)
-                else:
-                    self._static(path)
+                handle()
             except VersionsError as e:
                 self._json(404, {"error": str(e)})
             except PlansUnavailable as e:
@@ -144,18 +171,51 @@ def make_handler(
             elif route == "plan":
                 client = slack_client()
                 if "remote" not in q:
-                    self._json(200, caps_json(repo))
+                    self._json(200, caps_json(repo, client if send else None))
                     return
-                revs = raw_revisions(session)
-                wt = worktree(session, revs[0]["sha"]) if revs else None
-                plan = plan_json(repo, q["remote"], q.get("slug"), client)
-                self._json(200, {
-                    "revision": WORKTREE if wt else revs[0]["sha"] if revs else None,
-                    "stamp": wt.stamp if wt else None,
-                    **plan,
-                })
+                self._json(200, self._stamped(plan_json(repo, q["remote"], q.get("slug"), client)))
             else:
                 self._json(404, {"error": f"no endpoint /api/{route}"})
+
+        def _stamped(self, plan: dict) -> dict:
+            """``plan`` with the revision its files are at (``WORKTREE``, with its ``stamp``, or ``HEAD``'s sha), and
+            its ``digest``."""
+            revs = raw_revisions(session)
+            wt = worktree(session, revs[0]["sha"]) if revs else None
+            return {
+                "revision": WORKTREE if wt else revs[0]["sha"] if revs else None,
+                "stamp": wt.stamp if wt else None,
+                **plan,
+                "digest": plan_digest(plan),
+            }
+
+        def _push(self) -> None:
+            """``POST /api/push``: send exactly the plan the page showed, to the session's self-DM staging."""
+            if not send:
+                self._json(403, {"error": "pushing from the page is off: `slck versions` serves another address without `-e`"})
+                return
+            origin = self.headers.get("Origin")
+            if origin is not None and origin != f"http://{self.headers.get('Host')}":
+                self._json(403, {"error": f"a push from another origin ({origin})"})
+                return
+            if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+                self._json(415, {"error": "a push is a JSON POST"})
+                return
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            remote, digest = body["remote"], body["digest"]
+            client = slack_client()
+            if remote not in caps_json(session.repo, client)["send"]:
+                self._json(403, {"error": f"the page pushes only to your self-DM staging, not {remote!r}"})
+                return
+            fresh = self._stamped(plan_json(session.repo, remote, None, client))
+            if fresh["digest"] != digest:
+                self._json(409, {"error": "the plan changed since the page showed it: read it again", "plan": fresh})
+                return
+            code, lines = push_runner(session.repo, remote)
+            if code == 0:
+                self._json(200, {"lines": lines})
+            else:
+                self._json(502, {"error": f"`slck push` exited {code}", "lines": lines})
 
         def _static(self, path: str) -> None:
             name = path.lstrip("/") or "index.html"
@@ -179,6 +239,13 @@ def serve(
     *,
     host: str = "127.0.0.1",
     slack_client: Callable[[], SlackClient] = default_client,
+    send: bool | None = None,
+    push_runner: PushRunner = run_push,
 ) -> ThreadingHTTPServer:
-    """Bind and return the server (the caller runs ``serve_forever``; port 0 picks a free one)."""
-    return ThreadingHTTPServer((host, port), make_handler(session, name, dist_dir, slack_client))
+    """Bind and return the server (the caller runs ``serve_forever``; port 0 picks a free one). ``send`` (allowing
+    the page to push to the self-DM) defaults to whether ``host`` is this machine's loopback address."""
+    allowed = host in LOOPBACK if send is None else send
+    return ThreadingHTTPServer((host, port), make_handler(session, name, dist_dir, slack_client, send=allowed, push_runner=push_runner))
+
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1")

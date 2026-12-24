@@ -7,7 +7,7 @@ Proposed 2026-12-23, from another session, while the user revised a real Slack d
 - The trailing-whitespace fix: done.
 - Phase 1 (mentions by name): done 2026-12-24 (`ts` 4a8f3da), checked live (below).
 - Phase 2 (editing): not started.
-- Phase 3 (push to self-DM staging from the page): approved 2026-12-24, not started.
+- Phase 3 (push to self-DM staging from the page): done 2026-12-24 (`ts` bc34ace), checked live (below).
 - Phase 4 (`thrds ui DIR`): approved 2026-12-24, not started.
 
 ## Context
@@ -46,7 +46,7 @@ Editing writes the session's thread files in the working tree, the same files a 
   - **Move up / down.**
 - **Server:** `PUT /api/thread/<file>` with the new file content (or `PATCH` with a message index and new body), plus `base`, the blob id the page loaded. If the file changed on disk since (an editor, an agent, a `pull`), it returns 409 with the current content, and the page reloads that message and says why. On success the file is written atomically, and the next poll shows the change as `uncommitted`.
 - **Commits:** saves don't commit. Like editor edits, they accumulate in the working tree until `push` auto-commits (or the user commits). An explicit "checkpoint" button that commits the working tree as an `edit`-kind revision is optional; skip it if it complicates the rail.
-- **Who can edit:** binding to `127.0.0.1` (the default) allows edits. With `-H <other address>`, edits are off unless `-E/--edit` is passed, since anyone who can reach the port could then write the files.
+- **Who can edit:** binding to `127.0.0.1` (the default) allows edits. With `-H <other address>`, edits are off unless `-e/--edit` is passed, since anyone who can reach the port could then write the files.
 - **Tests:** `PUT` with a stale `base` returns 409 and leaves the file untouched; a split, a join and a move each produce the exact file text expected (golden strings); the `uncommitted` revision appears after a save.
 
 ### Phase 3: push to self-DM staging from the page
@@ -56,8 +56,17 @@ The user approved this on 2026-12-24, reversing the earlier "no sending from the
 - **Where:** the plan pane's "push → staging" plan gets a "push" button, only when the session's staging is the token user's self-DM. A session staged in a channel gets no button; `promote` never does.
 - **What it sends:** exactly the plan the page shows. `POST /api/push` carries the plan's `revision` and `stamp`; the server re-plans and refuses (409, with the fresh plan) if either differs, so the page never sends something the user didn't read. Otherwise it runs what `slck push` runs, including the auto-commit, and returns the CLI's summary lines.
 - **Confirm:** the button asks once ("send N actions to your self-DM?"), as `push` does in a terminal.
-- **Who:** as with editing, only when bound to `127.0.0.1`, unless `-E/--edit` is passed.
+- **Who:** as with editing, only when bound to `127.0.0.1`, unless `-e/--edit` is passed.
 - **Tests:** a stale `revision` / `stamp` returns 409 and sends nothing (fake client); a channel-staged session has no push capability; a successful push returns the same lines `slck push` prints, and the next plan is empty.
+
+Built with these details:
+
+- **Stale check:** by a `digest` of the plan (what it would send and delete, where; `thrds.plans.plan_digest`), not by `revision` / `stamp`. A fresh plan with a different digest refuses the push, whether the files moved or Slack did. The page already marks a plan stale, and disables the button, when the files move; the digest catches the rest.
+- **Self-DM only:** caps' `send` lists `staging` only when the session's staging is the token owner's own self-DM (`sends_to_self_dm`: `staging_kind: dm` and the channel is `self_dm()`), so a DM with someone else, adopted as staging, gets no button.
+- **What runs:** `slck push -y -r REMOTE` in its own process, in the session (`versions_view.run_push`), so the commit, the client and the output are the CLI's. `-y`, since the page asked first with the plan's deletions in view.
+- **Requests:** `POST /api/push` must be JSON and, if it names an `Origin`, come from the page's own, so another site can't post a form to it. It answers 403 when writes are off, for another origin, or for a remote not in `send`; 409 with the fresh plan when stale; 502 with the CLI's lines when `push` fails.
+- **Tests:** `tests/test_plans.py` (a push from the page; a stale digest refused with the fresh plan; refusals when writes are off, from another origin, without JSON, and for a DM that isn't the owner's), `tests/version-view.test.tsx` (the button's states, the outcomes, `serverPlans().push`'s request and its reading of 200 / 409 / other).
+- **Checked live** 2026-12-24 on a scratch session in the user's self-DM: staged from the CLI, then edited. The page's plan matched `push -n` (`edit [1]`, `post [2]`), the confirm row read "Send 2 changes to your self-DM", and `send` showed `slck push`'s lines, re-planned to "nothing to send", and Slack held the edited thread. Then, with the plan open, a third reply added in a terminal: the page marked the plan stale and disabled the button, and a push with the old digest got 409 with the fresh plan (`post [3]`). The scratch thread was deleted after.
 
 ### Phase 4: `thrds ui [DIR]`
 

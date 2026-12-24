@@ -310,7 +310,7 @@ Capture gists hold **only the doc**: `thrds.yml` is a local, git-excluded file (
 Every session is a git repo, so its history is the record of how a post evolved: hand edits, an agent's revisions, `pull`s of edits made in Slack. `versions` reads that history as messages rather than lines. It works in every session kind (`slck versions`, `thrds capture versions`, `thrds discord versions`, …), with or without a gist:
 
 ```bash
-slck versions                 # serve the viewer on 127.0.0.1:3079 (-p PORT, -O/--no-open)
+slck versions                 # serve the viewer on 127.0.0.1:3079 (-p PORT, -O/--no-open, -H HOST, -e)
 slck versions log -n 5        # the timeline: sha, date, kind, a summary per revision
 slck versions diff            # the last commit, as a semantic diff (HEAD^..HEAD)
 slck versions diff A..B -f    # any two revisions; -f shows unchanged parts, -w whitespace, -j JSON
@@ -323,7 +323,9 @@ e41d0c2  2026-12-19 14:05  edit     alpha → alpha2  (HEAD)
 6f2d9b1  2026-12-19 14:02  edit     alpha: 2 messages edited · beta: +1 message
 ```
 
-Threads are aligned by slug, so a renumber or a `migrate` is an event and not a delete-and-re-add. Messages are aligned by the `msg_ts` `thrds.yml` records once posted, otherwise by similarity: an edit, a rewrite (removed + added) and a move each read as what they are. Within a message, prose diffs by word (a link's URL counts even when its text is unchanged), tables by cell, code by line. The viewer renders the session as Slack shows it, with the changes inline or side by side, and one message's versions in a side panel. A slightly edited line shows as one line with its changes marked; a heavily rewritten one as its old line above its new one (the `merge` and `pair` thresholds, beside the modes). Its URL holds the view (`?a&b&mode&t&m&merge&pair`), and without `b` it follows `HEAD`, so it can stay open while an agent iterates.
+Threads are aligned by slug, so a renumber or a `migrate` is an event and not a delete-and-re-add. Messages are aligned by the `msg_ts` `thrds.yml` records once posted, otherwise by similarity: an edit, a rewrite (removed + added) and a move each read as what they are. Within a message, prose diffs by word (a link's URL counts even when its text is unchanged), tables by cell, code by line. The viewer renders the session as Slack shows it, with the changes inline or side by side, and one message's versions in a side panel. A slightly edited line shows as one line with its changes marked; a heavily rewritten one as its old line above its new one (the `merge` and `pair` thresholds, beside the modes). Its URL holds the view (`?a&b&mode&t&m&merge&pair`), and without `b` it follows `HEAD`, so it can stay open while an agent iterates. Edits not yet committed show as the newest revision, `uncommitted`, and a user mentioned by id (`<@U…>`) shows by name once `push` or `pull` has looked them up (`thrds.yml`'s `user_names`).
+
+In a Slack session, with a token in the environment, the `plan…` menu shows what `push` or `promote` would do now: a dry run against Slack, each message as Slack has it beside what would be sent. When the session is staged in your self-DM, a push plan has a "push" button: it asks once, then sends exactly that plan (`slck push` runs), or refuses if the plan has changed since. The page may push only when the viewer serves localhost, or with `-e` on another address (`-H`).
 
 The diff runs in TypeScript: the viewer's page computes it from the raw history the local server sends, and `log` / `diff` run the same engine (vendored with the viewer) through `node`, which must be on `PATH`.
 

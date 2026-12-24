@@ -314,12 +314,14 @@ def test_diff_rejects_an_option_shaped_revision(repo, monkeypatch):
     assert (r.exit_code, r.output.splitlines()[-1]) == (2, "Error: Invalid value: not a revision: '--all'")
 
 
-@pytest.mark.parametrize('args, host', [
-    ([], '127.0.0.1'),
-    (['-H', '0.0.0.0'], '0.0.0.0'),
+@pytest.mark.parametrize('args, host, send', [
+    ([], '127.0.0.1', None),
+    (['-H', '0.0.0.0'], '0.0.0.0', None),
+    (['-e', '-H', '0.0.0.0'], '0.0.0.0', True),
 ])
-def test_serve_binds_the_host_given(repo, monkeypatch, args, host):
-    """Loopback by default; ``-H`` names another address, e.g. a tailnet IP for a phone on the tailnet."""
+def test_serve_binds_the_host_given(repo, monkeypatch, args, host, send):
+    """Loopback by default; ``-H`` names another address, e.g. a tailnet IP for a phone on the tailnet. Whether the
+    page may push is `serve`'s call by host (``None``: only on loopback), unless ``-e`` allows it anywhere."""
     bound = []
 
     class Server:
@@ -328,14 +330,14 @@ def test_serve_binds_the_host_given(repo, monkeypatch, args, host):
         def serve_forever(self):
             raise KeyboardInterrupt
 
-    def fake_serve(session, name, port, *, host):
-        bound.append((name, port, host))
+    def fake_serve(session, name, port, *, host, send):
+        bound.append((name, port, host, send))
         return Server()
 
     monkeypatch.chdir(repo.d)
     monkeypatch.setattr('thrds.versions_view.serve', fake_serve)
     r = CliRunner().invoke(slack_cli, ['versions', '-O', '-p', '3456', *args])
-    assert (r.exit_code, bound, r.stderr.splitlines()) == (0, [(repo.d.name, 3456, host)], [
+    assert (r.exit_code, bound, r.stderr.splitlines()) == (0, [(repo.d.name, 3456, host, send)], [
         f'Serving {repo.d.name} history at http://{host}:3456/ (ctrl-c to stop)',
         'stopped',
     ])

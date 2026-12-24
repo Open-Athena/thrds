@@ -7,6 +7,8 @@ Slack token in the server's environment, as the CLI does: without one, `PlansUna
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -37,14 +39,35 @@ def _state(session_dir: Path):
     return state
 
 
-def caps_json(session_dir: Path) -> dict:
+def caps_json(session_dir: Path, client: SlackClient | None = None) -> dict:
     """What the page can ask a plan for: ``push``, the staging-role remotes; ``promote``, the threads with a target
-    (recorded, or the session's ``prod_channel``), in file order."""
+    (recorded, or the session's ``prod_channel``), in file order. ``send``, the remotes the page may push to itself:
+    with a ``client`` (the server allows sending), the default staging remote when it's that client's self-DM."""
     state = _state(session_dir)
     return {
         'push': [name for name, r in remotes.resolve(state).items() if r.role == STAGING],
         'promote': [f.slug for f in thread_files(session_dir) if state.target_for(f.slug) is not None],
+        'send': [STAGING] if client is not None and sends_to_self_dm(state, client) else [],
     }
+
+
+def sends_to_self_dm(state, client: SlackClient) -> bool:
+    """Whether the session's default staging is ``client``'s own self-DM: the one place the page may push to
+    (`specs/viewer-editing.md`, Phase 3), since only its owner sees it. A DM with someone else, adopted as staging,
+    is not."""
+    if state.staging_kind != 'dm' or state.staging_channel is None:
+        return False
+    try:
+        return state.staging_channel == client.self_dm()
+    except ValueError:  # a bot token: no self-DM
+        return False
+
+
+def plan_digest(plan: dict) -> str:
+    """A plan's fingerprint: what it would send and delete, where. The page returns it with a push, and the server
+    sends only if a fresh plan has the same one, so what goes out is what the user read."""
+    keyed = {k: plan[k] for k in ('kind', 'remote', 'channel', 'threads', 'deleted')}
+    return hashlib.sha256(json.dumps(keyed, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
 def _action(a: Action) -> dict:

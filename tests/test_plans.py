@@ -14,9 +14,11 @@ from pathlib import Path
 
 from tests.fake_workspace import SELF_DM
 from tests import test_self_dm_staging as dm
+from click.testing import CliRunner
+
 from tests.test_self_dm_staging import _lines, _run
 from thrds import SessionState
-from thrds.cli import SLACK_TOKEN_ENV, SLACK_TOKEN_ENV_DEPRECATED
+from thrds.cli import SLACK_TOKEN_ENV, SLACK_TOKEN_ENV_DEPRECATED, cli
 from thrds.plans import default_client, plan_json
 from thrds.versions import Session
 from thrds.versions_view import serve
@@ -118,10 +120,17 @@ def test_a_promote_plan_is_promote_n_as_data(drafted, ws):
 # --- /api/plan ---
 
 
+def _cli_push(repo: Path, remote: str) -> tuple[int, list[str]]:
+    """`run_push` in-process, so it pushes to the test's `FakeWorkspace`: `slck push -y -r REMOTE`'s exit code and
+    lines (all on stderr, as `push` prints them)."""
+    r = CliRunner().invoke(cli, ['slack', 'push', '-y', '-r', remote], catch_exceptions=False)
+    return r.exit_code, _lines(r)
+
+
 @contextmanager
-def _serving(d: Path, slack_client):
+def _serving(d: Path, slack_client, send: bool | None = None):
     session = Session(d)
-    httpd = serve(session, 'launch', 0, dist_dir=d / 'no-dist', slack_client=slack_client)
+    httpd = serve(session, 'launch', 0, dist_dir=d / 'no-dist', slack_client=slack_client, send=send, push_runner=_cli_push)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         yield f'http://127.0.0.1:{httpd.server_address[1]}'
@@ -131,11 +140,21 @@ def _serving(d: Path, slack_client):
 
 
 def _get(url: str) -> tuple[int, dict]:
+    return _open(urllib.request.Request(url))
+
+
+def _open(req: urllib.request.Request) -> tuple[int, dict]:
     try:
-        with urllib.request.urlopen(url) as r:
+        with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
+
+
+def _push(base: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
+    """``POST /api/push`` as the page sends it (JSON, from its own origin), with ``headers`` changed."""
+    hs = {'Content-Type': 'application/json', 'Origin': base} | (headers or {})
+    return _open(urllib.request.Request(f'{base}/api/push', data=json.dumps(body).encode(), headers=hs, method='POST'))
 
 
 def test_the_plan_endpoint(drafted, ws):
@@ -150,7 +169,7 @@ def test_the_plan_endpoint(drafted, ws):
         edited = _get(f'{base}/api/plan?remote=staging')
         refused = [_get(f'{base}/api/plan?{q}') for q in ('remote=nope', 'remote=prod', 'remote=staging&slug=launch')]
         raw = _get(f'{base}/api/raw')[1]
-    assert caps == (200, {'push': ['staging'], 'promote': ['launch']})
+    assert caps == (200, {'push': ['staging'], 'promote': ['launch'], 'send': ['staging']})
     assert [(status, p['revision'], p['stamp'], _summary(p)) for status, p in (clean, edited)] == [
         (200, raw['revisions'][1]['sha'], None, []),
         (200, 'WORKTREE', raw['revisions'][0]['stamp'], ['    edit [1]', '    post [3]']),
@@ -169,3 +188,67 @@ def test_no_plans_without_a_slack_token(drafted, monkeypatch):
         got = [_get(f'{base}/api/plan{q}') for q in ('', '?remote=staging')]
     error = {'error': f'no Slack token: plans need {SLACK_TOKEN_ENV} where `slck versions` runs'}
     assert got == [(503, error), (503, error)]
+
+
+# --- /api/push ---
+
+
+def test_a_push_from_the_page_sends_the_plan_it_showed(drafted, ws):
+    """The page's push runs `slck push` once the plan it showed is still the plan: the same lines `push` prints, the
+    self-DM updated, and nothing left to plan."""
+    root, one, two = drafted
+    Path('01-launch.md').write_text(EDITED)
+    with _serving(Path.cwd(), lambda: ws) as base:
+        _, shown = _get(f'{base}/api/plan?remote=staging')
+        pushed = _push(base, {'remote': 'staging', 'digest': shown['digest']})
+        _, after = _get(f'{base}/api/plan?remote=staging')
+    assert pushed == (200, {'lines': ['pushed to staging: channel=D0SELF', f'  launch: {root}', '    edit [1]', '    post [3]']})
+    assert (ws.texts(SELF_DM, root), _summary(after)) == (['Draft OP', 'Reply one, revised', 'Reply two', 'Reply three'], [])
+
+
+def test_a_push_of_a_stale_plan_is_refused_with_the_fresh_one(drafted, ws):
+    """The files changed after the page read its plan: nothing is sent, and the 409 carries the plan as it is now."""
+    root, _, _ = drafted
+    Path('01-launch.md').write_text(EDITED)
+    with _serving(Path.cwd(), lambda: ws) as base:
+        _, shown = _get(f'{base}/api/plan?remote=staging')
+        Path('01-launch.md').write_text(DRAFT_OP_ONLY)
+        status, body = _push(base, {'remote': 'staging', 'digest': shown['digest']})
+    assert (status, body['error'], [(a['type'], a['index']) for t in body['plan']['threads'] for a in t['actions'] if a['type'] != 'skip']) == (
+        # In the order the sync runs them: the last reply first.
+        409, 'the plan changed since the page showed it: read it again', [('delete', 2), ('delete', 1)],
+    )
+    assert _sent(ws) == []
+
+
+DRAFT_OP_ONLY = 'Draft OP\n'
+
+
+def test_no_push_from_the_page_where_it_may_not(drafted, ws):
+    """Refused, with nothing sent: a server that doesn't allow writes; another origin; a non-JSON POST (a form any
+    page could submit); staging in a DM that isn't the token owner's own."""
+    Path('01-launch.md').write_text(EDITED)
+    with _serving(Path.cwd(), lambda: ws, send=False) as base:
+        off = (_get(f'{base}/api/plan')[1]['send'], _push(base, {'remote': 'staging', 'digest': 'x'}))
+    with _serving(Path.cwd(), lambda: ws) as base:
+        digest = _get(f'{base}/api/plan?remote=staging')[1]['digest']
+        body = {'remote': 'staging', 'digest': digest}
+        foreign = _push(base, body, {'Origin': 'https://example.com'})
+        form = _push(base, body, {'Content-Type': 'text/plain'})
+        state = SessionState.load(Path.cwd())
+        state.staging_channel = 'D0PAT'
+        state.save()
+        others = (_get(f'{base}/api/plan')[1]['send'], _push(base, body))
+    assert [off, foreign, form, others] == [
+        ([], (403, {'error': 'pushing from the page is off: `slck versions` serves another address without `-e`'})),
+        (403, {'error': 'a push from another origin (https://example.com)'}),
+        (415, {'error': 'a push is a JSON POST'}),
+        ([], (403, {'error': "the page pushes only to your self-DM staging, not 'staging'"})),
+    ]
+    assert _sent(ws) == []
+
+
+def _sent(ws) -> list[tuple[str, str | None]]:
+    """What reached Slack, but `conversations.open`: the self-DM check's lookup, which the fake counts as a write
+    (it can create a DM) though for the token owner's own it only finds it."""
+    return [w for w in ws.writes() if w[0] != 'conversations.open']
