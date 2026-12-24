@@ -141,15 +141,20 @@ describe("messages", () => {
     );
   });
 
-  it("minIntervalMs spaces writes across sibling clients, not reads", async () => {
+  it("minIntervalMs spaces writes across sibling clients, not reads (a method Slack documents as GET, no `get` needed)", async () => {
     let t = 0;
     const { client: c } = client(
-      { "chat.postMessage": { body: { ok: true, ts: "1.0" } }, "users.info": { body: { ok: true, user: { id: "U1" } } } },
+      {
+        "chat.postMessage": { body: { ok: true, ts: "1.0" } },
+        "users.info": { body: { ok: true, user: { id: "U1" } } },
+        "conversations.info": { body: { ok: true, channel: { id: "C2" } } },
+      },
       { minIntervalMs: 400, now: () => t, sleep: async (ms) => void (t += ms) },
     );
     await c.post("a");
     await c.in("C2").post("b");
     await c.userInfo("U1");
+    await c.api("conversations.info", { channel: "C2" });
     await c.post("c");
     expect(t).toBe(800);
   });

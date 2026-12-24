@@ -23,8 +23,8 @@ export {
   toMsg,
 } from "./core";
 
-export type { CallOptions, RetryInfo, SlackErrorKind, SlackResponse, TransportOptions } from "./api";
-export { NON_IDEMPOTENT, SLACK_API, SlackApiError, collect, paginate, slackApi, slackCall } from "./api";
+export type { CallOptions, Encoding, RetryInfo, SlackErrorKind, SlackResponse, TransportOptions } from "./api";
+export { NON_IDEMPOTENT, SLACK_API, SlackApiError, collect, encodingOf, paginate, slackApi, slackCall } from "./api";
 
 export type {
   Auth,

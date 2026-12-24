@@ -37,6 +37,40 @@ describe("slackApi", () => {
     ]);
   });
 
+  it("sends each method as Slack documents it: a GET's arguments in the query, JSON only where a POST lists it; `get` / `form` win", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init: RequestInit = {}) => {
+      const type = (init.headers as Record<string, string>)["Content-Type"] ?? "-";
+      seen.push(`${init.method} ${String(input).replace("https://slack.com/api/", "")} ${type.split(";")[0]} ${init.body ?? ""}`);
+      return new Response('{"ok":true}');
+    }) as typeof fetch;
+    const call = (method: string, body: Record<string, unknown>, opts: { get?: boolean; form?: boolean } = {}) =>
+      slackApi("t", method, body, { fetch: fetchImpl, ...opts });
+    await call("conversations.info", { channel: "C1" });
+    await call("chat.getPermalink", { channel: "C1", message_ts: "1.0" });
+    // Documented POST, JSON listed.
+    await call("auth.test", {});
+    await call("chat.postMessage", { channel: "C1", text: "hi" });
+    // Documented POST, form-encoded only: a JSON body's arguments would be ignored.
+    await call("files.getUploadURLExternal", { filename: "a.png", length: 3 });
+    // Not in Slack's reference: form-encoding, which every method takes.
+    await call("undocumented.method", { x: 1 });
+    await call("conversations.info", { channel: "C1" }, { get: false });
+    await call("chat.postMessage", { channel: "C1" }, { form: true });
+    await call("files.getUploadURLExternal", { filename: "a.png" }, { form: false });
+    expect(seen).toEqual([
+      "GET conversations.info?channel=C1 - ",
+      "GET chat.getPermalink?channel=C1&message_ts=1.0 - ",
+      "POST auth.test application/json {}",
+      'POST chat.postMessage application/json {"channel":"C1","text":"hi"}',
+      "POST files.getUploadURLExternal application/x-www-form-urlencoded filename=a.png&length=3",
+      "POST undocumented.method application/x-www-form-urlencoded x=1",
+      "POST conversations.info application/x-www-form-urlencoded channel=C1",
+      "POST chat.postMessage application/x-www-form-urlencoded channel=C1",
+      'POST files.getUploadURLExternal application/json {"filename":"a.png"}',
+    ]);
+  });
+
   it("waits out HTTP 429 per Retry-After, then succeeds", async () => {
     const { fetch } = fakeSlack({
       "chat.postMessage": [

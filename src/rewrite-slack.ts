@@ -64,7 +64,7 @@ const keep = (f: RewriteFound, includeForeign: boolean): boolean =>
   includeForeign || (f.ours && POST_SUBTYPES.includes(f.subtype));
 
 async function newestTopLevel(client: SlackClient, channel: string): Promise<string | null> {
-  const r = await client.api("conversations.history", { channel, limit: 1 }, { get: true });
+  const r = await client.api("conversations.history", { channel, limit: 1 });
   const messages = (r["messages"] ?? []) as RawSlackMessage[];
   return messages[0]?.ts ?? null;
 }
@@ -75,7 +75,6 @@ async function threadRaw(client: SlackClient, channel: string, threadTs: string)
     "conversations.replies",
     { channel, ts: threadTs, include_all_metadata: true, limit: 200 },
     "messages",
-    { get: true },
   )) out.push(m);
   return out;
 }
@@ -108,7 +107,7 @@ export async function findHistory(
   let newest: string | null | undefined;
   const out: RewriteFound[] = [];
   const seen = new Set<string>();
-  for await (const m of client.paginate<RawSlackMessage>("conversations.history", params, "messages", { get: true })) {
+  for await (const m of client.paginate<RawSlackMessage>("conversations.history", params, "messages")) {
     if (newest === undefined) newest = options.latest === undefined ? m.ts : await newestTopLevel(client, channel);
     if (!seen.has(m.ts)) {
       seen.add(m.ts);
@@ -149,7 +148,7 @@ export async function findThread(client: SlackClient, threadTs: string, options:
 export async function readMessage(client: SlackClient, channel: string, ts: string): Promise<RawSlackMessage | null> {
   let r;
   try {
-    r = await client.api("conversations.replies", { channel, ts, limit: 1, include_all_metadata: true }, { get: true });
+    r = await client.api("conversations.replies", { channel, ts, limit: 1, include_all_metadata: true });
   } catch (e) {
     if (e instanceof SlackApiError && (e.code === "thread_not_found" || e.code === "message_not_found")) return null;
     throw e;

@@ -1,7 +1,10 @@
 /**
- * Slack Web API transport: one place for the `Bearer` + JSON/query request, the `ok` check, retries and timeouts that
- * every bot otherwise re-writes. Web APIs only (`fetch`, `AbortSignal`), so it runs on Workers and Node alike.
+ * Slack Web API transport: one place for the `Bearer` request (sent as Slack documents each method), the `ok`
+ * check, retries and timeouts that every bot otherwise re-writes. Web APIs only (`fetch`, `AbortSignal`), so it runs
+ * on Workers and Node alike.
  */
+
+import { GET_METHODS, JSON_METHODS } from "./slack-methods";
 
 export const SLACK_API = "https://slack.com/api";
 
@@ -111,10 +114,29 @@ export interface TransportOptions {
 export interface CallOptions extends TransportOptions {
   /** Use this token for this call instead of the client's (e.g. a user token for deleting a user's message). */
   token?: string;
-  /** Send `body` as query parameters on a GET (read methods that don't accept JSON, e.g. `users.lookupByEmail`). */
+  /**
+   * `true`: a GET, `body` as query parameters; `false`: a POST. Default: as Slack documents the method (`encodingOf`),
+   * so only a method its reference doesn't list should need it.
+   */
   get?: boolean;
-  /** POST `body` form-encoded instead of as JSON (methods that don't accept JSON bodies). */
+  /** For a POST, `true`: form-encoded; `false`: JSON. Default: as Slack documents the method, like `get`. */
   form?: boolean;
+}
+
+/** How a call is sent: a GET with query parameters, or a POST with a JSON or a form-encoded body. */
+export type Encoding = "get" | "json" | "form";
+
+/**
+ * How `slackCall` sends `method`: as Slack's method reference documents it (`slack-methods.ts`, generated from it).
+ * A GET method's arguments go in the query; a POST method gets JSON only where it lists `application/json`, since
+ * Slack ignores a JSON body on any other method; and a method the docs don't list is form-encoded, which every method
+ * takes. `get` / `form` given win.
+ */
+export function encodingOf(method: string, options: { get?: boolean; form?: boolean } = {}): Encoding {
+  if (options.get) return "get";
+  if (options.form !== undefined) return options.form ? "form" : "json";
+  if (options.get === undefined && GET_METHODS.has(method)) return "get";
+  return JSON_METHODS.has(method) ? "json" : "form";
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -156,9 +178,8 @@ export async function slackCall(
     sleep = defaultSleep,
     now = Date.now,
     onRetry,
-    get = false,
-    form = false,
   } = options;
+  const encoding = encodingOf(method, options);
   if (options.token !== undefined) token = options.token;
   const repeatable = !NON_IDEMPOTENT.has(method);
   const start = now();
@@ -176,10 +197,10 @@ export async function slackCall(
     let url = `${baseUrl}/${method}`;
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, ...extraHeaders };
     let payload: string | undefined;
-    if (get) {
+    if (encoding === "get") {
       const q = encodeQuery(body);
       if (q) url = `${url}?${q}`;
-    } else if (form) {
+    } else if (encoding === "form") {
       headers["Content-Type"] = "application/x-www-form-urlencoded";
       payload = encodeQuery(body);
     } else {
@@ -189,7 +210,7 @@ export async function slackCall(
     let response: Response;
     try {
       response = await fetchImpl(url, {
-        method: get ? "GET" : "POST",
+        method: encoding === "get" ? "GET" : "POST",
         headers,
         body: payload,
         ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}),

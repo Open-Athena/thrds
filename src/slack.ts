@@ -21,6 +21,7 @@ import {
 import {
   SlackApiError,
   collect,
+  encodingOf,
   paginate,
   slackCall,
   type CallOptions,
@@ -690,7 +691,7 @@ export class SlackClient implements ThreadClient {
   private async call(method: string, body: Record<string, unknown>, options: CallOptions): Promise<{ json: SlackResponse; headers: Headers }> {
     const merged = { ...this.options, ...options };
     const gap = merged.minIntervalMs;
-    if (gap && !merged.get) {
+    if (gap && encodingOf(method, merged) !== "get") {
       const wait = (this.shared.lastWrite ?? -Infinity) + gap - this.now();
       if (wait > 0) await (merged.sleep ?? sleep)(wait);
       this.shared.lastWrite = this.now();
@@ -789,7 +790,6 @@ export class SlackClient implements ThreadClient {
         "conversations.replies",
         { channel: this.channel, ts: threadId, include_all_metadata: true, limit: 200 },
         "messages",
-        { get: true },
       ),
     );
     let messages = raw.map((m) => this.toMessage(m, ids));
@@ -809,7 +809,6 @@ export class SlackClient implements ThreadClient {
       "conversations.history",
       { channel: this.channel, include_all_metadata: true, limit, ...range },
       "messages",
-      { get: true },
     )) {
       yield this.toMessage(raw, ids);
     }
@@ -964,7 +963,7 @@ export class SlackClient implements ThreadClient {
     const bytes = await toBytes(data);
     const request: Record<string, unknown> = { filename: name, length: bytes.byteLength };
     if (options.altText !== undefined) request["alt_txt"] = options.altText;
-    const target = await this.api("files.getUploadURLExternal", request, { form: true });
+    const target = await this.api("files.getUploadURLExternal", request);
     const id = target["file_id"] as string;
     await this.sendUpload(target["upload_url"] as string, bytes);
     const done: Record<string, unknown> = { files: [{ id, title: options.title ?? name }] };
@@ -1086,13 +1085,13 @@ export class SlackClient implements ThreadClient {
 
   /** A file's `files.info` record (`mimetype`, `name`, `shares`, `url_private`, …). */
   async fileInfo(id: string): Promise<Record<string, unknown>> {
-    return (await this.api("files.info", { file: id }, { get: true }))["file"] as Record<string, unknown>;
+    return (await this.api("files.info", { file: id }))["file"] as Record<string, unknown>;
   }
 
   /** Delete a file (`files.delete`), e.g. the one an edit just replaced. A file that's already gone is fine. */
   async deleteFile(id: string): Promise<void> {
     try {
-      await this.api("files.delete", { file: id }, { form: true });
+      await this.api("files.delete", { file: id });
     } catch (e) {
       if (!(e instanceof SlackApiError && (e.code === "file_not_found" || e.code === "file_deleted"))) throw e;
     }
@@ -1105,7 +1104,7 @@ export class SlackClient implements ThreadClient {
   async message(ts: string): Promise<SlackMessage | null> {
     let result: SlackResponse;
     try {
-      result = await this.api("conversations.replies", { channel: this.channel, ts, limit: 1, include_all_metadata: true }, { get: true });
+      result = await this.api("conversations.replies", { channel: this.channel, ts, limit: 1, include_all_metadata: true });
     } catch (e) {
       if (e instanceof SlackApiError && (e.code === "thread_not_found" || e.code === "message_not_found")) return null;
       throw e;
@@ -1117,7 +1116,7 @@ export class SlackClient implements ThreadClient {
 
   /** How many replies a thread has (0 for a message without one). Needs a history scope on this token. */
   async replyCount(ts: string): Promise<number> {
-    const result = await this.api("conversations.replies", { channel: this.channel, ts }, { get: true });
+    const result = await this.api("conversations.replies", { channel: this.channel, ts });
     const messages = (result["messages"] ?? []) as RawMessage[];
     return messages[0]?.reply_count ?? Math.max(0, messages.length - 1);
   }
@@ -1168,7 +1167,6 @@ export class SlackClient implements ThreadClient {
     const result = await this.api(
       "chat.getPermalink",
       { channel: this.channel, message_ts: messageTs },
-      { get: true },
     );
     return result["permalink"] as string;
   }
@@ -1192,7 +1190,7 @@ export class SlackClient implements ThreadClient {
   }
 
   async reactions(ts: string): Promise<Reaction[]> {
-    const result = await this.api("reactions.get", { channel: this.channel, timestamp: ts, full: true }, { get: true });
+    const result = await this.api("reactions.get", { channel: this.channel, timestamp: ts, full: true });
     return ((result["message"] as { reactions?: Reaction[] } | undefined)?.reactions) ?? [];
   }
 
@@ -1231,7 +1229,7 @@ export class SlackClient implements ThreadClient {
   async userInfo(id: string, options: { fresh?: boolean } = {}): Promise<SlackUser | null> {
     return this.cachedUser(
       `id:${id}`,
-      async () => toUser((await this.api("users.info", { user: id }, { get: true }))["user"] as Record<string, unknown>),
+      async () => toUser((await this.api("users.info", { user: id }))["user"] as Record<string, unknown>),
       options.fresh,
     );
   }
@@ -1241,7 +1239,7 @@ export class SlackClient implements ThreadClient {
     const normalized = email.trim().toLowerCase();
     return this.cachedUser(
       `email:${normalized}`,
-      async () => toUser((await this.api("users.lookupByEmail", { email: normalized }, { get: true }))["user"] as Record<string, unknown>),
+      async () => toUser((await this.api("users.lookupByEmail", { email: normalized }))["user"] as Record<string, unknown>),
       options.fresh,
     );
   }
@@ -1250,19 +1248,19 @@ export class SlackClient implements ThreadClient {
   async usergroupMembers(idOrHandle: string): Promise<string[]> {
     let id = idOrHandle.replace(/^@/, "");
     if (!/^S[A-Z0-9]+$/.test(id)) {
-      const groups = ((await this.api("usergroups.list", {}, { get: true }))["usergroups"] ?? []) as Array<{ id: string; handle: string }>;
+      const groups = ((await this.api("usergroups.list", {}))["usergroups"] ?? []) as Array<{ id: string; handle: string }>;
       const group = groups.find((g) => g.handle === id);
       if (!group) throw new SlackApiError("usergroups.list", "no_such_subteam", 200);
       id = group.id;
     }
-    return ((await this.api("usergroups.users.list", { usergroup: id }, { get: true }))["users"] ?? []) as string[];
+    return ((await this.api("usergroups.users.list", { usergroup: id }))["users"] ?? []) as string[];
   }
 
   /** Every workspace member (`users.list`), lazily. */
   users(): AsyncGenerator<SlackUser> {
     const client = this;
     return (async function* () {
-      for await (const raw of client.paginate<Record<string, unknown>>("users.list", { limit: 200 }, "members", { get: true })) {
+      for await (const raw of client.paginate<Record<string, unknown>>("users.list", { limit: 200 }, "members")) {
         yield toUser(raw);
       }
     })();
@@ -1301,7 +1299,6 @@ export class SlackClient implements ThreadClient {
           "conversations.list",
           { types: "public_channel,private_channel", exclude_archived: !archived, limit: 1000 },
           "channels",
-          { get: true },
         )) {
           map.set(c.name, c.id);
         }

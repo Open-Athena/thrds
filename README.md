@@ -37,10 +37,11 @@ pnpm add @open-athena/thrds
 import { slackApi, SlackApiError } from "@open-athena/thrds";
 
 await slackApi(token, "chat.postMessage", { channel, text: "hi" });
-await slackApi(token, "users.lookupByEmail", { email }, { get: true });
-await slackApi(token, "usergroups.users.update", { usergroup, users }, { form: true });
+await slackApi(token, "users.lookupByEmail", { email });
+await slackApi(token, "files.getUploadURLExternal", { filename, length });
 ```
 
+- **Encoding.** Each call is sent as Slack's method reference documents its method (`encodingOf`): a GET method's arguments go in the query, and a POST is JSON where the method lists `application/json`, form-encoded otherwise, since Slack ignores a JSON body there. A method the reference doesn't list is form-encoded, which every method takes. `get` and `form` override it, for a method the reference doesn't list. The table (`src/slack-methods.ts`) is generated from docs.slack.dev by `scripts/slack-methods.mjs`.
 - **Retries.** HTTP 429 (per `Retry-After`) and `{ok: false, error: "ratelimited"}` are always retried, since Slack refused the request. A 5xx or timeout is retried only with `retryServerErrors`, and never for `NON_IDEMPOTENT` writes (`chat.postMessage`, …): their first attempt may have landed, and a retry would post twice.
 - **Budgets.** `maxRetryWaitMs` caps any single wait, and `deadlineMs` caps the whole call; past either, the call throws `ratelimited` with `retryAfterS`. There's a 30 s per-request timeout by default.
 - **Policy.** `beforeCall(method, body)` runs before every request; throw from it to veto the call, e.g. a channel blocklist. `token` overrides the token per call, and `baseUrl` / `headers` are configurable.
