@@ -1,3 +1,3 @@
 source: thrds `ts` branch (src/version-view/local.tsx and src/versions/cli.ts, `pnpm build:versions`)
-commit: d7f402342c6dd714fea1ef45201a73f39a1d1811
-built:  2026-12-24T15:43:00Z
+commit: 56444a8946ec01efd955073c4f81f900b393dac1
+built:  2026-12-24T16:19:35Z
