@@ -3,7 +3,7 @@
  * quotes, emoji) and Block Kit (header, section, context, divider, image, rich_text, actions). Close to what Slack
  * shows, not pixel-exact; no raw HTML is injected.
  */
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
 import type { RewriteContent } from "../rewrite.js";
 
@@ -71,8 +71,18 @@ export const COMMON_EMOJI: EmojiMap = {
   star: "⭐",
 };
 
+/** User id → the name a mention of them shows (`@Alex Doe`). A mention of a user it doesn't name shows the id. */
+export type UserNames = Record<string, string>;
+
+/** The user names mentions draw with, from wherever the page gets them (the version viewer: `thrds.yml`'s
+ * `user_names`). A context, not a prop, since every mention in every block reads it. */
+export const MentionNames = createContext<UserNames>({});
+
+const userName = (users: UserNames, id: string): string => (Object.hasOwn(users, id) ? users[id]! : id);
+
 export interface RenderOptions {
   emoji?: EmojiMap;
+  users?: UserNames;
 }
 
 const decode = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -98,8 +108,8 @@ const INLINE =
  * `usergroups.list` needs a scope sessions lack), and an id reads as noise where Slack shows `@handle`. */
 const GROUP = "@group";
 
-function linkTarget(target: string, label: string | undefined, key: number): ReactNode {
-  if (target.startsWith("@")) return <span key={key} className="tpv-mention">@{label ?? target.slice(1)}</span>;
+function linkTarget(target: string, label: string | undefined, key: number, users: UserNames = {}): ReactNode {
+  if (target.startsWith("@")) return <span key={key} className="tpv-mention">@{label ?? userName(users, target.slice(1))}</span>;
   if (target.startsWith("#")) return <span key={key} className="tpv-mention">#{label ?? target.slice(1)}</span>;
   if (target.startsWith("!")) {
     const name = target.slice(1).split("^")[0];
@@ -122,7 +132,7 @@ export function inline(text: string, opts: RenderOptions = {}): ReactNode[] {
     if (at > last) out.push(decode(text.slice(last, at)));
     const [, code, target, label, emoji, bold, italic, strike] = m;
     if (code !== undefined) out.push(<code key={key}>{decode(code.slice(1, -1))}</code>);
-    else if (target !== undefined) out.push(linkTarget(target, label, key));
+    else if (target !== undefined) out.push(linkTarget(target, label, key, opts.users));
     else if (emoji !== undefined) out.push(<Emoji key={key} name={emoji} emoji={opts.emoji} />);
     else if (bold !== undefined) out.push(<b key={key}>{inline(bold, opts)}</b>);
     else if (italic !== undefined) out.push(<i key={key}>{inline(italic, opts)}</i>);
@@ -153,6 +163,7 @@ export function Mrkdwn({ text, emoji }: { text: string; emoji?: EmojiMap }): Rea
 }
 
 function Lines({ text, emoji }: { text: string; emoji?: EmojiMap }): ReactNode {
+  const users = useContext(MentionNames);
   if (text === "") return null;
   const lines = text.split("\n");
   const groups: { quote: boolean; lines: string[] }[] = [];
@@ -163,7 +174,7 @@ function Lines({ text, emoji }: { text: string; emoji?: EmojiMap }): ReactNode {
     if (g !== undefined && g.quote === quote) g.lines.push(body);
     else groups.push({ quote, lines: [body] });
   }
-  const opts = { emoji };
+  const opts = { emoji, users };
   return (
     <>
       {groups.map((g, i) => {
@@ -208,6 +219,7 @@ function Image({ b }: { b: Json }): ReactNode {
 
 /** One `rich_text` inline element: styled text, a link, an emoji, a mention, a broadcast or a date. */
 export function RichInline({ e, emoji }: { e: Json; emoji?: EmojiMap }): ReactNode {
+  const users = useContext(MentionNames);
   switch (e["type"]) {
     case "text": {
       const style = obj(e["style"]) ?? {};
@@ -227,7 +239,7 @@ export function RichInline({ e, emoji }: { e: Json; emoji?: EmojiMap }): ReactNo
     case "emoji":
       return <Emoji name={str(e["name"])} emoji={emoji} />;
     case "user":
-      return <span className="tpv-mention">@{str(e["user_id"])}</span>;
+      return <span className="tpv-mention">@{userName(users, str(e["user_id"]))}</span>;
     case "channel":
       return <span className="tpv-mention">#{str(e["channel_id"])}</span>;
     case "usergroup":

@@ -14,7 +14,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "use-prms";
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
-import type { EmojiMap } from "../plan-view/slack.js";
+import { MentionNames, type EmojiMap, type UserNames } from "../plan-view/slack.js";
 import { revLabel, WORKTREE } from "../versions/index.js";
 import { PAIR_DEFAULT, type Api } from "./data.js";
 import { PlanPane } from "./plan.js";
@@ -390,6 +390,7 @@ function App(): ReactNode {
   });
   const revisions = revs.data?.revisions ?? [];
   const session = revs.data?.session ?? "";
+  const users = useMemo<UserNames>(() => revs.data?.users ?? {}, [revs.data?.users]);
   useEffect(() => {
     if (session) document.title = `Versions: ${session}`;
   }, [session]);
@@ -521,147 +522,149 @@ function App(): ReactNode {
 
   return (
     <MergeAt.Provider value={mergeAt(merge)}>
-      <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}${drawer ? " tvv-drawer-open" : ""}`}>
-        <style>{VERSION_VIEW_CSS}</style>
-        <Rail
-          revisions={shown}
-          session={session}
-          b={bSha}
-          base={d?.a}
-          filter={filter}
-          setFilter={setFilter}
-          filterRef={filterRef}
-          onSelect={select}
-        />
-        <main ref={mainRef} className="tvv-main">
-          <div className="tvv-bar">
-            <button type="button" className="tvv-mode tvv-drawer-btn" aria-pressed={drawer} onClick={() => setDrawer(!drawer)}>
-              ☰ revisions
-            </button>
-            <span className="tvv-range">
-              {d ? (
-                <>
-                  <code>{revLabel(d.a)}</code>..<code>{revLabel(d.b)}</code>
-                  {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following {bSha === WORKTREE ? "working tree" : "HEAD"}</span>}
-                  {bRev && <> {subject(bRev.message)}</>}
-                </>
-              ) : (
-                "…"
-              )}
-            </span>
-            <span className="tpv-spacer" />
-            <label className="tvv-hint">
-              <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
-            </label>
-            <Tip tip="An edited line whose old and new words are at least this similar draws as one line, removed words struck through; below it, old above new. One column only.">
-              <label className="tvv-hint">
-                merge ≥{" "}
-                <select value={merge} disabled={mode !== "rendered"} onChange={(e) => setThreshold("merge", e.target.value)}>
-                  {MERGES.map((x) => (
-                    <option key={x} value={x}>
-                      {x === "never" ? "never" : `${x}%`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </Tip>
-            <Tip tip="A removed line and an added one at least this similar get their changed words highlighted; below it, each is all red or all green.">
-              <label className="tvv-hint">
-                pair ≥{" "}
-                <select value={pct(pair)} disabled={mode === "lines"} onChange={(e) => setThreshold("pair", e.target.value)}>
-                  {PAIRS.map((x) => (
-                    <option key={x} value={x}>{`${x}%`}</option>
-                  ))}
-                </select>
-              </label>
-            </Tip>
-            <span className="tvv-modes">
-              {MODES.map((x, i) => (
-                <Tip key={x} tip={`${i + 1}`}>
-                  <button type="button" className="tvv-mode" aria-pressed={mode === x} onClick={() => setValues({ mode: x })}>
-                    {x}
-                  </button>
-                </Tip>
-              ))}
-            </span>
-            <span className="tvv-modes">
-              {VIEWS.map((x) => (
-                <Tip key={x} tip={mode === "lines" ? "lines diffs the files, in every view" : "v cycles views"}>
-                  <button type="button" className="tvv-mode" aria-pressed={view === x} disabled={mode === "lines"} onClick={() => setValues({ view: x })}>
-                    {x}
-                  </button>
-                </Tip>
-              ))}
-            </span>
-            {caps.data && (caps.data.push.length > 0 || caps.data.promote.length > 0) && (
-              <Tip tip="What push or promote would do now: a dry run against Slack (read-only), asked for once; refresh to ask again.">
-                <select className="tvv-plan-select" value={planKey} onChange={(e) => choosePlan(e.target.value)}>
-                  <option value="">plan…</option>
-                  {caps.data.push.map((r) => (
-                    <option key={`push:${r}`} value={`push:${r}`}>{`push → ${r}`}</option>
-                  ))}
-                  {caps.data.promote.map((slug) => (
-                    <option key={`promote:${slug}`} value={`promote:${slug}`}>{`promote ${slug}`}</option>
-                  ))}
-                </select>
-              </Tip>
-            )}
-            {d && <span className="tvv-summary">{d.summary}</span>}
-          </div>
-          {revs.error && <div className="tpv-error">{revs.error.message}</div>}
-          {diff.error && <div className="tpv-error">{diff.error.message}</div>}
-          {(msgsA.error ?? msgsB.error) && <div className="tpv-error">{(msgsA.error ?? msgsB.error)!.message}</div>}
-          {planTarget !== null ? (
-            plan.error ? (
-              <div className="tpv-error">
-                {plan.error.message}{" "}
-                <button type="button" className="tpv-btn" onClick={() => setPlanTarget(null)}>
-                  close
-                </button>
-              </div>
-            ) : plan.data ? (
-              <PlanPane
-                plan={plan.data}
-                view={view}
-                stale={planStale}
-                fetching={plan.isFetching}
-                blob={blob}
-                src={srcAt(plan.data.revision ?? "")}
-                onRefresh={() => void plan.refetch()}
-                onClose={() => setPlanTarget(null)}
-              />
-            ) : (
-              <div className="tpv-muted">Planning (a dry run against Slack)…</div>
-            )
-          ) : !props ? (
-            <div className="tpv-muted">Loading…</div>
-          ) : mode === "lines" ? (
-            <Lines a={props.d.a} b={props.d.b} />
-          ) : view !== "compact" ? (
-            msgsA.data && msgsB.data ? (
-              <Views d={props.d} view={view} split={mode === "split"} a={sideData(msgsA.data, blob)} b={sideData(msgsB.data, blob)} blob={blob} />
-            ) : (
-              <div className="tpv-muted">Loading…</div>
-            )
-          ) : mode === "split" ? (
-            <Split {...props} />
-          ) : (
-            <Rendered {...props} />
-          )}
-        </main>
-        {history && (
-          <History
+      <MentionNames.Provider value={users}>
+        <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}${drawer ? " tvv-drawer-open" : ""}`}>
+          <style>{VERSION_VIEW_CSS}</style>
+          <Rail
+            revisions={shown}
+            session={session}
             b={bSha}
-            slug={t}
-            index={m}
-            pair={pair}
-            emoji={emoji}
-            src={srcAt}
-            onClose={() => setValues({ t: undefined, m: null })}
-            onSelect={(v) => setValues({ b: v.sha, a: undefined, t: v.slug, m: v.index })}
+            base={d?.a}
+            filter={filter}
+            setFilter={setFilter}
+            filterRef={filterRef}
+            onSelect={select}
           />
-        )}
-      </div>
+          <main ref={mainRef} className="tvv-main">
+            <div className="tvv-bar">
+              <button type="button" className="tvv-mode tvv-drawer-btn" aria-pressed={drawer} onClick={() => setDrawer(!drawer)}>
+                ☰ revisions
+              </button>
+              <span className="tvv-range">
+                {d ? (
+                  <>
+                    <code>{revLabel(d.a)}</code>..<code>{revLabel(d.b)}</code>
+                    {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following {bSha === WORKTREE ? "working tree" : "HEAD"}</span>}
+                    {bRev && <> {subject(bRev.message)}</>}
+                  </>
+                ) : (
+                  "…"
+                )}
+              </span>
+              <span className="tpv-spacer" />
+              <label className="tvv-hint">
+                <input type="checkbox" checked={ws} onChange={() => setValues({ ws: !ws })} /> whitespace
+              </label>
+              <Tip tip="An edited line whose old and new words are at least this similar draws as one line, removed words struck through; below it, old above new. One column only.">
+                <label className="tvv-hint">
+                  merge ≥{" "}
+                  <select value={merge} disabled={mode !== "rendered"} onChange={(e) => setThreshold("merge", e.target.value)}>
+                    {MERGES.map((x) => (
+                      <option key={x} value={x}>
+                        {x === "never" ? "never" : `${x}%`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </Tip>
+              <Tip tip="A removed line and an added one at least this similar get their changed words highlighted; below it, each is all red or all green.">
+                <label className="tvv-hint">
+                  pair ≥{" "}
+                  <select value={pct(pair)} disabled={mode === "lines"} onChange={(e) => setThreshold("pair", e.target.value)}>
+                    {PAIRS.map((x) => (
+                      <option key={x} value={x}>{`${x}%`}</option>
+                    ))}
+                  </select>
+                </label>
+              </Tip>
+              <span className="tvv-modes">
+                {MODES.map((x, i) => (
+                  <Tip key={x} tip={`${i + 1}`}>
+                    <button type="button" className="tvv-mode" aria-pressed={mode === x} onClick={() => setValues({ mode: x })}>
+                      {x}
+                    </button>
+                  </Tip>
+                ))}
+              </span>
+              <span className="tvv-modes">
+                {VIEWS.map((x) => (
+                  <Tip key={x} tip={mode === "lines" ? "lines diffs the files, in every view" : "v cycles views"}>
+                    <button type="button" className="tvv-mode" aria-pressed={view === x} disabled={mode === "lines"} onClick={() => setValues({ view: x })}>
+                      {x}
+                    </button>
+                  </Tip>
+                ))}
+              </span>
+              {caps.data && (caps.data.push.length > 0 || caps.data.promote.length > 0) && (
+                <Tip tip="What push or promote would do now: a dry run against Slack (read-only), asked for once; refresh to ask again.">
+                  <select className="tvv-plan-select" value={planKey} onChange={(e) => choosePlan(e.target.value)}>
+                    <option value="">plan…</option>
+                    {caps.data.push.map((r) => (
+                      <option key={`push:${r}`} value={`push:${r}`}>{`push → ${r}`}</option>
+                    ))}
+                    {caps.data.promote.map((slug) => (
+                      <option key={`promote:${slug}`} value={`promote:${slug}`}>{`promote ${slug}`}</option>
+                    ))}
+                  </select>
+                </Tip>
+              )}
+              {d && <span className="tvv-summary">{d.summary}</span>}
+            </div>
+            {revs.error && <div className="tpv-error">{revs.error.message}</div>}
+            {diff.error && <div className="tpv-error">{diff.error.message}</div>}
+            {(msgsA.error ?? msgsB.error) && <div className="tpv-error">{(msgsA.error ?? msgsB.error)!.message}</div>}
+            {planTarget !== null ? (
+              plan.error ? (
+                <div className="tpv-error">
+                  {plan.error.message}{" "}
+                  <button type="button" className="tpv-btn" onClick={() => setPlanTarget(null)}>
+                    close
+                  </button>
+                </div>
+              ) : plan.data ? (
+                <PlanPane
+                  plan={plan.data}
+                  view={view}
+                  stale={planStale}
+                  fetching={plan.isFetching}
+                  blob={blob}
+                  src={srcAt(plan.data.revision ?? "")}
+                  onRefresh={() => void plan.refetch()}
+                  onClose={() => setPlanTarget(null)}
+                />
+              ) : (
+                <div className="tpv-muted">Planning (a dry run against Slack)…</div>
+              )
+            ) : !props ? (
+              <div className="tpv-muted">Loading…</div>
+            ) : mode === "lines" ? (
+              <Lines a={props.d.a} b={props.d.b} />
+            ) : view !== "compact" ? (
+              msgsA.data && msgsB.data ? (
+                <Views d={props.d} view={view} split={mode === "split"} a={sideData(msgsA.data, blob)} b={sideData(msgsB.data, blob)} blob={blob} />
+              ) : (
+                <div className="tpv-muted">Loading…</div>
+              )
+            ) : mode === "split" ? (
+              <Split {...props} />
+            ) : (
+              <Rendered {...props} />
+            )}
+          </main>
+          {history && (
+            <History
+              b={bSha}
+              slug={t}
+              index={m}
+              pair={pair}
+              emoji={emoji}
+              src={srcAt}
+              onClose={() => setValues({ t: undefined, m: null })}
+              onSelect={(v) => setValues({ b: v.sha, a: undefined, t: v.slug, m: v.index })}
+            />
+          )}
+        </div>
+      </MentionNames.Provider>
     </MergeAt.Provider>
   );
 }

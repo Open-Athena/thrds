@@ -288,6 +288,15 @@ export class Session {
     return sha === EMPTY_TREE ? {} : this.loadState(this.source.tree(sha));
   }
 
+  /** `thrds.yml`'s `user_names` at the newest revision: user id → the name Slack shows in a mention (`<@U…>`). A
+   * display-only cache, like `channel_names`, that `push` and `pull` only add to, so the newest is the most complete
+   * and serves every revision. */
+  userNames(): Record<string, string> {
+    const newest = this.revisions()[0];
+    const names = newest === undefined ? null : get(this.state(newest.sha), "user_names");
+    return isDict(names) ? Object.fromEntries(Object.entries(names).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
+  }
+
   /** The session at commit `sha`. */
   snapshot(sha: string): Snapshot {
     let snap = this.snaps.get(sha);

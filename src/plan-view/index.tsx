@@ -27,7 +27,7 @@ import {
 import { SlackMessage, type EmojiMap } from "./slack.js";
 import { PLAN_VIEW_CSS } from "./style.js";
 
-export { BlockView, COMMON_EMOJI, Emoji, inline, Mrkdwn, SlackMessage, type EmojiMap, type RenderOptions } from "./slack.js";
+export { BlockView, COMMON_EMOJI, Emoji, inline, MentionNames, Mrkdwn, SlackMessage, type EmojiMap, type RenderOptions, type UserNames } from "./slack.js";
 export { PLAN_VIEW_CSS } from "./style.js";
 
 export interface PlanViewProps {

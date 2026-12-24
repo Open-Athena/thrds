@@ -10,6 +10,7 @@ import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage,
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
 import { Rail } from "../src/version-view/main";
 import { PlanPane } from "../src/version-view/plan";
+import { MentionNames } from "../src/plan-view/slack";
 import type { Plan, View } from "../src/version-view/types";
 import { memorySource, planJson, Session, WORKTREE, type RawHistory, type RawPlan } from "../src/versions/index";
 
@@ -499,6 +500,46 @@ describe("a plan", () => {
     expect([[...h.matchAll(/class="tpv-message tvv-message tvv-msg-(\w+)"/g)].map((m) => m[1]), marks(h)]).toEqual([
       ["edit", "ins", "del"],
       [["ins", ", now revised"]],
+    ]);
+  });
+});
+
+describe("mentions", () => {
+  // A plan's edit that mentions a user the session names and one it doesn't (`thrds.yml`'s `user_names`).
+  const demo = JSON.parse(readFileSync(new URL("./fixtures/versions-engine/demo.json", import.meta.url), "utf8")) as { raw: RawHistory };
+  const content = "Beta reply, for <@U0ALEX> and <@U0GONE>.";
+  const raw: RawPlan = {
+    kind: "push",
+    remote: "staging",
+    channel: "D0SELF",
+    revision: demo.raw.revisions[0]!.sha,
+    stamp: null,
+    threads: [{ slug: "beta", file: "01-beta.md", ts: "1.0", actions: [{ type: "edit", index: 1, ts: "1.1", content, prior: "Beta reply." }] }],
+    deleted: [],
+    warnings: [],
+    notes: [],
+  };
+  const plan = planJson(new Session(memorySource(demo.raw)), raw, { me: "Test" }) as unknown as Plan;
+  const markup = (view: View) =>
+    renderToStaticMarkup(
+      <MentionNames.Provider value={{ U0ALEX: "Alex Doe" }}>
+        <PlanPane plan={plan} view={view} stale={false} fetching={false} blob={(sha, file) => `/api/blob/${sha}/${file}`} src={src} onRefresh={() => {}} onClose={() => {}} />
+      </MentionNames.Provider>,
+    );
+  const mentions = (h: string) => [...h.matchAll(/<span class="tpv-mention">(.*?)<\/span>/g)].map((m) => m[1]);
+
+  it("draw a named user by name and another by id, in the views that render", () => {
+    expect([mentions(markup("slack")), mentions(markup("compact"))]).toEqual([
+      ["@Alex Doe", "@U0GONE"],
+      ["@Alex Doe", "@U0GONE"],
+    ]);
+  });
+
+  it("stay as written in the source view", () => {
+    const h = markup("source");
+    expect([mentions(h), [...h.matchAll(/<pre class="tvx-src">([\s\S]*?)<\/pre>/g)].map((m) => m[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">"))]).toEqual([
+      [],
+      ["Beta reply.", content],
     ]);
   });
 });

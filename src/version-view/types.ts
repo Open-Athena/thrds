@@ -142,6 +142,9 @@ export interface Revision {
 export interface Revisions {
   session: string;
   revisions: Revision[];
+  /** User id → the name a mention of them shows (`thrds.yml`'s `user_names`, newest revision); absent from older
+   * servers. */
+  users?: Record<string, string>;
 }
 
 export interface LinesFile {

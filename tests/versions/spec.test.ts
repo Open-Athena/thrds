@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
-import { commitKind, EMPTY_TREE, memorySource, renderText, revLabel, Session, WORKTREE, type RawHistory } from "../../src/versions/index.js";
+import { commitKind, EMPTY_TREE, memorySource, renderText, revisionsJson, revLabel, Session, WORKTREE, type RawHistory } from "../../src/versions/index.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -66,6 +66,17 @@ describe("the working tree", () => {
       [shas[2], "alpha", "v2: edit alpha, reply in beta"],
       [WORKTREE, "alpha2", "uncommitted changes"],
     ]);
+  });
+
+  it("names the users mentions show from its `thrds.yml`, the newest, for every revision", () => {
+    const named = new Session(
+      memorySource({
+        revisions: wt.revisions(),
+        trees: { ...demo.raw.trees, [WORKTREE]: { ...demo.raw.trees[head]!, "thrds.yml": "wt-state" } },
+        blobs: { ...demo.raw.blobs, "wt-state": `${demo.raw.blobs[demo.raw.trees[head]!["thrds.yml"]!]}user_names:\n  U0ALEX: Alex Doe\n  U0BAD: 7\n` },
+      }),
+    );
+    expect([named.userNames(), revisionsJson(named).users, session.userNames()]).toEqual([{ U0ALEX: "Alex Doe" }, { U0ALEX: "Alex Doe" }, {}]);
   });
 
   it("reads as `uncommitted`; a commit as its short sha", () => {
