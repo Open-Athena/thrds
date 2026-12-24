@@ -16,10 +16,10 @@ const unescape = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'"
  * the diff's marks as `[-removed-]` and `{+added+}`, and its blocks on lines of their own.
  */
 function thread(markup: string): string[] {
-  const token = /<span class="tvs-title">(\w+)<\/span><span class="tvs-channel">([^<]*)<\/span>|<div class="tvs-divider"><span>([^<]*)<\/span>|<button type="button" class="tpv-link tpv-more">([^<]*)<\/button>|<div class="tvs-msg( tpv-context)?" data-op="(\w+)"(?: data-kind="\w+")?( data-removed="true")?>/g;
+  const token = /<span class="tvs-title">(\w+)<\/span><span class="tvs-channel">([\s\S]*?)<\/span><\/div>|<div class="tvs-divider"><span>([^<]*)<\/span>|<button type="button" class="tpv-link tpv-more">([^<]*)<\/button>|<div class="tvs-msg( tpv-context)?" data-op="(\w+)"(?: data-kind="\w+")?( data-removed="true")?>/g;
   const found = [...markup.matchAll(token)];
   return found.map((m, i) => {
-    if (m[1] !== undefined) return `# ${m[1]} ${unescape(m[2]!)}`;
+    if (m[1] !== undefined) return `# ${m[1]} ${unescape(m[2]!.replace(/<[^>]+>/g, ""))}`;
     if (m[3] !== undefined) return `— ${m[3]}`;
     if (m[4] !== undefined) return `… ${m[4]}`;
     const chunk = markup.slice(m.index! + m[0].length, found[i + 1]?.index ?? markup.length);
@@ -352,6 +352,29 @@ describe("PlanView: the thread view", () => {
       "same dim App: Reply 1.5",
       "edit App [edit]: Six GPUs {+now +}in use",
       "same dim Alice: After",
+    ]);
+  });
+
+  it("names each channel the app can name, and says when the message a thread replies to isn't drawn", async () => {
+    const root = "1766390400.000100";
+    const plan: RewritePlan = {
+      thrds_rewrite_plan: 1,
+      actions: [
+        act("1766390700.000100", "edit", content("Six GPUs in use"), content("Six GPUs now in use"), { thread_ts: root }),
+        act("1766394000.000100", "edit", content("Totals for the year by queue"), content("Totals for the year by queue so far"), { channel: "C2", thread_ts: null }),
+      ],
+    };
+    const markup = await drawn({ plan, channelName: (id) => (id === "C1" ? "#usage" : undefined) });
+    expect(thread(markup)).toEqual([
+      `# Thread #usage · replies to a message from ${tsTime(root)}`,
+      "edit App [edit]: Six GPUs {+now +}in use",
+      "# Channel C2",
+      "edit App [edit]: Totals for the year by queue{+ so far+}",
+    ]);
+    // The name and the time each show their ID on hover.
+    expect([...markup.matchAll(/<span class="tvs-channel">(.*?)<\/span><\/div>/g)].map((m) => unescape(m[1]!))).toEqual([
+      `<span>#usage</span> · replies to a message from <span>${tsTime(root)}</span>`,
+      "C2",
     ]);
   });
 

@@ -38,6 +38,8 @@ export interface PlanThreadProps {
   merge: number;
   pair: number;
   renderContent?: RenderContent;
+  /** A channel's name (e.g. `#general`), shown in place of its ID. */
+  channelName?: (id: string) => string | undefined;
 }
 
 /** One message as the thread shows it in a mode. `op`: the bar it gets; `removed`: drawn struck (a delete, marked). */
@@ -76,7 +78,7 @@ export function tsTime(ts: string): string {
 const nameOf = (d: Drawn): string => d.content.sender.username ?? d.item.context?.name ?? "App";
 const iconOf = (c: RewriteContent): string | null => c.sender.icon_url ?? c.sender.icon_emoji;
 
-export function PlanThreadView({ thread, mode, focused, state, emoji, merge, pair, renderContent }: PlanThreadProps): ReactNode {
+export function PlanThreadView({ thread, mode, focused, state, emoji, merge, pair, renderContent, channelName }: PlanThreadProps): ReactNode {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const all = thread.items.map((i) => drawn(i, mode, focused)).filter((d): d is Drawn => d !== null);
   const isOp = (d: Drawn) => thread.root !== null && (d.item.action ?? d.item.context).ts === thread.root;
@@ -99,6 +101,7 @@ export function PlanThreadView({ thread, mode, focused, state, emoji, merge, pai
     i = j;
   }
 
+  const name = channelName?.(thread.channel);
   const message = (d: Drawn, key: number | string) => (
     <ThreadMessage key={key} d={d} mode={mode} state={state} emoji={emoji} merge={merge} pair={pair} renderContent={renderContent} />
   );
@@ -107,8 +110,13 @@ export function PlanThreadView({ thread, mode, focused, state, emoji, merge, pai
       <div className="tvs-head">
         <span className="tvs-title">{thread.root === null ? "Channel" : "Thread"}</span>
         <span className="tvs-channel">
-          {thread.channel}
-          {thread.root !== null && op === undefined && ` · replies to ${thread.root}`}
+          {name === undefined ? thread.channel : <Tip tip={thread.channel}>{name}</Tip>}
+          {thread.root !== null && op === undefined && (
+            <>
+              {" · replies to a message from "}
+              <Tip tip={thread.root}>{tsTime(thread.root)}</Tip>
+            </>
+          )}
         </span>
       </div>
       <div className="tvs-body">

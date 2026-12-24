@@ -64,6 +64,8 @@ export interface PlanViewProps {
   renderContent?: (content: RewriteContent, side: "old" | "new", action: PlannedAction) => ReactNode | undefined;
   /** A link to each message (e.g. its permalink). */
   messageHref?: (action: PlannedAction) => string | undefined;
+  /** A channel's name (e.g. `#general`), shown in place of its ID (the `thread` view's heads); the ID shows on hover. */
+  channelName?: (id: string) => string | undefined;
   /** Emoji names → unicode or image URLs (the workspace's custom emoji). */
   emoji?: EmojiMap;
   /** Kinds shown at first (default: all but `noop`). */
@@ -100,6 +102,7 @@ export function PlanView({
   onCheck,
   renderContent,
   messageHref,
+  channelName,
   emoji,
   initialKinds = DEFAULT_KINDS,
   unstyled = false,
@@ -300,6 +303,7 @@ export function PlanView({
               merge={mergeAt(merge)}
               pair={Number(pair) / 100}
               renderContent={renderContent}
+              channelName={channelName}
             />
           ))}
         </div>
