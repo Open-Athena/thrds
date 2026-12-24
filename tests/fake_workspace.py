@@ -31,6 +31,7 @@ class FakeWorkspace(SlackClient):
         self.scopes: set[str] | None = None
         self.channels: dict[str, dict[str, dict]] = {SELF_DM: {}}
         self.names = {'U0PAT': 'pat'}
+        self.profiles: dict[str, dict] = {}  # user id → `users.info`'s `profile` (display and real names)
         self.calls: list[tuple[str, dict]] = []
         self.archived: set[str] = set()
         self.n = 0
@@ -103,7 +104,7 @@ class FakeWorkspace(SlackClient):
         if endpoint == 'users.info':
             if data['user'] not in self.names:
                 raise SlackApiError(endpoint, 'user_not_found')
-            return {'user': {'id': data['user'], 'name': self.names[data['user']]}}
+            return {'user': {'id': data['user'], 'name': self.names[data['user']], 'profile': self.profiles.get(data['user'], {})}}
         if endpoint == 'chat.getPermalink':
             return {'permalink': f"https://ex.slack.com/archives/{data['channel']}/p{data['message_ts'].replace('.', '')}"}
         ch = self.channels.setdefault(data.get('channel', ''), {})

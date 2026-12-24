@@ -402,6 +402,7 @@ class SessionState:
     prod_preamble_ts: dict[str, str] = field(default_factory=dict)                   # channel → preamble ts
     workspace_emoji: dict[str, str] = field(default_factory=dict)                    # custom emoji name → local filename (relative to session dir)
     channel_names: dict[str, str] = field(default_factory=dict)                      # channel id → name; a display-only cache, so a rename just goes stale
+    user_names: dict[str, str] = field(default_factory=dict)                         # user id → display name, for the users messages mention (`<@U…>`); a display-only cache like `channel_names`
     bot_user: str | None = None                                                      # the Slack app's bot user (`U…`): a staging reply that starts by mentioning it is a `slck watch` command, not draft content; `watch` records it
     threads: dict[str, ThreadEntry] = field(default_factory=dict)                    # slug → per-thread state (per-thread model; see `threads_legacy`)
     staging_chrome: StagingChrome = field(default_factory=StagingChrome)             # the default staging remote's chrome (session-level knob)

@@ -16,6 +16,7 @@ from click.testing import CliRunner
 from tests.fake_workspace import SELF_DM, FakeWorkspace
 from thrds import SessionState, ThreadEntry
 from thrds.cli import SLACK_TOKEN_ENV, cli
+from thrds.slack import display_name
 from thrds.state import RemotePointer
 
 
@@ -215,6 +216,41 @@ def test_a_trailing_space_inside_a_composer_list_round_trips(ws, tmp_path, monke
     diff = _run('diff')
     assert (diff.stdout, diff.stderr) == ('', '')
     assert _lines(_run('push', '-n')) == ['pushed to staging (dry-run): channel=D0SELF', f'  launch: {root}']
+
+
+def test_pull_names_the_users_a_new_reply_mentions(drafted, ws):
+    """A reply typed in Slack that mentions people: `pull` records each one's display name once, for the viewer to
+    draw `@Alex Doe` where the file has `<@U0ALEX>`. A user `users.info` can't find stays an id."""
+    root, _, _ = drafted
+    ws.names['U0ALEX'] = 'alex'
+    ws.profiles['U0ALEX'] = {'display_name': 'Alex Doe', 'real_name': 'Alexandra Doe'}
+    ws.add(SELF_DM, 'Over to <@U0ALEX>, cc <@U0GONE> and <@U0ALEX>', thread_ts=root)
+    _run('pull')
+    assert Path('01-launch.md').read_text() == DRAFT_FILE + '\n+++\n\nOver to <@U0ALEX>, cc <@U0GONE> and <@U0ALEX>\n'
+    assert SessionState.load().user_names == {'U0ALEX': 'Alex Doe'}
+    assert _git(Path.cwd(), 'status', '--porcelain') == ''
+
+
+def test_push_names_the_users_a_draft_mentions(drafted, ws):
+    """A draft that mentions someone: `push` records the name (the full name, with no display name set) beside the
+    channel names it caches, in the commit it makes."""
+    ws.names['U0SAM'] = 'sam'
+    ws.profiles['U0SAM'] = {'display_name': '', 'real_name': 'Sam Roe'}
+    Path('01-launch.md').write_text(DRAFT_FILE.replace('Reply one', 'Reply one, for <@U0SAM>'))
+    _run('push')
+    assert SessionState.load().user_names == {'U0SAM': 'Sam Roe'}
+    assert _git(Path.cwd(), 'status', '--porcelain') == ''
+
+
+@pytest.mark.parametrize('user, name', [
+    ({'name': 'alex', 'real_name': 'Alexandra Doe', 'profile': {'display_name': 'Alex Doe', 'real_name': 'Alexandra Doe'}}, 'Alex Doe'),
+    ({'name': 'alex', 'real_name': 'Alexandra Doe', 'profile': {'display_name': '', 'real_name': 'Alexandra Doe'}}, 'Alexandra Doe'),
+    ({'name': 'alex', 'real_name': 'Alexandra Doe', 'profile': {}}, 'Alexandra Doe'),
+    ({'name': 'alex'}, 'alex'),
+    ({}, None),
+])
+def test_display_name_is_what_a_mention_shows(user, name):
+    assert display_name(user) == name
 
 
 def test_push_posts_an_added_reply(drafted, ws):

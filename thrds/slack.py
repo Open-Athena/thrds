@@ -642,6 +642,16 @@ class RecoveredSession:
         return len(self.thread_ts_by_slug)
 
 
+USER_MENTION_RE = re.compile(r'<@([UW][A-Z0-9]+)(?:\|[^>]*)?>')
+
+
+def display_name(user: dict) -> str | None:
+    """The name Slack shows in a mention of ``user`` (a ``users.info`` record): the profile's display name, else the
+    full name, else the username."""
+    profile = user.get('profile') or {}
+    return profile.get('display_name') or profile.get('real_name') or user.get('real_name') or user.get('name') or None
+
+
 class SlackClient:
     def __init__(
         self,
@@ -695,7 +705,7 @@ class SlackClient:
         self._finalized_slugs: set[str] = set()
         self._skip_op: bool = False
         self._bot_ids: tuple[str, str | None] | None = None
-        self._user_name_cache: dict[str, str] = {}
+        self._user_cache: dict[str, dict] = {}
         # Every message's reactions as last read (ts → Slack's `reactions`), for `pull` to record others' (§2 of
         # `specs/reactions.md`); reads fill it, nothing writes state from here.
         self.observed_reactions: dict[str, list[dict]] = {}
@@ -2662,6 +2672,7 @@ class SlackClient:
         prev_controls = self._controls, self._command_bot
         self._controls, self._command_bot = True, state.bot_user
         self._resolve_channel_names(state, [t.slug for t in phase2_doc.threads])
+        self.resolve_user_names(state, [m.content for t in phase2_doc.threads for m in t.messages])
         # Chrome is staging-only by construction: it's attached here and
         # nowhere in `promote_thread`, so a prod post can't carry it.
         self._chrome_by_slug = self._chrome_for_threads(
@@ -2976,18 +2987,34 @@ class SlackClient:
             self.channel = prev_channel
 
     # --- Doc-level pull ---
+    def _user_info(self, user_id: str) -> dict:
+        """``users.info``'s ``user`` record for ``user_id``, cached per client: a pull's authors and the session's
+        mentions often name the same people, and each costs one call."""
+        if user_id not in self._user_cache:
+            self._user_cache[user_id] = self._request("users.info", {"user": user_id}, method="GET")["user"]
+        return self._user_cache[user_id]
+
     def _resolve_user_name(self, user_id: str) -> str:
         """Look up ``user_id`` → username (Slack ``name`` field), cached per-client.
 
         Used to populate ``DocMessage.author`` on pull; the cache dedupes
         ``users.info`` calls when several messages share the same author.
         """
-        if user_id in self._user_name_cache:
-            return self._user_name_cache[user_id]
-        result = self._request("users.info", {"user": user_id}, method="GET")
-        name = result["user"]["name"]
-        self._user_name_cache[user_id] = name
-        return name
+        return self._user_info(user_id)["name"]
+
+    def resolve_user_names(self, state: SessionState, texts: Iterable[str]) -> None:
+        """Cache ``user id → display name`` in ``state.user_names`` for each user ``texts`` mention (``<@U…>``) that
+        it doesn't name yet, for the version viewer to draw ``@Alex Doe`` where Slack does. One ``users.info`` per
+        new id, at most once per session, as `_resolve_channel_names` does for channels. Best-effort like it, too: a
+        user we can't look up (deleted, or a token without ``users:read``) stays an id in the viewer, and the push
+        or pull goes on."""
+        for user_id in sorted({m.group(1) for t in texts for m in USER_MENTION_RE.finditer(t)} - state.user_names.keys()):
+            try:
+                user = self._user_info(user_id)
+            except Exception:  # noqa: BLE001 — best-effort affordance
+                continue
+            if name := display_name(user):
+                state.user_names[user_id] = name
 
     def _raw_to_doc_message(self, raw: dict) -> DocMessage:
         """Convert a raw Slack message dict → `DocMessage`.

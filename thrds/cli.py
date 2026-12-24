@@ -1624,6 +1624,9 @@ def slack_pull(channel: str | None, mode: str | None, dry_run: bool, prod: bool,
             err(f"pulled prod state for {t.slug} (posted)")
         if write:
             _record_others_reactions(client, state, rmts[tracking.PROD].name)
+            client.resolve_user_names(state, [
+                m.content for t in [*threads, *(a.thread for a in adopted), *prod_threads] for m in t.messages
+            ])
 
         # The same fetched content feeds the refs and the reconcile — one
         # round of API reads, never two views of a moving target.

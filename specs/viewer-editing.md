@@ -5,7 +5,7 @@
 Proposed 2026-12-23, from another session, while the user revised a real Slack draft (staged in a self-DM). It builds on `specs/done/viewer-pending-changes.md` (the working tree as an `uncommitted` revision, and the pending plans in the page).
 
 - The trailing-whitespace fix: done.
-- Phase 1 (mentions by name): not started.
+- Phase 1 (mentions by name): done 2026-12-24 (`ts` 4a8f3da), checked live (below).
 - Phase 2 (editing): not started.
 - Phase 3 (push to self-DM staging from the page): approved 2026-12-24, not started.
 - Phase 4 (`thrds ui DIR`): approved 2026-12-24, not started.
@@ -24,6 +24,13 @@ The user wants to work on a draft in one place: messages rendered as Slack shows
 - Record display names for the users a session's messages mention, beside `channel_names` (e.g. `user_names: {U0000001: Alex Doe}`). Fill it where `channel_names` is filled (`push`), and at `pull` when a pulled message mentions someone new. Use one `users.info` call per new id, and cache it.
 - The viewer renders `<@U…>` as `@<display name>`, with Slack's mention styling, in every view that renders mrkdwn (`slack`, `compact`). `source` keeps the raw `<@U…>`. An unknown id falls back to `@U…`, as today.
 - Tests: a pulled message mentioning a new user adds exactly one `user_names` entry (fake client); the viewer renders the name for a known id and the id for an unknown one.
+
+Built as specified, with these details:
+
+- The name is what Slack shows in a mention: the profile's display name, else the full name, else the username (`thrds.slack.display_name`). `push` and `pull` share one cached `users.info` record per user with the existing author lookup, so naming a pull's authors and its mentions costs one call per person. A failed lookup (a deleted user, a token without `users:read`) leaves the id, and the command goes on.
+- The page reads names from the newest revision's `thrds.yml` (the `uncommitted` one when there is one) for every revision, since the cache only grows: `revisionsJson` returns them as `users`, so the hosted viewer gets them too. They reach the shared Slack renderer (`src/plan-view/slack.tsx`) through a `MentionNames` React context, which covers the `slack` and `compact` views and the plan pane.
+- Tests: `tests/test_self_dm_staging.py` (`pull` names the users a new reply mentions, one of them unknown; `push` names a draft's; the display-name fallbacks), `tests/versions/spec.test.ts` (`userNames` from the newest revision), `tests/version-view.test.tsx` (a plan's mentions in `slack`, `compact` and `source`).
+- Checked live 2026-12-24 on a scratch session staged in the user's self-DM: a draft mentioning the user and a made-up id; `push` recorded only the user's name; the viewer showed `@<name>` and `@U00NOBODY0` in `slack` and `compact`, and the raw `<@U…>` in `source`. The two messages were then deleted (`archive`), and the thread confirmed gone.
 
 ### Phase 2: edit messages from the page
 

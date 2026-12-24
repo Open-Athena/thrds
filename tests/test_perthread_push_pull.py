@@ -40,6 +40,9 @@ class SyncSpy:
         """Others' reactions on what the prod read returned (`reactions`, by ts); `None` for anything unread."""
         return self.reactions.get(ts)
 
+    def resolve_user_names(self, state, texts) -> None:
+        """No mention names here: pull's `users.info` lookups are `test_self_dm_staging`'s."""
+
     def list_channels_by_name(self) -> dict[str, str]:
         return {}
 

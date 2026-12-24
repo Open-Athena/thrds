@@ -35,6 +35,9 @@ class PullSpy:
         self.returns = {}
         self.prod_returns = {}
 
+    def resolve_user_names(self, state, texts) -> None:
+        """No mention names here: pull's `users.info` lookups are `test_self_dm_staging`'s."""
+
     def list_channels_by_name(self) -> dict[str, str]:
         return {}
 
