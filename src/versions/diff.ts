@@ -493,8 +493,27 @@ function merge(segs: Seg[]): Seg[] {
 
 const all = (op: string, toks: Token[]): Seg[] => merge(toks.map(([el]) => ({ op, ...el })));
 
+/** A text token's word, without the spaces after it (`null`: not text, or a list marker). */
+function word([el]: Token): string | null {
+  if (el.type !== "text" || el.prefix) return null;
+  const w = rstrip(el.text as string, " \t");
+  return w === "" ? null : w;
+}
+
+/** Tokens that differ only in the spaces after them: the same word, ending its line on one side only ("year" →
+ *  "year so far"). Their match keys differ, so the matcher replaces one with the other. */
+const sameWord = (x: Token, y: Token): boolean => word(x) !== null && word(x) === word(y) && eq(x[0].style ?? null, y[0].style ?? null);
+
+/** Such a pair as the word, kept, and its spaces, changed. */
+function wordKept(x: Token, y: Token): Seg[] {
+  const w = word(y)!;
+  const [xs, ys] = [(x[0].text as string).slice(w.length), (y[0].text as string).slice(w.length)];
+  return [{ op: "eq", ...y[0], text: w }, ...(xs ? [{ op: "del", ...x[0], text: xs }] : []), ...(ys ? [{ op: "ins", ...y[0], text: ys }] : [])];
+}
+
 /** `inline_diff(a, b)`: segments turning token list `a` into `b`. An equal run of three characters or fewer between
- * two changes joins them. */
+ * two changes joins them. A changed run's first or last word that only gained or lost the spaces after it is kept, its
+ * spaces marked (`sameWord`), so a clause added at a line's end shows as the clause alone. */
 export function inlineDiff(a: Token[], b: Token[]): Seg[] {
   const sm = new SequenceMatcher(
     a.map(([, k]) => k),
@@ -519,8 +538,15 @@ export function inlineDiff(a: Token[], b: Token[]): Seg[] {
   for (const [tag, i1, i2, j1, j2] of merged) {
     if (tag === "equal") segs.push(...b.slice(j1, j2).map(([el]) => ({ op: "eq", ...el })));
     else {
-      segs.push(...a.slice(i1, i2).map(([el]) => ({ op: "del", ...el })));
-      segs.push(...b.slice(j1, j2).map(([el]) => ({ op: "ins", ...el })));
+      let [p, q, r, t] = [i1, i2, j1, j2];
+      const head: Seg[] = [];
+      const tail: Seg[] = [];
+      for (; p < q && r < t && sameWord(a[p]!, b[r]!); p++, r++) head.push(...wordKept(a[p]!, b[r]!));
+      for (; p < q && r < t && sameWord(a[q - 1]!, b[t - 1]!); q--, t--) tail.unshift(...wordKept(a[q - 1]!, b[t - 1]!));
+      segs.push(...head);
+      segs.push(...a.slice(p, q).map(([el]) => ({ op: "del", ...el })));
+      segs.push(...b.slice(r, t).map(([el]) => ({ op: "ins", ...el })));
+      segs.push(...tail);
     }
   }
   return merge(segs);

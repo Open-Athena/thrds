@@ -138,6 +138,15 @@ describe("diffs", () => {
     expect(alpha.messages[1]!.blocks[0]!.segs).toEqual([text("eq", "Alpha reply one"), text("ins", ", revised"), text("eq", ".")]);
   });
 
+  it("a clause added at a line's end or cut from it: the line's last word kept, only the clause and its space marked", () => {
+    const message = (md: string): Message => ({ md, blocks: parseBlocks(md), sender: null, icon: null, ids: [] });
+    const segs = (a: string, b: string) => (differ.messageDiff(message(a), message(b)) as { blocks: { segs: Seg[] }[] }).blocks.map((x) => x.segs);
+    expect([segs("Totals for the year", "Totals for the year so far"), segs("The team agreed on the budget for the venue last month", "The team agreed on the budget for the venue")]).toEqual([
+      [[text("eq", "Totals for the year"), text("ins", " so far")]],
+      [[text("eq", "The team agreed on the budget for the venue"), text("del", " last month")]],
+    ]);
+  });
+
   it("renders as text with git's word-diff marks", () => {
     const [a, b] = [shas[1]!, shas[2]!];
     expect(renderText(session.diff(a, b)).split("\n")).toEqual([

@@ -1,12 +1,14 @@
-// Recompute the engine fixtures' outputs (`tests/fixtures/versions-engine/*.json`'s `out`) with the engine itself, for
-// when its behavior changes on purpose: run `pnpm build` first, then this, and review the fixtures' diff.
+// Recompute the engine fixtures' outputs (`tests/fixtures/versions-engine/*.json`'s `out`, and the message diffs in
+// `tests/fixtures/versions-fuzz.json`) with the engine itself, for when its behavior changes on purpose: run `pnpm
+// build` first, then this, and review the fixtures' diff. The fuzz file's hunks and renames are git's output, an
+// outside oracle, and stay as recorded.
 //
 // The fixtures were generated from the Python engine (`thrds.versions`) until the diff became TS-only (2026-12-22),
 // so they began as a parity check; since then they're goldens. Each recorded case (revision pairs, messages, history
 // lookups, threshold settings) is recomputed as is; new cases go in by hand, `raw` included.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { diffJson, linesJson, memorySource, messagesJson, renderText, revisionsJson, Session } from "../dist/versions.js";
+import { DEFAULTS, Differ, diffJson, linesJson, memorySource, messagesJson, parseBlocks, renderText, revisionsJson, Session } from "../dist/versions.js";
 
 const DIR = "tests/fixtures/versions-engine";
 
@@ -38,3 +40,12 @@ for (const f of readdirSync(DIR).filter((f) => f.endsWith(".json")).sort()) {
   writeFileSync(path, JSON.stringify(fx, null, 1) + "\n");
   console.error(`wrote ${path}`);
 }
+
+const FUZZ = "tests/fixtures/versions-fuzz.json";
+const fuzz = JSON.parse(readFileSync(FUZZ, "utf8"));
+const message = (md) => ({ md, blocks: parseBlocks(md), sender: null, icon: null, ids: [] });
+for (const m of fuzz.messages) {
+  m.diff = JSON.parse(JSON.stringify(new Differ({ ...DEFAULTS, ...m.options }).messageDiff(message(m.a), message(m.b), m.ws)));
+}
+writeFileSync(FUZZ, JSON.stringify(fuzz) + "\n");
+console.error(`wrote ${FUZZ}`);

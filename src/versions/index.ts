@@ -9,6 +9,7 @@
 import type { RawRevision, Source } from "./session.js";
 
 export { diffJson, linesJson, messagesJson, planJson, revisionsJson, type MessagesOptions, type RawPlan, type RawPlanAction } from "./api.js";
+export { parseBlocks } from "./blocks.js";
 export { DEFAULTS, Differ, summary, type Diff, type Message, type SnapThread, type Snapshot, type Thresholds } from "./diff.js";
 export { hunks, treeDiff, type FilePatch } from "./lines.js";
 export { messagePayload, type PayloadOptions } from "./payload.js";

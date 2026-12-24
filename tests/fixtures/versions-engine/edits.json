@@ -6371,17 +6371,17 @@
             {
              "op": "eq",
              "type": "text",
-             "text": "Kickoff"
+             "text": "Kickoff:"
             },
             {
              "op": "del",
              "type": "text",
-             "text": ": "
+             "text": " "
             },
             {
              "op": "ins",
              "type": "text",
-             "text": ":  "
+             "text": "  "
             },
             {
              "op": "eq",
@@ -6636,8 +6636,8 @@
      "emoji": {},
      "summary": "main: 1 message edited"
     },
-    "text": "d2974c6..753ae4b  main: 1 message edited\n\n== main (01-main.md): edited\n-- message 1: edited\n   Kickoff[-: -]{+:  +}the budget nets out a bit higher than last month.\n",
-    "full": "d2974c6..753ae4b  main: 1 message edited\n\n== main (01-main.md): edited\n-- message 1: edited\n   Kickoff[-: -]{+:  +}the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== list (02-list.md): unchanged\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four\n\n== gone (03-gone.md): unchanged\n-- message 1: unchanged\n   This thread will be removed.\n"
+    "text": "d2974c6..753ae4b  main: 1 message edited\n\n== main (01-main.md): edited\n-- message 1: edited\n   Kickoff:[- -]{+  +}the budget nets out a bit higher than last month.\n",
+    "full": "d2974c6..753ae4b  main: 1 message edited\n\n== main (01-main.md): edited\n-- message 1: edited\n   Kickoff:[- -]{+  +}the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== list (02-list.md): unchanged\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four\n\n== gone (03-gone.md): unchanged\n-- message 1: unchanged\n   This thread will be removed.\n"
    },
    {
     "a": null,
@@ -12382,17 +12382,17 @@
               {
                "op": "eq",
                "type": "text",
-               "text": "the number we agreed "
+               "text": "the number we agreed on"
               },
               {
                "op": "del",
                "type": "text",
-               "text": "on last month"
+               "text": " last month"
               },
               {
                "op": "ins",
                "type": "text",
-               "text": "on, and the team gets a bit less after overhead"
+               "text": ", and the team gets a bit less after overhead"
               },
               {
                "op": "eq",

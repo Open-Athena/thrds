@@ -31,7 +31,7 @@ describe("a rewrite's edit, diffed by the versions engine", () => {
       marked(edit(content(one), content(one.replace(". ", ".\n")))),
       marked(edit(content(one), content(one.replace(". ", ".\n\n")))),
     ]).toEqual([
-      ["edit", [["edit", "para", "Line one has some words here[-. -]{+.\n+}Line two has more words there."]]],
+      ["edit", [["edit", "para", "Line one has some words here.[- -]{+\n+}Line two has more words there."]]],
       [
         "edit",
         [
@@ -39,6 +39,19 @@ describe("a rewrite's edit, diffed by the versions engine", () => {
           ["ins", "para", "{+Line two has more words there.+}"],
         ],
       ],
+    ]);
+  });
+
+  it("marks a clause added to or cut from a line's end as the clause alone; a space alone, as a change", () => {
+    const year = "Totals for the year";
+    expect([
+      marked(edit(content(year), content(`${year} so far`))),
+      marked(edit(content(`${year} so far`), content(year))),
+      marked(edit(content("Totals for the year: see <https://a.example/x|the report> for more"), content("Totals for the year: see<https://a.example/x|the report> for more"))),
+    ]).toEqual([
+      ["edit", [["edit", "para", "Totals for the year{+ so far+}"]]],
+      ["edit", [["edit", "para", "Totals for the year[- so far-]"]]],
+      ["edit", [["edit", "para", "Totals for the year: see[- -][the report](https://a.example/x) for more"]]],
     ]);
   });
 
