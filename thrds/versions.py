@@ -6,6 +6,8 @@ command (`engine`) through ``node``. What stays here is reading git:
 
 - `revisions`: the commits reachable from ``HEAD``, newest first, with the refs pointing at each.
 - `Session`: a session repo's objects (trees, blobs) through one long-lived ``git cat-file``.
+- `worktree`: the working tree, when its session files differ from ``HEAD``'s: `raw_json` adds it as a pseudo-revision,
+  `WORKTREE` (`specs/viewer-pending-changes.md`).
 - `raw_json`: the whole history as the engine reads it: revisions, each commit's files, and every blob's text.
 """
 from __future__ import annotations
@@ -18,6 +20,8 @@ import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+
+from .threadfile import THREAD_FILE_RE
 
 # The engine's command, built with the viewer (`scripts/sync-versions-bundle`).
 ENGINE = Path(__file__).parent / 'versions_view' / 'dist' / 'engine.mjs'
@@ -42,7 +46,7 @@ class GitReader:
         self.repo = repo
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
-        self._oid_len = 32 if _git(repo, 'rev-parse', '--show-object-format').strip() == 'sha256' else 20
+        self.oid_len = 32 if _git(repo, 'rev-parse', '--show-object-format').strip() == 'sha256' else 20
 
     def read(self, spec: str) -> tuple[str, bytes] | None:
         """``(type, contents)`` of object ``spec`` (``<sha>``, ``<sha>:<path>``, ``<sha>^{tree}``), or ``None``."""
@@ -73,8 +77,8 @@ class GitReader:
             sp = data.index(b' ', i)
             nul = data.index(b'\0', sp)
             mode, name = data[i:sp], data[sp + 1:nul].decode()
-            oid = data[nul + 1:nul + 1 + self._oid_len].hex()
-            i = nul + 1 + self._oid_len
+            oid = data[nul + 1:nul + 1 + self.oid_len].hex()
+            i = nul + 1 + self.oid_len
             if mode.startswith(b'100'):
                 out[name] = oid
         return out
@@ -195,30 +199,126 @@ def raw_revisions(session: Session) -> list[dict]:
     ]
 
 
-def raw_etag(name: str, session: Session, revs: list[dict]) -> str:
-    """What `raw_json` is a function of: the commits and their refs (trees and blobs follow from the shas)."""
-    key = json.dumps([name, session.doc_hint, revs], sort_keys=True).encode()
+# --- the working tree ------------------------------------------------------------------------------------------------
+
+WORKTREE = 'WORKTREE'
+"""The working tree's pseudo-revision: its ``sha`` in `raw_json`, and the revision in ``/api/blob/WORKTREE/<file>``."""
+
+
+def is_session_file(name: str) -> bool:
+    """A thread file (``NN-slug.md``), the state (``thrds.yml``) or a custom emoji (``emoji-*``): the untracked files
+    the working tree's pseudo-revision includes."""
+    return bool(THREAD_FILE_RE.match(name)) or name == 'thrds.yml' or name.startswith('emoji-')
+
+
+@dataclass(frozen=True)
+class Worktree:
+    """The working tree, where its files differ from ``HEAD``'s.
+
+    ``tree`` maps each file to its blob id; ``files`` holds the contents of each blob id ``HEAD``'s tree doesn't have
+    (read once, and hashed from those same bytes, so an id never names content it wasn't computed from); ``time`` is
+    the newest change's mtime; ``stamp`` is a hash of ``tree``, which changes with every edit (``WORKTREE`` doesn't).
+    """
+    tree: dict[str, str]
+    files: dict[str, bytes]
+    time: int
+    stamp: str
+
+
+def _blob_id(data: bytes, oid_len: int) -> str:
+    """``git hash-object``'s id for ``data`` (no filters: session repos have none)."""
+    h = hashlib.sha256() if oid_len == 32 else hashlib.sha1()
+    h.update(b'blob %d\0' % len(data))
+    h.update(data)
+    return h.hexdigest()
+
+
+def worktree(session: Session, head: str) -> Worktree | None:
+    """The working tree when its files differ from commit ``head``'s (``HEAD``), else ``None``.
+
+    Files come from ``git status``: tracked ones changed or deleted (staged or not: the pseudo-revision is the working
+    tree, not the index), plus untracked session files (`is_session_file`). Only the repo's root counts (session repos
+    are flat). ``--no-optional-locks``: the viewer polls this while ``slck`` commits, so it mustn't take the index
+    lock to refresh stat info.
+    """
+    repo = session.repo
+    status = _git(repo, '--no-optional-locks', 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=normal')
+    paths = []
+    for entry in status.split('\0'):
+        if not entry:
+            continue
+        xy, path = entry[:2], entry[3:]
+        if '/' in path or (xy == '??' and not is_session_file(path)):
+            continue
+        paths.append(path)
+    if not paths:
+        return None
+    head_tree = session.git.tree(head)
+    tree = dict(head_tree)
+    files: dict[str, bytes] = {}
+    mtimes: list[float] = []
+    for path in paths:
+        file = repo / path
+        if not file.is_file():
+            tree.pop(path, None)
+            mtimes.append(repo.stat().st_mtime)
+            continue
+        data = file.read_bytes()
+        mtimes.append(file.stat().st_mtime)
+        oid = _blob_id(data, session.git.oid_len)
+        tree[path] = oid
+        files[oid] = data
+    if tree == head_tree:
+        return None
+    known = set(head_tree.values())
+    stamp = hashlib.sha1(json.dumps(sorted(tree.items())).encode()).hexdigest()
+    return Worktree(
+        tree=dict(sorted(tree.items())),
+        files={oid: data for oid, data in files.items() if oid not in known},
+        time=int(max(mtimes)),
+        stamp=stamp,
+    )
+
+
+def raw_etag(name: str, session: Session, revs: list[dict], wt: Worktree | None = None) -> str:
+    """What `raw_json` is a function of: the commits and their refs (trees and blobs follow from the shas), and the
+    working tree's files (`Worktree.stamp`)."""
+    key = json.dumps([name, session.doc_hint, revs, wt and wt.stamp], sort_keys=True).encode()
     return f'"{hashlib.sha1(key).hexdigest()}"'
 
 
-def raw_json(session: Session, name: str, revs: list[dict] | None = None) -> dict:
+def _text(data: bytes) -> str:
+    """A blob as `raw_json` sends it: Latin-1 if it has a NUL byte (binary: one character per byte), else UTF-8."""
+    return data.decode('latin-1') if b'\0' in data else data.decode('utf-8', errors='replace')
+
+
+def raw_json(session: Session, name: str, revs: list[dict] | None = None, wt: Worktree | None = None) -> dict:
     """The session's history as the engine reads it (``memorySource``): ``revisions`` (`raw_revisions`), ``trees``
     (commit sha → file name → blob id) and ``blobs`` (blob id → text), plus ``session``, ``me`` (the repo's git
     ``user.name``) and ``docHint``.
+
+    With ``wt`` (`worktree`), the working tree comes first, as revision `WORKTREE`: its parent is ``HEAD``, its
+    message ``uncommitted changes``, and its ``stamp`` the `Worktree`'s, which the page keys its caches on.
 
     A blob with a NUL byte is binary (an image): it goes as Latin-1, one character per byte, so the engine's NUL test
     and its byte-wise rename scores see the bytes themselves. Other blobs are UTF-8.
     """
     revs = raw_revisions(session) if revs is None else revs
+    me = _git_user(session.repo)
     trees = {r['sha']: session.git.tree(r['sha']) for r in revs}
-    blobs: dict[str, str] = {}
+    blobs = {oid: _text(data) for oid, data in wt.files.items()} if wt else {}
+    if wt is not None:
+        revs = [{
+            'sha': WORKTREE, 'parent': revs[0]['sha'], 'time': wt.time, 'author': me or '',
+            'message': 'uncommitted changes', 'refs': [], 'stamp': wt.stamp,
+        }, *revs]
+        trees = {WORKTREE: wt.tree, **trees}
     for tree in trees.values():
         for oid in tree.values():
             if oid not in blobs:
-                data = session.git.blob(oid)
-                blobs[oid] = data.decode('latin-1') if b'\0' in data else data.decode('utf-8', errors='replace')
+                blobs[oid] = _text(session.git.blob(oid))
     return {
-        'session': name, 'me': _git_user(session.repo), 'docHint': session.doc_hint,
+        'session': name, 'me': me, 'docHint': session.doc_hint,
         'revisions': revs, 'trees': trees, 'blobs': blobs,
     }
 

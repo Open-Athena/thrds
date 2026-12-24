@@ -2,7 +2,10 @@
 
 ## Status
 
-Proposed 2026-12-23, from a user's review session: they wanted to review changes in the viewer *before* they reach Slack, and the viewer shows only commits. Not started.
+Proposed 2026-12-23, from a user's review session: they wanted to review changes in the viewer *before* they reach Slack, and the viewer shows only commits.
+
+- Phase 1: done (`ts` 8c85e84, vendored on `py`).
+- Phase 2: not started.
 
 ## Context
 
@@ -15,10 +18,13 @@ Proposed 2026-12-23, from a user's review session: they wanted to review changes
 
 ### Phase 1: the working tree as a pseudo-revision
 
-- `/api/raw` adds a revision for the working tree when it differs from `HEAD`: `sha: "WORKTREE"`, `parent: <HEAD sha>`, `time`: now, `author`: the repo's `user.name`, `message: "uncommitted changes"`, `refs: []`. Its tree maps each session file to a blob id from `git hash-object` (no writes to the object store); deleted tracked files are absent, and untracked files count only if they're session files (`NN-slug.md`, `thrds.yml`, `emoji-*`).
-- The ETag covers the working tree too (each session file's size and mtime, then hashes for any that changed), so the page's poll picks up an edit within one poll.
-- The engine treats it like any revision. The rail shows it first, labeled `uncommitted` instead of a short sha, and selected by default when present (it's what the reviewer is about to push).
-- `/api/blob/WORKTREE/<file>` serves the working-tree file.
+- `/api/raw` adds a revision for the working tree when its files differ from `HEAD`'s (`thrds.versions.worktree`): `sha: "WORKTREE"`, `parent: <HEAD sha>`, `time`: the newest change's mtime (the directory's, for a deletion), `author`: the repo's `user.name`, `message: "uncommitted changes"`, `refs: []`, and `stamp`, a hash of its files.
+- Which files: what `git status` reports at the repo's root (session repos are flat), staged or not, since it's the working tree and not the index; untracked files count only if they're session files (`NN-slug.md`, `thrds.yml`, `emoji-*`). Deleted tracked files are absent. A change staged and then undone on disk is no change. `git --no-optional-locks status`, so the poll never takes the index lock while `slck` commits.
+- Blob ids are `git hash-object`'s, computed in-process from the bytes read (no filters: session repos have none), so an id never names content it wasn't computed from, and nothing is written to the object store.
+- The ETag covers the working tree too (its `stamp`), so the page's 2s poll picks up an edit on the next poll.
+- The engine treats it like any revision, except that `HEAD` still resolves to the newest commit. `revLabel` reads it as `uncommitted` in the rail (amber, italic), the range, split heads and history. Without `b` the page follows the newest revision, so it's selected when present; the badge reads `following working tree`.
+- Its sha stays put while its files change, so the page drops every query keyed by `WORKTREE` when its `stamp` moves. A `b=WORKTREE` with no working tree (committed or reverted) shows the newest revision, and the URL keeps it, so the next edit shows again.
+- `/api/blob/WORKTREE/<file>` serves the file on disk, if it's a session file or one `HEAD` tracks, uncached.
 
 ### Phase 2: the pending plans
 
@@ -34,5 +40,5 @@ Proposed 2026-12-23, from a user's review session: they wanted to review changes
 
 ## Acceptance
 
-- Phase 1: editing a thread file shows an `uncommitted` revision within one poll, diffed against `HEAD` in every view; reverting the edit removes it. Tests: `raw_json` with a dirty tree (exact revisions and trees), the ETag changing on an edit, and the viewer's rail label.
+- Phase 1 (done): editing a thread file shows an `uncommitted` revision within one poll, diffed against `HEAD` in every view; reverting the edit removes it. Tests: `raw_json` with a dirty tree (exact revisions and trees), the cases that are no change, the ETag over an edit and its revert, `/api/blob/WORKTREE`, the engine's resolution and history, and the rail's label. Checked in Chrome on a scratch session: an edit, a second edit, and a revert with `b=WORKTREE` pinned.
 - Phase 2: for a fake client, `/api/plan` returns the exact actions `promote -n` prints; the page renders an EDIT as a two-sided diff and a POST as an added message. Checked in Chrome against a real session's `promote -n`.

@@ -6,6 +6,7 @@ with `tests/test_versions_view.py`.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from contextlib import closing
 from pathlib import Path
@@ -13,7 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from thrds.versions import Session, VersionsError, engine, raw_json, resolve, revisions
+from thrds.versions import WORKTREE, Session, VersionsError, engine, raw_json, resolve, revisions, worktree
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -165,3 +166,95 @@ def test_engine_errors_and_a_missing_node(repo, monkeypatch):
         ['unknown option: --bogus', 'usage: engine.mjs timeline | diff [--ws] [--text [--full]] [A] B | messages SHA'],
         '`slck versions log` / `diff` run the diff engine with node, which is not on PATH',
     )
+
+
+# --- the working tree ---
+
+
+T = 1_700_000_000
+
+
+def build_dirty(d: Path) -> tuple[Repo, str]:
+    """A session with one commit, then in the working tree: ``01-alpha.md`` edited, ``02-beta.md`` deleted, an
+    untracked session file (``03-gamma.md``), and untracked files that aren't session files or aren't at the root."""
+    r = Repo(d)
+    draft = {'state': 'draft'}
+    head = r.commit('thrds: init', {
+        'thrds.yml': _threads({'alpha': draft, 'beta': draft}),
+        '01-alpha.md': ALPHA,
+        '02-beta.md': 'Beta OP.\n',
+        'notes.md': 'Tracked notes.\n',
+    })
+    (d / '01-alpha.md').write_text(ALPHA_V2)
+    (d / '02-beta.md').unlink()
+    (d / '03-gamma.md').write_text('Gamma OP.\n')
+    (d / 'scratch.txt').write_text('not a session file\n')
+    (d / 'sub').mkdir()
+    (d / 'sub' / '04-delta.md').write_text('not at the root\n')
+    os.utime(d / '01-alpha.md', (T, T))
+    os.utime(d / '03-gamma.md', (T + 5, T + 5))
+    # A deletion leaves no file to stat: the directory's mtime stands in for it.
+    os.utime(d, (T + 9, T + 9))
+    return r, head
+
+
+def test_raw_adds_the_working_tree_when_it_differs_from_head(tmp_path):
+    r, head = build_dirty(tmp_path)
+    with closing(Session(r.d)) as s:
+        wt = worktree(s, head)
+        raw = raw_json(s, 'demo', wt=wt)
+        head_tree = s.git.tree(head)
+    oid = {name: _git(r.d, 'hash-object', name).strip() for name in ('01-alpha.md', '03-gamma.md')}
+    assert wt is not None
+    assert raw['revisions'][0] == {
+        'sha': WORKTREE, 'parent': head, 'time': T + 9, 'author': 'Test', 'message': 'uncommitted changes', 'refs': [],
+        'stamp': wt.stamp,
+    }
+    assert [(rev['sha'], rev['parent'], rev['message'], rev['refs']) for rev in raw['revisions'][1:]] == [
+        (head, None, 'thrds: init', ['HEAD']),
+    ]
+    assert raw['trees'] == {
+        WORKTREE: {
+            '01-alpha.md': oid['01-alpha.md'],
+            '03-gamma.md': oid['03-gamma.md'],
+            'notes.md': head_tree['notes.md'],
+            'thrds.yml': head_tree['thrds.yml'],
+        },
+        head: head_tree,
+    }
+    assert {name: raw['blobs'][raw['trees'][WORKTREE][name]] for name in ('01-alpha.md', '03-gamma.md')} == {
+        '01-alpha.md': ALPHA_V2, '03-gamma.md': 'Gamma OP.\n',
+    }
+    assert sorted(raw['blobs']) == sorted({o for t in raw['trees'].values() for o in t.values()})
+
+
+def test_the_working_tree_stamp_follows_its_files(tmp_path):
+    """Same files, same stamp (it's what the page keys its caches on); an edit changes it."""
+    r, head = build_dirty(tmp_path)
+    with closing(Session(r.d)) as s:
+        before, again = worktree(s, head), worktree(s, head)
+        (r.d / '03-gamma.md').write_text('Gamma OP, edited.\n')
+        after = worktree(s, head)
+    assert (before.stamp == again.stamp, before.stamp == after.stamp) == (True, False)
+
+
+def _stage_then_revert(d: Path) -> None:
+    (d / '01-alpha.md').write_text(ALPHA_V2)
+    _git(d, 'add', '01-alpha.md')
+    (d / '01-alpha.md').write_text(ALPHA)
+
+
+@pytest.mark.parametrize('change', [
+    pytest.param(lambda d: None, id='clean'),
+    pytest.param(lambda d: (d / 'scratch.txt').write_text('x\n'), id='untracked-non-session-file'),
+    pytest.param(lambda d: ((d / 'sub').mkdir(), (d / 'sub' / '02-beta.md').write_text('x\n')), id='not-at-the-root'),
+    pytest.param(lambda d: os.utime(d / '01-alpha.md', (T, T)), id='touched'),
+    pytest.param(_stage_then_revert, id='staged-then-reverted'),
+])
+def test_no_working_tree_revision_when_its_files_match_head(tmp_path, change):
+    """The pseudo-revision is the working tree, not the index: a change staged and then undone on disk is none."""
+    r = Repo(tmp_path)
+    head = r.commit('thrds: init', {'thrds.yml': _threads({'alpha': {'state': 'draft'}}), '01-alpha.md': ALPHA})
+    change(tmp_path)
+    with closing(Session(r.d)) as s:
+        assert worktree(s, head) is None

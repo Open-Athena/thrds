@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import re
-from contextlib import closing
+from contextlib import closing, contextmanager
+from pathlib import Path
 import threading
 import urllib.error
 import urllib.request
@@ -17,7 +18,7 @@ from thrds.richblocks import block
 from thrds.slack import SlackClient
 from thrds.versions import Session, engine, raw_json
 from thrds.versions_view import serve
-from tests.test_versions import Repo, _threads, build_demo
+from tests.test_versions import ALPHA, ALPHA_V2, Repo, _threads, build_demo, build_dirty
 
 
 @pytest.fixture(scope='module')
@@ -37,6 +38,19 @@ def server(repo, tmp_path_factory):
     yield f'http://127.0.0.1:{httpd.server_address[1]}'
     httpd.shutdown()
     session.close()
+
+
+@contextmanager
+def _serving(d: Path):
+    """The viewer's server over the session in ``d`` (stub bundle), as its base URL."""
+    session = Session(d)
+    httpd = serve(session, 'demo', 0, dist_dir=d / 'no-dist')
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield f'http://127.0.0.1:{httpd.server_address[1]}'
+    finally:
+        httpd.shutdown()
+        session.close()
 
 
 def _get(url: str) -> tuple[int, str, str, bytes]:
@@ -170,6 +184,53 @@ def test_raw_is_the_history_the_page_computes_from_and_polls_as_304s(repo, serve
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(req)
     assert (e.value.code, e.value.headers['ETag'], e.value.read()) == (304, etag, b'')
+
+
+def _poll(base: str, etag: str | None = None) -> tuple[int, str, str | None]:
+    """A poll of ``/api/raw`` as the page makes it: ``(status, ETag, first revision's sha)``, the sha ``None`` on a
+    304."""
+    req = urllib.request.Request(f'{base}/api/raw', headers={'If-None-Match': etag} if etag else {})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.headers['ETag'], json.loads(r.read())['revisions'][0]['sha']
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers['ETag'], None
+
+
+def test_raw_polls_pick_up_an_edit_and_its_revert(tmp_path):
+    """An edit to a thread file changes the ETag, so the page's next poll gets the `WORKTREE` revision; reverting the
+    edit restores the clean ETag."""
+    r = Repo(tmp_path)
+    head = r.commit('thrds: init', {'thrds.yml': _threads({'alpha': {'state': 'draft'}}), '01-alpha.md': ALPHA})
+    with _serving(r.d) as base:
+        clean = _poll(base)
+        unchanged = _poll(base, clean[1])
+        (r.d / '01-alpha.md').write_text(ALPHA_V2)
+        edited = _poll(base, clean[1])
+        edited_again = _poll(base, edited[1])
+        (r.d / '01-alpha.md').write_text(ALPHA)
+        reverted = _poll(base, edited[1])
+    assert [(status, sha) for status, _, sha in (clean, unchanged, edited, edited_again, reverted)] == [
+        (200, head), (304, None), (200, 'WORKTREE'), (304, None), (200, head),
+    ]
+    assert (edited[1] == clean[1], reverted[1] == clean[1]) == (False, True)
+
+
+def test_blob_at_the_working_tree_is_the_file_on_disk(tmp_path):
+    """Session files and tracked ones, never cached; nothing else in the directory."""
+    r, _ = build_dirty(tmp_path)
+    with _serving(r.d) as base:
+        got = {name: _get(f'{base}/api/blob/WORKTREE/{name}') for name in ('01-alpha.md', '03-gamma.md', 'notes.md')}
+        refused = {name: _json(f'{base}/api/blob/WORKTREE/{name}') for name in ('scratch.txt', '02-beta.md')}
+    assert got == {
+        '01-alpha.md': (200, 'text/markdown', 'no-store', ALPHA_V2.encode()),
+        '03-gamma.md': (200, 'text/markdown', 'no-store', b'Gamma OP.\n'),
+        'notes.md': (200, 'text/markdown', 'no-store', b'Tracked notes.\n'),
+    }
+    assert refused == {
+        'scratch.txt': (404, {'error': 'no scratch.txt in the working tree'}),
+        '02-beta.md': (404, {'error': 'no 02-beta.md in the working tree'}),
+    }
 
 
 def test_raw_sends_a_binary_blob_byte_for_byte(tmp_path):

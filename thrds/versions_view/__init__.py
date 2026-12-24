@@ -5,9 +5,11 @@ history this serves raw. Endpoints, all read-only:
 
 - ``GET /``, ``GET /<asset>``: the vendored ``dist/`` (built from the `ts` branch's ``src/version-view/``; see
   ``BUNDLE_PROVENANCE``).
-- ``GET /api/raw``: the whole history (`thrds.versions.raw_json`). Its ``ETag`` is the timeline's, so polling it costs
-  a 304 until a commit or ref moves.
-- ``GET /api/blob/<sha>/<file>``: a file at a commit (custom emoji, local images), cacheable forever.
+- ``GET /api/raw``: the whole history (`thrds.versions.raw_json`), plus the working tree as revision ``WORKTREE`` when
+  it differs from ``HEAD`` (`thrds.versions.worktree`). Its ``ETag`` covers both, so polling it costs a 304 until a
+  commit or ref moves or a session file is edited.
+- ``GET /api/blob/<sha>/<file>``: a file at a commit (custom emoji, local images), cacheable forever; at ``WORKTREE``,
+  the file on disk (a session file, or one ``HEAD`` tracks), never cached.
 
 Bound to 127.0.0.1 unless the caller names another address.
 """
@@ -19,7 +21,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from ..versions import Session, VersionsError, raw_etag, raw_json, raw_revisions, resolve
+from ..versions import (
+    WORKTREE,
+    Session,
+    VersionsError,
+    has_commits,
+    is_session_file,
+    raw_etag,
+    raw_json,
+    raw_revisions,
+    resolve,
+    worktree,
+)
 
 # The preview server's 3077 and `rewrite review`'s 3078, plus one.
 DEFAULT_PORT = 3079
@@ -36,6 +49,15 @@ _IMMUTABLE = "public, max-age=31536000, immutable"
 
 
 def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type[BaseHTTPRequestHandler]:
+    def _worktree_file(file: str) -> bytes:
+        """``file`` on disk, if it's a session file or one ``HEAD`` tracks: the working tree's pseudo-revision has
+        nothing else."""
+        path = session.repo / file
+        tracked = has_commits(session.repo) and file in session.git.tree("HEAD")
+        if not (is_session_file(file) or tracked) or not path.is_file():
+            raise VersionsError(f"no {file} in the working tree")
+        return path.read_bytes()
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
             pass
@@ -69,14 +91,15 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
             repo = session.repo
             if route == "raw":
                 revs = raw_revisions(session)
-                etag = raw_etag(name, session, revs)
+                wt = worktree(session, revs[0]["sha"]) if revs else None
+                etag = raw_etag(name, session, revs, wt)
                 if self.headers.get("If-None-Match") == etag:
                     self.send_response(304)
                     self.send_header("ETag", etag)
                     self.send_header("Cache-Control", "no-cache")
                     self.end_headers()
                     return
-                body = json.dumps(raw_json(session, name, revs), ensure_ascii=False).encode()
+                body = json.dumps(raw_json(session, name, revs, wt), ensure_ascii=False).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -90,9 +113,11 @@ def make_handler(session: Session, name: str, dist_dir: Path = DIST_DIR) -> type
                 file = unquote(file)
                 if not file or "/" in file or file.startswith("."):
                     raise ValueError(f"not a session file: {file!r}")
-                body = session.blob(resolve(repo, rev), file)
                 ctype = mimetypes.guess_type(file)[0] or "application/octet-stream"
-                self._send(200, body, ctype, _IMMUTABLE)
+                if rev == WORKTREE:
+                    self._send(200, _worktree_file(file), ctype)
+                else:
+                    self._send(200, session.blob(resolve(repo, rev), file), ctype, _IMMUTABLE)
             else:
                 self._json(404, {"error": f"no endpoint /api/{route}"})
 
