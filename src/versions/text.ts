@@ -5,6 +5,7 @@
 import type { Diff } from "./diff.js";
 import type { El } from "./inline.js";
 import { eq, rstrip, str, truthy } from "./py.js";
+import { revLabel } from "./session.js";
 
 const PROSE_KINDS = new Set(["para", "item", "heading", "quote"]);
 
@@ -79,7 +80,7 @@ const LABELS: Obj = { edit: "edited", ins: "added", del: "removed", same: "uncha
 
 /** `render_text(d, full)`: unchanged blocks in a changed message show as `…` unless `full`. */
 export function renderText(d: Diff, full = false): string {
-  const out = [`${d.a.slice(0, 7)}..${d.b.slice(0, 7)}  ${d.summary}`];
+  const out = [`${revLabel(d.a)}..${revLabel(d.b)}  ${d.summary}`];
   if (d.layout) out.push(`layout: ${d.layout[0]} → ${d.layout[1]}`);
   for (const t of d.threads as Obj[]) {
     if (t.op === "same" && !t.events.length && !full) continue;

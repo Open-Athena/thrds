@@ -16,6 +16,7 @@ export const VERSION_VIEW_CSS =
 .tvv-rev[data-base="true"] { border-left-color: var(--tpv-muted); border-left-style: dashed; }
 .tvv-rev-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--tpv-muted); }
 .tvv-sha { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--tpv-fg); }
+.tvv-rev[data-worktree] .tvv-sha { font-style: italic; color: var(--tvx-edit); }
 .tvv-rev-msg { font-size: 13px; overflow-wrap: anywhere; }
 .tvv-rev-summary { font-size: 12px; color: var(--tpv-muted); overflow-wrap: anywhere; }
 .tvv-ref { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--tpv-accent); color: var(--tpv-accent); }

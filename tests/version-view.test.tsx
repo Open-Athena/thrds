@@ -6,8 +6,10 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BlockDiffView, itemShows, MergeAt, MessageView, shows, type ImageSrc } from "../src/version-view/render";
-import type { BlockDiff, ItemOp, Messages, Op, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
+import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
+import { Rail } from "../src/version-view/main";
+import { WORKTREE } from "../src/versions/index";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -391,5 +393,38 @@ describe("views: slack, source, blocks", () => {
       { type: "image", image_url: "https://x.test/a.png", alt_text: "a" },
     ];
     expect(localize(blocks, "s1", blob).map((b) => (b as { image_url: string }).image_url)).toEqual(["https://viewer.test/api/blob/s1/chart.png", "https://x.test/a.png"]);
+  });
+});
+
+describe("the rail", () => {
+  const rev = (sha: string, message: string, refs: string[] = []): Revision => ({ sha, parent: null, time: 0, author: "Test", message, kind: "edit", refs, summary: "" });
+  /** Each revision as drawn: its label, and whether it's selected and the working tree. */
+  const drawn = (b: string) =>
+    [
+      ...renderToStaticMarkup(
+        <Rail
+          revisions={[{ ...rev(WORKTREE, "uncommitted changes"), stamp: "s1" }, rev("abcdef0123", "v2", ["HEAD"])]}
+          session="demo"
+          b={b}
+          base="abcdef0123"
+          filter=""
+          setFilter={() => {}}
+          filterRef={{ current: null }}
+          onSelect={() => {}}
+        />,
+      ).matchAll(/<li ([^>]*)>.*?<span class="tvv-sha">([^<]*)<\/span>/g),
+    ].map(([, attrs, label]) => ({ label, selected: attrs!.includes('aria-selected="true"'), worktree: attrs!.includes("data-worktree") }));
+
+  it("labels the working tree `uncommitted`, first", () => {
+    expect([drawn(WORKTREE), drawn("abcdef0123")]).toEqual([
+      [
+        { label: "uncommitted", selected: true, worktree: true },
+        { label: "abcdef0", selected: false, worktree: false },
+      ],
+      [
+        { label: "uncommitted", selected: false, worktree: true },
+        { label: "abcdef0", selected: true, worktree: false },
+      ],
+    ]);
   });
 });

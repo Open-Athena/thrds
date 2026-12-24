@@ -17,7 +17,9 @@ export { renderText, segsText } from "./text.js";
 export {
   commitKind,
   EMPTY_TREE,
+  revLabel,
   Session,
+  WORKTREE,
   type RawRevision,
   type Revision,
   type SessionOptions,

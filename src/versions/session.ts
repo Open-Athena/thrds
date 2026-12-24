@@ -19,8 +19,16 @@ export const TOOL_VERBS = [
   "init", "migrate", "push", "pull", "fetch", "promote", "adopt", "drop", "reopen", "archive", "capture", "reorder",
 ];
 
+/** The working tree's pseudo-revision (`slck versions`, when session files differ from `HEAD`'s): first in the
+ * revisions, its parent `HEAD`, its message `uncommitted changes` (`specs/viewer-pending-changes.md`). */
+export const WORKTREE = "WORKTREE";
+
+/** A revision as people read it: a short sha, or `uncommitted` for the working tree. */
+export const revLabel = (sha: string): string => (sha === WORKTREE ? "uncommitted" : sha.slice(0, 7));
+
 /** One commit, as a source gives it: `parent` its first parent (`null` for the root), `time` the committer time in
- * epoch seconds, `message` the subject line, `refs` the short names of the refs pointing at it. */
+ * epoch seconds, `message` the subject line, `refs` the short names of the refs pointing at it. `WORKTREE` also has a
+ * `stamp`, a hash of its files: its sha stays put while its files change, so caches keyed by sha key on this too. */
 export interface RawRevision {
   sha: string;
   parent: string | null;
@@ -28,6 +36,7 @@ export interface RawRevision {
   author: string;
   message: string;
   refs: string[];
+  stamp?: string;
 }
 
 export interface Revision extends RawRevision {
@@ -234,6 +243,7 @@ export class Session {
   /** `resolve(rev)`: a full sha from a hex prefix or a `HEAD`, `HEAD~n`, `HEAD^` name (first parents only). */
   resolve(rev: string): string {
     const revs = this.revisions();
+    if (rev === WORKTREE && this.bySha!.has(rev)) return rev;
     if (/^[0-9a-f]{4,64}$/.test(rev)) {
       const hits = revs.filter((r) => r.sha.startsWith(rev));
       if (hits.length !== 1) throw new Error(hits.length ? `ambiguous revision: ${rev}` : `not a revision: ${rev}`);
@@ -241,7 +251,8 @@ export class Session {
     }
     const m = /^HEAD((?:[~^]\d*)*)$/.exec(rev);
     if (m === null || !revs.length) throw new Error(`not a revision: ${rev}`);
-    let sha = revs[0]!.sha;
+    // `HEAD` is the newest commit, under the working tree if that's first.
+    let sha = revs[0]!.sha === WORKTREE ? revs[0]!.parent! : revs[0]!.sha;
     for (const step of m[1]!.match(/[~^]\d*/g) ?? []) {
       const n = step.length > 1 ? Number(step.slice(1)) : 1;
       if (step[0] === "^" && n > 1) throw new Error(`not a revision: ${rev} (only first parents are known)`);
@@ -396,9 +407,9 @@ export class Session {
   history(sha: string, slug: string, index: number): Record<string, unknown>[] {
     const chain = this.chain();
     const pos = chain.findIndex((r) => r.sha === sha);
-    if (pos < 0) throw new Error(`${sha.slice(0, 7)} isn't on HEAD's first-parent chain`);
+    if (pos < 0) throw new Error(`${revLabel(sha)} isn't on HEAD's first-parent chain`);
     if (this.snapshot(sha).threads.find((t) => t.slug === slug)?.messages[index] === undefined) {
-      throw new RangeError(`no message ${slug} [${index}] at ${sha.slice(0, 7)}`);
+      throw new RangeError(`no message ${slug} [${index}] at ${revLabel(sha)}`);
     }
     const found: [string, string, number][] = [];
     let s = slug;

@@ -135,6 +135,8 @@ export interface Revision {
   kind: string;
   refs: string[];
   summary: string;
+  /** `WORKTREE`'s only: a hash of its files (`RawRevision.stamp`). */
+  stamp?: string;
 }
 
 export interface Revisions {

@@ -2,17 +2,19 @@
  * The version viewer (`slck versions` serves it; the hosted site mounts it over a gist): a session's timeline on the left (a drawer on phones), the diff between
  * two revisions in the main pane (`mode`: `rendered`, `split` or `lines`), and one message's history on the right. A
  * revision draws in one of four `view`s: `compact` (`render.tsx`), or `slack`, `source`, `blocks` (`views.tsx`). All
- * state is in the URL (`?a&b&t&m&mode&view&ws&merge&pair`); without `b` it follows `HEAD`, so the page keeps up while
- * an agent commits. `merge` and `pair` also persist in localStorage. Where the data comes from is the caller's `Api`
- * (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves.
+ * state is in the URL (`?a&b&t&m&mode&view&ws&merge&pair`); without `b` it follows the newest revision, so the page
+ * keeps up while an agent commits. Locally, the newest can be the working tree (`WORKTREE`, labeled `uncommitted`):
+ * what `push` is about to send. `merge` and `pair` also persist in localStorage. Where the data comes from is the
+ * caller's `Api` (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "use-prms";
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import type { EmojiMap } from "../plan-view/slack.js";
+import { revLabel, WORKTREE } from "../versions/index.js";
 import { PAIR_DEFAULT, type Api } from "./data.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
@@ -70,8 +72,6 @@ const pct = (x: number) => String(Math.round(x * 100));
 /** `merge` as `MergeAt` takes it: a ratio, or `Infinity` for never. */
 const mergeAt = (v: string) => (v === "never" ? Infinity : Number(v) / 100);
 
-const short = (sha: string) => sha.slice(0, 7);
-
 function ago(time: number): string {
   const s = max(0, Date.now() / 1000 - time);
   if (s < 60) return `${floor(s)}s ago`;
@@ -85,7 +85,7 @@ const when = (time: number) => new Date(time * 1000).toLocaleString();
 /** The first line of a commit message. */
 const subject = (message: string) => message.split("\n", 1)[0];
 
-function Rail({
+export function Rail({
   revisions,
   session,
   b,
@@ -136,10 +136,11 @@ function Rail({
             aria-selected={r.sha === b}
             data-base={r.sha === base || undefined}
             data-kind={r.kind}
+            data-worktree={r.sha === WORKTREE || undefined}
             onClick={(e: MouseEvent) => onSelect(r, e.shiftKey)}
           >
             <div className="tvv-rev-top">
-              <span className="tvv-sha">{short(r.sha)}</span>
+              <span className="tvv-sha">{revLabel(r.sha)}</span>
               <Tip tip={when(r.time)}>
                 <span>{ago(r.time)}</span>
               </Tip>
@@ -230,8 +231,8 @@ function SplitThread({ d, t, onHistory, ...rest }: ViewProps & { t: ThreadDiff }
     <section id={`thread-${t.slug}`} className={`tvv-thread tvv-thread-${t.op}`}>
       <ThreadHead t={t} />
       <div className="tvv-split-head">
-        <span>{short(d.a)} (before)</span>
-        <span>{short(d.b)} (after)</span>
+        <span>{revLabel(d.a)} (before)</span>
+        <span>{revLabel(d.b)} (after)</span>
       </div>
       <div className="tvv-split">
         {shown.map((m, i) => (
@@ -335,7 +336,7 @@ function History({
           <div key={v.sha} className="tvv-version">
             <div className="tvv-version-head">
               <button type="button" className="tpv-link tvv-sha" onClick={() => onSelect(v)}>
-                {short(v.sha)}
+                {revLabel(v.sha)}
               </button>
               <Tip tip={when(v.time)}>
                 <span>{ago(v.time)}</span>
@@ -390,8 +391,16 @@ function App(): ReactNode {
     if (session) document.title = `Versions: ${session}`;
   }, [session]);
 
-  // Without `b`, follow HEAD.
-  const bSha = b ?? revisions[0]?.sha;
+  // Without `b`, follow the newest revision; a `b` of `WORKTREE` with none (committed, or reverted) means `HEAD`.
+  const wt = revisions[0]?.sha === WORKTREE ? revisions[0] : undefined;
+  const bSha = b === undefined || (b === WORKTREE && !wt && revs.data) ? revisions[0]?.sha : b;
+  // `WORKTREE`'s files change under one sha, so the queries keyed by it (kept forever, like every sha's) go stale on
+  // an edit: drop them when its `stamp` moves.
+  const client = useQueryClient();
+  const stamp = wt?.stamp;
+  useEffect(() => {
+    if (stamp !== undefined) void client.invalidateQueries({ predicate: (q) => q.queryKey.includes(WORKTREE) });
+  }, [client, stamp]);
   const diff = useQuery({
     queryKey: ["diff", a ?? "", bSha, ws, pair],
     queryFn: () => api.diff(a, bSha!, ws, pair),
@@ -498,8 +507,8 @@ function App(): ReactNode {
             <span className="tvv-range">
               {d ? (
                 <>
-                  <code>{short(d.a)}</code>..<code>{short(d.b)}</code>
-                  {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following HEAD</span>}
+                  <code>{revLabel(d.a)}</code>..<code>{revLabel(d.b)}</code>
+                  {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following {bSha === WORKTREE ? "working tree" : "HEAD"}</span>}
                   {bRev && <> {subject(bRev.message)}</>}
                 </>
               ) : (

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
-import { commitKind, EMPTY_TREE, memorySource, renderText, Session, type RawHistory } from "../../src/versions/index.js";
+import { commitKind, EMPTY_TREE, memorySource, renderText, revLabel, Session, WORKTREE, type RawHistory } from "../../src/versions/index.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -34,6 +34,42 @@ describe("revisions", () => {
       [shas[1], "migrate", [], "split into per-thread files"],
       [shas[0], "init", [], "3 threads: preamble, alpha, beta"],
     ]);
+  });
+});
+
+describe("the working tree", () => {
+  // `slck versions` puts it first when session files differ from `HEAD`'s: here, alpha2's link edited.
+  const head = shas[5]!;
+  const wt = new Session(
+    memorySource({
+      revisions: [{ sha: WORKTREE, parent: head, time: 0, author: "Test", message: "uncommitted changes", refs: [], stamp: "s1" }, ...demo.raw.revisions],
+      trees: { ...demo.raw.trees, [WORKTREE]: { ...demo.raw.trees[head]!, "02-alpha2.md": "wt-alpha2" } },
+      blobs: { ...demo.raw.blobs, "wt-alpha2": "Alpha OP with a [link](https://a.example/three).\n\n+++\n\nAlpha reply one, revised.\n" },
+    }),
+  );
+
+  it("resolves as itself, and `HEAD` stays the newest commit", () => {
+    expect([wt.resolve(WORKTREE), wt.resolve("HEAD"), wt.resolve("HEAD~1")]).toEqual([WORKTREE, head, shas[4]]);
+    expect(() => session.resolve(WORKTREE)).toThrow("not a revision: WORKTREE");
+  });
+
+  it("tops the timeline, diffed against `HEAD`", () => {
+    expect(wt.timeline().slice(0, 2).map((r) => [r.sha, r.kind, r.refs, r.summary, r.stamp])).toEqual([
+      [WORKTREE, "edit", [], "alpha2: 1 message edited", "s1"],
+      [head, "edit", ["HEAD"], "alpha → alpha2", undefined],
+    ]);
+  });
+
+  it("is the newest version in a message's history", () => {
+    expect(wt.history(WORKTREE, "alpha2", 0).map((v) => [v.sha, v.slug, v.message])).toEqual([
+      [shas[0], "alpha", "thrds: init demo"],
+      [shas[2], "alpha", "v2: edit alpha, reply in beta"],
+      [WORKTREE, "alpha2", "uncommitted changes"],
+    ]);
+  });
+
+  it("reads as `uncommitted`; a commit as its short sha", () => {
+    expect([revLabel(WORKTREE), revLabel(head)]).toEqual(["uncommitted", head.slice(0, 7)]);
   });
 });
 

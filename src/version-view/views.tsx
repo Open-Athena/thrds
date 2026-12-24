@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
 import { BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
+import { revLabel } from "../versions/index.js";
 import { msgLabel, ThreadHead, Tip } from "./render.js";
 import type { ItemOp, Messages, SnapMessage, SnapThread, SnapshotDiff, ThreadDiff, View } from "./types.js";
 
@@ -266,8 +267,8 @@ function ViewThread({ t, d, view, split, a, b, blob }: Omit<ViewsProps, "d"> & {
     body = (
       <>
         <div className="tvv-split-head">
-          <span>{d.a.slice(0, 7)} (before)</span>
-          <span>{d.b.slice(0, 7)} (after)</span>
+          <span>{revLabel(d.a)} (before)</span>
+          <span>{revLabel(d.b)} (after)</span>
         </div>
         <div className="tvx-rows">{t.messages.map(row)}</div>
       </>
