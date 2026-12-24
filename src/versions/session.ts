@@ -420,13 +420,24 @@ export class Session {
       }
       return EMPTY_TREE;
     };
+    const users = this.userNames();
     return revs.map((r) => {
       const since = sinceOf(r);
       const d = this.diff(r.parent, r.sha);
-      const changes = changesOf(since === undefined ? d : this.diff(since, r.sha));
-      if (changes.bookkeeping && !changesOf(this.diff(since ?? r.parent, r.sha, true)).bookkeeping) changes.wsOnly = true;
+      const changes = changesOf(since === undefined ? d : this.diff(since, r.sha), users);
+      if (changes.bookkeeping && this.spacingOnly(since ?? r.parent ?? EMPTY_TREE, r.sha)) changes.wsOnly = true;
       return { ...r, summary: d.summary, changes, ...(since === undefined ? {} : { since }) };
     });
+  }
+
+  /** Whether `a`'s and `b`'s files differ, and only in whitespace: a doubled space, or a trailing one the parser
+   * drops before the diff sees it. */
+  spacingOnly(a: string, b: string): boolean {
+    const ta = a === EMPTY_TREE ? {} : this.source.tree(a);
+    const tb = this.source.tree(b);
+    const text = (t: Record<string, string>, f: string) => (t[f] === undefined ? "" : this.source.blob(t[f]!).replace(/\s+/g, ""));
+    const differ = [...new Set([...Object.keys(ta), ...Object.keys(tb)])].filter((f) => ta[f] !== tb[f]);
+    return differ.length > 0 && differ.every((f) => text(ta, f) === text(tb, f));
   }
 
   /** `/api/snapshot/<sha>`: the snapshot in the diff's shape, every thread, message and block unchanged. */

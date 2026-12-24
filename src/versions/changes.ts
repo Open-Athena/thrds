@@ -4,7 +4,6 @@
  * titles each revision with it (`specs/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
  * those (state or target only, a layout change, or nothing).
  */
-import { elPlain } from "./blocks.js";
 import type { Diff } from "./diff.js";
 import type { El } from "./inline.js";
 
@@ -50,6 +49,33 @@ type Seg = El & { op: string };
 
 const squash = (s: string): string => s.replace(/\s+/g, " ");
 
+type Plain = (el: El) => string;
+
+/** An element as a reader sees it: a mention as `@name` (`users`' name for the id, else the id), a channel as
+ * `#id`, an emoji as `:name:`, a link as its text. */
+const plainWith =
+  (users: Record<string, string>): Plain =>
+  (el) => {
+    switch (el.type) {
+      case "text":
+        return el.text as string;
+      case "link":
+        return (el.text as string | undefined) || (el.url as string);
+      case "emoji":
+        return `:${el.name as string}:`;
+      case "user":
+        return `@${users[el.user_id as string] ?? (el.user_id as string)}`;
+      case "usergroup":
+        return `@${el.usergroup_id as string}`;
+      case "channel":
+        return `#${el.channel_id as string}`;
+      case "broadcast":
+        return `@${el.range as string}`;
+      default:
+        return typeof el.text === "string" ? el.text : "";
+    }
+  };
+
 /** `text` cut to `SNIPPET_CHARS` at a word, and whether it was. */
 function cut(text: string): [string, boolean] {
   const s = squash(text).trim();
@@ -77,16 +103,16 @@ function snippet(op: "ins" | "del", text: string, more: boolean, before = ""): S
 }
 
 /** Segments' first run of added words (else of removed ones), with a few of the side's unchanged words around it. */
-function segsRun(segs: Seg[]): Snippet | null {
+function segsRun(segs: Seg[], plain: Plain): Snippet | null {
   for (const op of ["ins", "del"] as const) {
     const i = segs.findIndex((s) => s.op === op);
     if (i < 0) continue;
     let j = i;
     while (j < segs.length && segs[j]!.op === op) j++;
-    const raw = squash(segs.slice(i, j).map(elPlain).join(""));
+    const raw = squash(segs.slice(i, j).map(plain).join(""));
     const [text, cutOff] = cut(raw);
     if (text === "") continue;
-    const side = (xs: Seg[]) => xs.filter((s) => s.op === "eq" || s.op === op).map(elPlain).join("");
+    const side = (xs: Seg[]) => xs.filter((s) => s.op === "eq" || s.op === op).map(plain).join("");
     // The run's own edge spaces (a word's token keeps the space after it) go to the words either side.
     let before = context(side(segs.slice(0, i)), true);
     let after = cutOff ? "…" : context(side(segs.slice(j)), false);
@@ -98,9 +124,9 @@ function segsRun(segs: Seg[]): Snippet | null {
 }
 
 /** A changed block's first changed words. */
-function blockRun(blk: Obj): Snippet | null {
+function blockRun(blk: Obj, plain: Plain): Snippet | null {
   const whole = blk.op === "ins" || blk.op === "del" ? (blk.op as "ins" | "del") : null;
-  if (blk.segs !== undefined) return segsRun((blk.words ?? blk.segs) as Seg[]);
+  if (blk.segs !== undefined) return segsRun((blk.words ?? blk.segs) as Seg[], plain);
   if (blk.lines !== undefined) {
     const lines = blk.lines as { op: string; text: string }[];
     const line = lines.find((l) => l.op === "ins") ?? lines.find((l) => l.op === "del");
@@ -109,7 +135,7 @@ function blockRun(blk: Obj): Snippet | null {
   if (blk.table !== undefined) {
     const row = (blk.table.rows as Obj[]).find((r) => r.op !== "same");
     if (row === undefined) return null;
-    const text = (row.cells as Obj[]).map((c) => (c.segs as Seg[]).filter((s) => s.op !== (row.op === "del" ? "ins" : "del")).map(elPlain).join("")).join(" | ");
+    const text = (row.cells as Obj[]).map((c) => (c.segs as Seg[]).filter((s) => s.op !== (row.op === "del" ? "ins" : "del")).map(plain).join("")).join(" | ");
     return snippet(row.op === "del" ? "del" : "ins", text, true, "…");
   }
   if (blk.kind === "image") {
@@ -121,12 +147,12 @@ function blockRun(blk: Obj): Snippet | null {
 
 /** A changed message's first changed words: an added or removed message's start, an edit's first added run (its
  * first removed one if it only removes). */
-function messageRun(m: Obj): Snippet | null {
+function messageRun(m: Obj, plain: Plain): Snippet | null {
   const blocks = m.blocks as Obj[];
   let removed: Snippet | null = null;
   for (const [i, blk] of blocks.entries()) {
     if (blk.op === "same") continue;
-    const s = blockRun(blk);
+    const s = blockRun(blk, plain);
     if (s === null) continue;
     if (m.op !== "edit") return { ...s, after: s.after || (i < blocks.length - 1 ? "…" : "") };
     if (s.op === "ins") return s;
@@ -135,10 +161,16 @@ function messageRun(m: Obj): Snippet | null {
   return removed;
 }
 
-export function changesOf(d: Pick<Diff, "threads">): Changes {
+/** `d`'s changes; `users` names the ids its mentions carry (`thrds.yml`'s `user_names`). */
+export function changesOf(d: Pick<Diff, "threads">, users: Record<string, string> = {}): Changes {
   const out: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+  const plain = plainWith(users);
+  // The snippet: the first change's words that add something (an added message's opening, an edit's added words),
+  // else the first that remove.
   const first = (m: Obj) => {
-    if (out.snippet === null) out.snippet = messageRun(m);
+    if (out.snippet?.op === "ins") return;
+    const s = messageRun(m, plain);
+    if (s !== null && (out.snippet === null || s.op === "ins")) out.snippet = s;
   };
   for (const t of d.threads as Obj[]) {
     const ms = t.messages as Obj[];

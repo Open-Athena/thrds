@@ -120,8 +120,9 @@ export function revTitle(r: Revision): string {
   const { action } = kindInfo(r);
   const c = r.changes;
   if (c === undefined) return `${action}: ${r.summary}`;
-  if (r.sha === WORKTREE) return c.wsOnly ? "Whitespace only" : c.bookkeeping ? "Local edits: no message changes" : `${action}: ${changeList(c)}`;
+  if (r.sha === WORKTREE && c.wsOnly) return "Whitespace only";
   if (c.bookkeeping) {
+    if (c.wsOnly) return `${action} — whitespace only`;
     if (r.kind === "push") return `${action}: nothing new`;
     if (EVENTS.has(r.kind)) return action;
     return r.summary === "no content changes" ? `${action} — no message changes` : `${action} — ${r.summary}`;
@@ -241,7 +242,7 @@ export function Rail({
               data-base={r.sha === base || undefined}
               data-kind={r.kind}
               data-worktree={r.sha === WORKTREE || undefined}
-              data-ws-only={(r.sha === WORKTREE && r.changes?.wsOnly) || undefined}
+              data-ws-only={r.changes?.wsOnly || undefined}
               data-bookkeeping={isBookkeeping(r) || undefined}
               onClick={(e: MouseEvent) => onSelect(r, e.shiftKey)}
             >

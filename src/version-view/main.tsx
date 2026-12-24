@@ -15,11 +15,11 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import { MentionNames, type EmojiMap, type UserNames } from "../plan-view/slack.js";
-import { EMPTY_TREE, revLabel, WORKTREE } from "../versions/index.js";
+import { changesOf, EMPTY_TREE, revLabel, WORKTREE } from "../versions/index.js";
 import { MERGE_TIP, MERGES, mergeAt, PAIR_DEFAULT, PAIR_TIP, PAIRS, pct } from "../plan-view/thresholds.js";
 import type { Api } from "./data.js";
 import { PlanPane } from "./plan.js";
-import { ago, baseWords, isBookkeeping, kindInfo, Rail, revTitle, subject, when } from "./rail.js";
+import { ago, baseWords, changeList, isBookkeeping, kindInfo, Rail, revTitle, subject, when } from "./rail.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
@@ -469,6 +469,13 @@ function App(): ReactNode {
   });
 
   const bRev = revisions.find((r) => r.sha === d?.b);
+  /** Whether the main pane shows the comparison the rail picks for `b` (what its entry's title describes). */
+  const railPick = bRev !== undefined && d !== undefined && d.a === (bRev.since ?? bRev.parent);
+  const rangeChanges = useMemo(() => {
+    if (d === undefined) return "";
+    const c = changesOf(d as unknown as Parameters<typeof changesOf>[0], users);
+    return c.bookkeeping ? d.summary : changeList(c);
+  }, [d, users]);
   const history = t !== undefined && m !== null && bSha !== undefined;
   const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }) };
 
@@ -501,7 +508,7 @@ function App(): ReactNode {
                   <>
                     <RevName rev={bRev} sha={d.b} />
                     <span className="tpv-muted">vs.</span>
-                    {bRev && d.a === (bRev.since ?? bRev.parent) ? (
+                    {railPick ? (
                       <span>{baseWords(bRev)}</span>
                     ) : d.a === EMPTY_TREE ? (
                       <span>nothing</span>
@@ -575,7 +582,8 @@ function App(): ReactNode {
                   </select>
                 </Tip>
               )}
-              {d && <span className="tvv-summary">{d.summary}</span>}
+              {/* What a comparison changed; the rail's entry already says it for the comparison the rail picked. */}
+              {d && !railPick && <span className="tvv-summary">{rangeChanges}</span>}
             </div>
             {revs.error && <div className="tpv-error">{revs.error.message}</div>}
             {diff.error && <div className="tpv-error">{diff.error.message}</div>}

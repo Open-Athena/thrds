@@ -123,9 +123,9 @@
      "renamed": [],
      "reordered": [],
      "snippet": {
-      "op": "del",
+      "op": "ins",
       "before": "",
-      "text": "+++",
+      "text": "Reply now.",
       "after": ""
      },
      "bookkeeping": false

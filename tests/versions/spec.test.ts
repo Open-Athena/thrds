@@ -9,7 +9,7 @@ import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
 import { commitKind, EMPTY_TREE, memorySource, messagesJson, renderText, revisionsJson, revLabel, Session, WORKTREE, type Changes, type RawHistory } from "../../src/versions/index.js";
-import { draftSession, shaOf } from "./history.js";
+import { draftSession, history, shaOf } from "./history.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -430,6 +430,27 @@ describe("a revision's changes (the rail's titles)", () => {
       ["thrds: pull staging", null, { ...none, messages: [msg(2, "edit"), msg(4, "ins")], snippet: ins("", "Eval: 334 GPU-h, all on the shared pool this week.", "") }],
       // A doubled space: no change unless whitespace counts.
       ["uncommitted changes", null, { ...none, bookkeeping: true, wsOnly: true }],
+    ]);
+  });
+
+  it("says a mention as the name thrds knows, prefers added words to removed ones, and reads a trailing space alone as whitespace", () => {
+    const yml = JSON.stringify({ session_id: "sid", platform: "slack", user_names: { U0ALEX: "alex" }, threads: {} }, null, 1) + "\n";
+    const doc = (...ms: string[]) => ({ "01-ask.md": ms.join("\n\n+++\n\n") + "\n" });
+    const raw = history(
+      [
+        { message: "thrds: init ask", files: { "thrds.yml": yml } },
+        { message: "draft", files: doc("Hi.", "<@U0ALEX> please review the draft.") },
+        { message: "move the mention to a new reply", files: doc("Hi.", "please review the draft.", "<@U0ALEX> I sent you an invite.") },
+        { message: "drop the mention", files: doc("Hi.", "please review the draft.", "I sent you an invite.") },
+      ],
+      doc("Hi. ", "please review the draft.", "I sent you an invite."),
+    );
+    const timeline = new Session(memorySource(raw)).timeline().reverse();
+    const ask = (index: number, op: string) => ({ slug: "ask", index, op });
+    expect(timeline.slice(2).map((r) => [r.message, r.changes])).toEqual([
+      ["move the mention to a new reply", { ...none, messages: [ask(1, "edit"), ask(2, "ins")], snippet: ins("", "@alex I sent you an invite.", "") }],
+      ["drop the mention", { ...none, messages: [ask(2, "edit")], snippet: { op: "del", before: "", text: "@alex", after: " I sent you an…" } }],
+      ["uncommitted changes", { ...none, bookkeeping: true, wsOnly: true }],
     ]);
   });
 
