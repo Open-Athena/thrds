@@ -5,7 +5,8 @@
 Proposed 2026-12-24, from disky (the hf deployment's session), while reviewing a digest re-apply's rewrite plan in disky's `/admin/slack`.
 
 - Phase 1 (requirements 1, 2, 4, 5; `slack` / `compact` / `lines`): done 2026-12-24 (`ts` 3d39a35), checked in Chrome (below). Built against the first version of requirement 3, whose `slack` view (both sides, each marked) the revision replaces with `thread`.
-- Phase 2 (the revision: requirement 3's `thread` view, 6, 7): not started.
+- Phase 2 (the revision: requirement 3's `thread` view, 6, 7): done 2026-12-24 (`ts` d7f4023), checked in Chrome and at phone width (below).
+- Left for disky: re-vendor (`site/package.json`'s pin) and check `/admin/slack` on a digest re-apply.
 
 Phase 1, built with these details:
 
@@ -17,6 +18,18 @@ Phase 1, built with these details:
 - **Views and thresholds:** a toolbar choice of view, replacing the per-row `Rendered | Diff`; `merge` applies in `compact`, `pair` in both diff views. New props: `initialView`, `initialMerge`, `initialPair`. In `slack`, an edit either side of which `renderContent` draws shows both sides its way, unmarked.
 - **Tests:** `tests/versions/read.test.ts` (parity, and `messageMarkdown`'s choice of source), `tests/versions/rewrite.test.ts` (the acceptance cases below, an app's sections and footer, emoji names), `tests/plan-view.test.tsx` (the toolbar's states, each view's drawing, the files line, `RewriteDiff`'s markup).
 - **Checked in Chrome** on a digest-like fixture plan (`slck rewrite review`'s server on a fresh build): an OP of sections, a context footer and an image, with a figure changed, a line split, a link's URL moved and the footer's date changed; replies with figures changed, escaping alone, an added list line, and a repost with a new sender. `slack` marked each side; `compact` drew each inline; `merge` at 50% merged the footer's edit, at never stacked every edit; `pair` at 50% left the repost's rewrite unpaired; `lines` showed the raw text, both thresholds off.
+
+Phase 2, built with these details:
+
+- **Views:** `thread` (the default), `compact`, `lines`. `slack` (both sides, each marked) left `PlanView`; the viewer's plan pane keeps it through `ActionDiff`, which gained an `inline` view (a diff's blocks without a head, `DiffBlocks`) for drawing inside a message's chrome.
+- **The thread:** `src/plan-view/thread.tsx`, drawn with the viewer's Slack-pane styles (now in `PLAN_VIEW_CSS`) and `Avatar`. Each message: avatar (its sender's icon, else an initial), name (`sender.username`, a context message's `name`, else "App"), time (from its ts, with the ts in a tip; a post's is "new"), then for a planned message its checkbox, kind badge, reason and outcome. A planned message's left bar takes its kind's color. `marked`: an edit or repost is the engine's diff in place, a sender or files change under its name, a delete struck, a post as itself; `now` leaves posts out, `planned` deletes. The reply count leaves a struck delete out. A run of channel messages with no replies draws as one "Channel" pane, between the threads in ts order.
+- **Order:** `src/plan-view/order.ts`. `planThreads(actions, context)` groups by channel and thread, orders by ts as decimals (`tsCompare`), the first message first, a post (its key isn't a ts) after the rest in the plan's order; a context message the plan also has is dropped. `slackOrder` gives `compact` and `lines` the same order.
+- **Context and filters:** a message the filters leave out, a `noop` (the default filters leave it out), and every `context` message draws dimmed and plain; a run of four or more such replies collapses to its first and last until "N more replies" is clicked; a thread with nothing the filters show isn't drawn. `context` is `ContextMessage[]`: `RewriteContent` plus `ts`, and optionally `thread_ts`, `channel` (default: the plan's in that thread) and `name`.
+- **The app's renderer:** in `thread`, an edit either side of which `renderContent` draws shows its planned side that way, with the side as it is now folded under it ("now").
+- **New props:** `initialMode` (`marked` / `now` / `planned`), `context`. The thresholds apply in `compact` and in `thread`'s `marked`.
+- **Found on the way:** `Mrkdwn` read a stray `<` (`spend < budget, see <url|the sheet>`) as the start of a link, swallowing the text up to it; a link now starts right after its `<` and holds no `<`, as Slack reads it. Not changed: the engine marks a clause appended at a line's end with its last word (`the [-year-]{+year so far+}`), since a word's match key keeps the spaces after it; keeping that word changes ~120 of the retired Python engine's recorded diffs (`versions-fuzz.json`, `versions-engine`), so it's a separate change.
+- **Tests:** `tests/plan-view.test.tsx`: a reader for the thread's markup (panes, counts, collapsed runs, each message's bar, flags, name, kind, notes and marked text); the thread in each mode over a plan out of ts order with a noop first message, a delete, a post and top-level messages either side; filters as context; `context` with a collapsed run and a replaced copy; sender, files, selection and outcome; the app's renderer; `tsCompare`; the stray `<`.
+- **Checked** on a digest-like plan out of ts order (`slck rewrite review`'s server, fresh build), in Chrome: `marked` / `now` / `planned`, the collapsed run opened, `merge` at never and `pair` at 50% in `marked`, `compact` (same order, thresholds live) and `lines` (thresholds off). At phone width (Playwright, Pixel 7): `thread` and `compact` are one column, no sideways scroll.
 
 ## Context
 
