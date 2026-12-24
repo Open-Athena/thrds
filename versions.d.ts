@@ -164,6 +164,10 @@ declare class Session {
     private loadState;
     /** `thrds.yml` (or legacy `thrds.json`) at commit `sha`; empty when the tree has neither. */
     state(sha: string): State;
+    /** `thrds.yml`'s `user_names` at the newest revision: user id → the name Slack shows in a mention (`<@U…>`). A
+     * display-only cache, like `channel_names`, that `push` and `pull` only add to, so the newest is the most complete
+     * and serves every revision. */
+    userNames(): Record<string, string>;
     /** The session at commit `sha`. */
     snapshot(sha: string): Snapshot;
     private buildSnapshot;
@@ -223,6 +227,8 @@ interface RawPlan {
     }[];
     warnings: string[];
     notes: string[];
+    /** What it would send, fingerprinted: a push from the page returns it, and the server sends only if it still holds. */
+    digest?: string;
 }
 /**
  * A plan made drawable. Each action gets its sides as `messagesJson` gives messages (`a`: what Slack has, `b`: what
@@ -236,6 +242,7 @@ declare const revisionsJson: (session: Session) => {
     revisions: (Revision & {
         summary: string;
     })[];
+    users: Record<string, string>;
 };
 /** `/api/diff?a&b[&ws]`: `a` `null` (or empty) for `b`'s first parent. */
 declare const diffJson: (session: Session, a: string | null, b: string, ws?: boolean) => Diff;

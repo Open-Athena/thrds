@@ -1,18 +1,19 @@
+import * as react from 'react';
 import { ReactNode } from 'react';
 import { B as Block, k as RewriteContent, o as RewritePlan, n as RewriteOutcome, g as PlannedAction, m as RewriteKind } from './rewrite-BQtTgeGy.js';
-
-/**
- * A Slack message rendered as React elements for review: wire mrkdwn (bold, italic, strike, code, links, mentions,
- * quotes, emoji) and Block Kit (header, section, context, divider, image, rich_text, actions). Close to what Slack
- * shows, not pixel-exact; no raw HTML is injected.
- */
 
 /** Emoji name → a unicode character or an image URL (a workspace's custom emoji). */
 type EmojiMap = Record<string, string>;
 /** A few common Slack shortcodes; anything else shows as its `:code:` unless the app's `emoji` map has it. */
 declare const COMMON_EMOJI: EmojiMap;
+/** User id → the name a mention of them shows (`@Alex Doe`). A mention of a user it doesn't name shows the id. */
+type UserNames = Record<string, string>;
+/** The user names mentions draw with, from wherever the page gets them (the version viewer: `thrds.yml`'s
+ * `user_names`). A context, not a prop, since every mention in every block reads it. */
+declare const MentionNames: react.Context<UserNames>;
 interface RenderOptions {
     emoji?: EmojiMap;
+    users?: UserNames;
 }
 declare function Emoji({ name, emoji }: {
     name: string;
@@ -75,4 +76,4 @@ declare function Diff({ from, to }: {
     to: string;
 }): ReactNode;
 
-export { BlockView, COMMON_EMOJI, Diff, Emoji, type EmojiMap, Mrkdwn, PLAN_VIEW_CSS, PlanView, type PlanViewProps, type RenderOptions, SlackMessage, inline };
+export { BlockView, COMMON_EMOJI, Diff, Emoji, type EmojiMap, MentionNames, Mrkdwn, PLAN_VIEW_CSS, PlanView, type PlanViewProps, type RenderOptions, SlackMessage, type UserNames, inline };

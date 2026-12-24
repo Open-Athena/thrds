@@ -1029,7 +1029,7 @@ function planJson(session, plan, opts = {}) {
   }
   return { ...plan, threads, me: opts.me ?? null, emoji: custom, unicode };
 }
-var revisionsJson = (session) => ({ revisions: session.timeline() });
+var revisionsJson = (session) => ({ revisions: session.timeline(), users: session.userNames() });
 var diffJson = (session, a, b, ws = false) => session.diff(a || null, b, ws);
 var linesJson = (session, a, b) => ({ files: session.lines(a || null, b) });
 
@@ -2513,6 +2513,14 @@ var Session = class {
   /** `thrds.yml` (or legacy `thrds.json`) at commit `sha`; empty when the tree has neither. */
   state(sha) {
     return sha === EMPTY_TREE ? {} : this.loadState(this.source.tree(sha));
+  }
+  /** `thrds.yml`'s `user_names` at the newest revision: user id → the name Slack shows in a mention (`<@U…>`). A
+   * display-only cache, like `channel_names`, that `push` and `pull` only add to, so the newest is the most complete
+   * and serves every revision. */
+  userNames() {
+    const newest = this.revisions()[0];
+    const names = newest === void 0 ? null : get(this.state(newest.sha), "user_names");
+    return isDict(names) ? Object.fromEntries(Object.entries(names).filter((e) => typeof e[1] === "string")) : {};
   }
   /** The session at commit `sha`. */
   snapshot(sha) {

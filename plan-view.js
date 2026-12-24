@@ -13,6 +13,7 @@ import {
 import { useMemo, useState } from "react";
 
 // src/plan-view/slack.tsx
+import { createContext, useContext } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var COMMON_EMOJI = {
   "+1": "\u{1F44D}",
@@ -73,6 +74,8 @@ var COMMON_EMOJI = {
   sparkles: "\u2728",
   star: "\u2B50"
 };
+var MentionNames = createContext({});
+var userName = (users, id) => Object.hasOwn(users, id) ? users[id] : id;
 var decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 function Emoji({ name, emoji }) {
   const v = emoji?.[name] ?? COMMON_EMOJI[name];
@@ -86,10 +89,10 @@ function Emoji({ name, emoji }) {
 }
 var INLINE = /(`[^`\n]+`)|<([^>|\n]+)(?:\|([^>\n]+))?>|:([a-z0-9_+'-]+):|(?<![\w*])\*([^*\n]+)\*(?![\w*])|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<![\w~])~([^~\n]+)~(?![\w~])/g;
 var GROUP = "@group";
-function linkTarget(target, label, key) {
+function linkTarget(target, label, key, users = {}) {
   if (target.startsWith("@")) return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
     "@",
-    label ?? target.slice(1)
+    label ?? userName(users, target.slice(1))
   ] }, key);
   if (target.startsWith("#")) return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
     "#",
@@ -110,7 +113,7 @@ function inline(text, opts = {}) {
     if (at > last) out.push(decode(text.slice(last, at)));
     const [, code, target, label, emoji, bold, italic, strike] = m;
     if (code !== void 0) out.push(/* @__PURE__ */ jsx("code", { children: decode(code.slice(1, -1)) }, key));
-    else if (target !== void 0) out.push(linkTarget(target, label, key));
+    else if (target !== void 0) out.push(linkTarget(target, label, key, opts.users));
     else if (emoji !== void 0) out.push(/* @__PURE__ */ jsx(Emoji, { name: emoji, emoji: opts.emoji }, key));
     else if (bold !== void 0) out.push(/* @__PURE__ */ jsx("b", { children: inline(bold, opts) }, key));
     else if (italic !== void 0) out.push(/* @__PURE__ */ jsx("i", { children: inline(italic, opts) }, key));
@@ -129,6 +132,7 @@ function Mrkdwn({ text, emoji }) {
   ) });
 }
 function Lines({ text, emoji }) {
+  const users = useContext(MentionNames);
   if (text === "") return null;
   const lines = text.split("\n");
   const groups = [];
@@ -139,7 +143,7 @@ function Lines({ text, emoji }) {
     if (g !== void 0 && g.quote === quote) g.lines.push(body);
     else groups.push({ quote, lines: [body] });
   }
-  const opts = { emoji };
+  const opts = { emoji, users };
   return /* @__PURE__ */ jsx(Fragment, { children: groups.map((g, i) => {
     const body = g.lines.map((l, j) => /* @__PURE__ */ jsx("span", { className: "tpv-line", children: inline(l, opts) }, j));
     return g.quote ? /* @__PURE__ */ jsx("blockquote", { children: body }, i) : /* @__PURE__ */ jsx("span", { children: body }, i);
@@ -172,6 +176,7 @@ function Image({ b }) {
   return /* @__PURE__ */ jsx("img", { className: "tpv-image", src, alt, title: alt });
 }
 function RichInline({ e, emoji }) {
+  const users = useContext(MentionNames);
   switch (e["type"]) {
     case "text": {
       const style = obj(e["style"]) ?? {};
@@ -189,7 +194,7 @@ function RichInline({ e, emoji }) {
     case "user":
       return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
         "@",
-        str(e["user_id"])
+        userName(users, str(e["user_id"]))
       ] });
     case "channel":
       return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
@@ -651,6 +656,7 @@ export {
   COMMON_EMOJI,
   Diff,
   Emoji,
+  MentionNames,
   Mrkdwn,
   PLAN_VIEW_CSS,
   PlanView,
