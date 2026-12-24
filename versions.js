@@ -26,7 +26,7 @@ import {
   tableMarkdown,
   tableToBlock,
   truthy
-} from "./chunk-2WULBQ4Z.js";
+} from "./chunk-IXPGJDJP.js";
 
 // src/versions/payload.ts
 var { floor } = Math;
@@ -243,8 +243,8 @@ function fallbackText(wire) {
     end++;
   }
   const head = chars.slice(0, end).join("");
-  const cut = head.lastIndexOf("\n");
-  return cut > 0 ? head.slice(0, cut) + "\n\u2026" : head + "\u2026";
+  const cut2 = head.lastIndexOf("\n");
+  return cut2 > 0 ? head.slice(0, cut2) + "\n\u2026" : head + "\u2026";
 }
 var bustToken = () => String(floor(Date.now() / 1e3 / 60));
 function messagePayload(content, opts = {}) {
@@ -375,9 +375,140 @@ function planJson(session, plan, opts = {}) {
   }
   return { ...plan, threads, me: opts.me ?? null, emoji: custom, unicode };
 }
-var revisionsJson = (session) => ({ revisions: session.timeline(), users: session.userNames() });
+var revisionsJson = (session) => ({ revisions: session.timeline(), users: session.userNames(), gist: session.gistRemote(), sync: session.sync() });
 var diffJson = (session, a, b, ws = false) => session.diff(a || null, b, ws);
 var linesJson = (session, a, b) => ({ files: session.lines(a || null, b) });
+
+// src/versions/changes.ts
+var SNIPPET_CHARS = 60;
+var CONTEXT_CHARS = 20;
+var squash = (s) => s.replace(/\s+/g, " ");
+var plainWith = (users) => (el) => {
+  switch (el.type) {
+    case "text":
+      return el.text;
+    case "link":
+      return el.text || el.url;
+    case "emoji":
+      return `:${el.name}:`;
+    case "user":
+      return `@${users[el.user_id] ?? el.user_id}`;
+    case "usergroup":
+      return `@${el.usergroup_id}`;
+    case "channel":
+      return `#${el.channel_id}`;
+    case "broadcast":
+      return `@${el.range}`;
+    default:
+      return typeof el.text === "string" ? el.text : "";
+  }
+};
+function cut(text) {
+  const s = squash(text).trim();
+  if (s.length <= SNIPPET_CHARS) return [s, false];
+  const at = s.lastIndexOf(" ", SNIPPET_CHARS);
+  return [s.slice(0, at > SNIPPET_CHARS / 2 ? at : SNIPPET_CHARS).trimEnd(), true];
+}
+function context(text, end) {
+  const s = squash(text);
+  if (s.trim().length <= CONTEXT_CHARS) return end ? s.trimStart() : s.trimEnd();
+  if (end) {
+    const at2 = s.indexOf(" ", s.length - CONTEXT_CHARS);
+    return "\u2026" + s.slice(at2 < 0 ? s.length - CONTEXT_CHARS : at2);
+  }
+  const at = s.lastIndexOf(" ", CONTEXT_CHARS);
+  return s.slice(0, at < 0 ? CONTEXT_CHARS : at) + "\u2026";
+}
+function snippet(op, text, more, before = "") {
+  const [t, cutOff] = cut(text);
+  return t === "" ? null : { op, before, text: t, after: more || cutOff ? "\u2026" : "" };
+}
+function segsRun(segs, plain) {
+  for (const op of ["ins", "del"]) {
+    const i = segs.findIndex((s) => s.op === op);
+    if (i < 0) continue;
+    let j = i;
+    while (j < segs.length && segs[j].op === op) j++;
+    const raw = squash(segs.slice(i, j).map(plain).join(""));
+    const [text, cutOff] = cut(raw);
+    if (text === "") continue;
+    const side = (xs) => xs.filter((s) => s.op === "eq" || s.op === op).map(plain).join("");
+    let before = context(side(segs.slice(0, i)), true);
+    let after = cutOff ? "\u2026" : context(side(segs.slice(j)), false);
+    if (raw.startsWith(" ") && before !== "" && !before.endsWith(" ")) before += " ";
+    if (raw.endsWith(" ") && after !== "" && after !== "\u2026" && !after.startsWith(" ")) after = " " + after;
+    return { op, before, text, after };
+  }
+  return null;
+}
+function blockRun(blk, plain) {
+  const whole = blk.op === "ins" || blk.op === "del" ? blk.op : null;
+  if (blk.segs !== void 0) return segsRun(blk.words ?? blk.segs, plain);
+  if (blk.lines !== void 0) {
+    const lines = blk.lines;
+    const line = lines.find((l) => l.op === "ins") ?? lines.find((l) => l.op === "del");
+    return line === void 0 ? null : snippet(line.op, line.text, lines.length > 1);
+  }
+  if (blk.table !== void 0) {
+    const row = blk.table.rows.find((r) => r.op !== "same");
+    if (row === void 0) return null;
+    const text = row.cells.map((c) => c.segs.filter((s) => s.op !== (row.op === "del" ? "ins" : "del")).map(plain).join("")).join(" | ");
+    return snippet(row.op === "del" ? "del" : "ins", text, true, "\u2026");
+  }
+  if (blk.kind === "image") {
+    const side = blk.b ?? blk.a;
+    return snippet(blk.b === null ? "del" : "ins", side.alt || side.url, false);
+  }
+  return whole === null ? null : snippet(whole, String(blk.md ?? ""), false);
+}
+function messageRun(m, plain) {
+  const blocks = m.blocks;
+  let removed = null;
+  for (const [i, blk] of blocks.entries()) {
+    if (blk.op === "same") continue;
+    const s = blockRun(blk, plain);
+    if (s === null) continue;
+    if (m.op !== "edit") return { ...s, after: s.after || (i < blocks.length - 1 ? "\u2026" : "") };
+    if (s.op === "ins") return s;
+    removed ??= s;
+  }
+  return removed;
+}
+function changesOf(d, users = {}) {
+  const out = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+  const plain = plainWith(users);
+  const first = (m) => {
+    if (out.snippet?.op === "ins") return;
+    const s = messageRun(m, plain);
+    if (s !== null && (out.snippet === null || s.op === "ins")) out.snippet = s;
+  };
+  for (const t of d.threads) {
+    const ms = t.messages;
+    if (t.op === "ins" || t.op === "del") {
+      if (t.op === "ins") out.added.push({ slug: t.slug, messages: ms.length });
+      else out.removed.push(t.slug);
+      if (ms.length) first(ms[0]);
+      continue;
+    }
+    for (const e of t.events) {
+      if (e.type === "rename") out.renamed.push({ from: e.from, to: e.to });
+      else if (e.type === "renumber") out.reordered.push(t.slug);
+    }
+    const changed2 = [];
+    for (const m of ms) {
+      const op = m.op === "same" ? m.moved ? "moved" : null : m.op;
+      if (op !== null) changed2.push({ slug: t.slug, index: m.b ?? m.a, op, m });
+    }
+    for (const [i, c] of changed2.entries()) {
+      const pair = changed2.find((o, j) => j !== i && o.index === c.index && (c.op === "del" && o.op === "ins" || c.op === "ins" && o.op === "del"));
+      if (pair !== void 0 && c.op === "del") continue;
+      out.messages.push({ slug: c.slug, index: c.index, op: pair === void 0 ? c.op : "rewrite" });
+      if (c.op !== "moved") first(c.m);
+    }
+  }
+  out.bookkeeping = !out.messages.length && !out.added.length && !out.removed.length && !out.renamed.length && !out.reordered.length;
+  return out;
+}
 
 // src/versions/renames.ts
 var MAX_SCORE = 6e4;
@@ -1084,11 +1215,16 @@ var TOOL_VERBS = [
 ];
 var WORKTREE = "WORKTREE";
 var revLabel = (sha) => sha === WORKTREE ? "uncommitted" : sha.slice(0, 7);
+var HOLDS = {
+  staging: (st) => st === "draft" || st === "ready",
+  prod: (st) => st === "posted"
+};
 function commitKind(subject) {
   const m = /^thrds: ([a-z-]+)/.exec(subject);
   if (m === null) return "edit";
   return TOOL_VERBS.includes(m[1]) ? m[1] : "thrds";
 }
+var SYNC_RE = /^thrds: (push|pull) ([\w-]+)/;
 var THREAD_FILE_RE = /^(\d{2})-([a-zA-Z0-9_-]+)\.md$/;
 function parseThreadFilename(name2) {
   const m = THREAD_FILE_RE.exec(name2);
@@ -1219,6 +1355,11 @@ var Session = class {
   snaps = /* @__PURE__ */ new Map();
   diffs = /* @__PURE__ */ new Map();
   parsed = /* @__PURE__ */ new Map();
+  /** Trees no commit has (`sync`'s comparison bases), by a made-up key. */
+  extra = /* @__PURE__ */ new Map();
+  tree(sha) {
+    return this.extra.get(sha) ?? this.source.tree(sha);
+  }
   /** The commits reachable from `HEAD`, newest first, each with its `kind`. */
   revisions() {
     if (this.revs === null) {
@@ -1237,6 +1378,7 @@ var Session = class {
   resolve(rev) {
     const revs = this.revisions();
     if (rev === WORKTREE && this.bySha.has(rev)) return rev;
+    if (rev === EMPTY_TREE) return rev;
     if (/^[0-9a-f]{4,64}$/.test(rev)) {
       const hits = revs.filter((r) => r.sha.startsWith(rev));
       if (hits.length !== 1) throw new Error(hits.length ? `ambiguous revision: ${rev}` : `not a revision: ${rev}`);
@@ -1274,7 +1416,7 @@ var Session = class {
   }
   /** `thrds.yml` (or legacy `thrds.json`) at commit `sha`; empty when the tree has neither. */
   state(sha) {
-    return sha === EMPTY_TREE ? {} : this.loadState(this.source.tree(sha));
+    return sha === EMPTY_TREE ? {} : this.loadState(this.tree(sha));
   }
   /** `thrds.yml`'s `user_names` at the newest revision: user id → the name Slack shows in a mention (`<@U…>`). A
    * display-only cache, like `channel_names`, that `push` and `pull` only add to, so the newest is the most complete
@@ -1283,6 +1425,15 @@ var Session = class {
     const newest = this.revisions()[0];
     const names = newest === void 0 ? null : get(this.state(newest.sha), "user_names");
     return isDict(names) ? Object.fromEntries(Object.entries(names).filter((e) => typeof e[1] === "string")) : {};
+  }
+  /** The gist mirror's git remote (`thrds.yml`'s `gist_remote`, default `g`, newest revision), or `null` without a
+   * gist. */
+  gistRemote() {
+    const newest = this.revisions()[0];
+    const state = newest === void 0 ? {} : this.state(newest.sha);
+    if (!truthy(get(state, "gist_id"))) return null;
+    const remote = get(state, "gist_remote");
+    return typeof remote === "string" && remote !== "" ? remote : "g";
   }
   /** The session at commit `sha`. */
   snapshot(sha) {
@@ -1294,7 +1445,7 @@ var Session = class {
     return snap;
   }
   buildSnapshot(sha) {
-    const names = this.source.tree(sha);
+    const names = this.tree(sha);
     const state = this.loadState(names);
     const emoji = {};
     const files = Object.keys(names).flatMap((n) => {
@@ -1336,8 +1487,8 @@ var Session = class {
   /** Thread slugs renamed from `a` to `b` (old → new), paired as `git diff -M` pairs files (`renames.ts`). */
   renames(a, b) {
     if (a === EMPTY_TREE) return {};
-    const ta = this.source.tree(a);
-    const tb = this.source.tree(b);
+    const ta = this.tree(a);
+    const tb = this.tree(b);
     const found = {};
     for (const { from, to } of detectRenames(ta, tb, (id) => this.source.blob(id))) {
       const po = parseThreadFilename(from);
@@ -1350,7 +1501,7 @@ var Session = class {
    * first parent. */
   lines(a, b) {
     const from = a ?? this.parent(b);
-    return treeDiff(from === EMPTY_TREE ? {} : this.source.tree(from), this.source.tree(b), (id) => this.source.blob(id));
+    return treeDiff(from === EMPTY_TREE ? {} : this.tree(from), this.tree(b), (id) => this.source.blob(id));
   }
   /** `a` → `b`; `a` `null` is `b`'s first parent (the empty tree for a root commit). */
   diff(a, b, ws = false) {
@@ -1368,9 +1519,92 @@ var Session = class {
     }
     return d;
   }
-  /** `/api/revisions`' `revisions`: each with its `summary` against its first parent. */
+  /**
+   * `/api/revisions`' `revisions`: each with its `summary` against its first parent, and its `changes`: against its
+   * first parent too, but for a `push`, against `since`, the last sync with the same target on its first-parent line
+   * (a `push` or `pull` of it, or an `adopt`; the empty tree for a first push): what the push sent.
+   */
   timeline() {
-    return this.revisions().map((r) => ({ ...r, summary: this.diff(r.parent, r.sha).summary }));
+    const revs = this.revisions();
+    const bySha = new Map(revs.map((r) => [r.sha, r]));
+    const sinceOf = (r) => {
+      const target = r.kind === "push" ? SYNC_RE.exec(r.message)?.[2] : void 0;
+      if (target === void 0) return void 0;
+      for (let o = r.parent === null ? void 0 : bySha.get(r.parent); o !== void 0; o = o.parent === null ? void 0 : bySha.get(o.parent)) {
+        if (o.kind === "adopt" || SYNC_RE.exec(o.message)?.[2] === target) return o.sha;
+      }
+      return EMPTY_TREE;
+    };
+    const users = this.userNames();
+    return revs.map((r) => {
+      const since = sinceOf(r);
+      const d = this.diff(r.parent, r.sha);
+      const changes = changesOf(since === void 0 ? d : this.diff(since, r.sha), users);
+      if (changes.bookkeeping && this.spacingOnly(since ?? r.parent ?? EMPTY_TREE, r.sha)) changes.wsOnly = true;
+      return { ...r, summary: d.summary, changes, ...since === void 0 ? {} : { since } };
+    });
+  }
+  /**
+   * `/api/revisions`' `sync`: how far the gist mirror's branch is behind, and, for `staging` and `prod`, how the
+   * newest version (the working tree's, if it differs) differs from what the remote last showed. A snapshot holds
+   * only thread files, and often isn't in `HEAD`'s history, so each is compared as the newest version's tree with
+   * the snapshot's copy of each thread the remote holds swapped in (or that thread's file removed, when the remote
+   * hasn't got it): its `thrds.yml` pairs the messages as a push would.
+   */
+  sync() {
+    const revs = this.revisions();
+    const remotes = this.source.remotes?.() ?? {};
+    let gist = null;
+    const g = this.gistRemote();
+    if (g !== null) {
+      const mine = (ref2) => ref2.startsWith(`${g}/`);
+      const line = [];
+      for (let r = revs.find((x) => x.sha !== WORKTREE); r !== void 0; r = r.parent === null ? void 0 : this.bySha.get(r.parent)) line.push(r);
+      const ref = revs.flatMap((r) => r.refs).find(mine) ?? Object.keys(remotes).find(mine);
+      if (ref !== void 0) {
+        const at = line.findIndex((r) => r.refs.includes(ref) || r.sha === remotes[ref]?.sha);
+        gist = { ref, behind: at >= 0 ? at : null };
+      }
+    }
+    const out = [];
+    const newest = revs[0];
+    const snap = newest === void 0 ? null : this.snapshot(newest.sha);
+    if (newest !== void 0 && snap.layout === "threads") {
+      const users = this.userNames();
+      for (const name2 of ["staging", "prod"]) {
+        const remote = remotes[name2];
+        const held = snap.threads.filter((t) => HOLDS[name2](t.state));
+        if (remote === void 0 || !held.length) continue;
+        const theirs = this.tree(remote.sha);
+        const bySlug = new Map(
+          Object.keys(theirs).flatMap((n) => {
+            const p = parseThreadFilename(n);
+            return p === null ? [] : [[p[1], n]];
+          })
+        );
+        const base = { ...this.tree(newest.sha) };
+        for (const t of held) {
+          const n = bySlug.get(t.slug);
+          if (n === void 0) delete base[t.file];
+          else base[t.file] = theirs[n];
+        }
+        const key = `${name2}@${remote.sha}:${newest.sha}`;
+        this.extra.set(key, base);
+        const changes = changesOf(this.diff(key, newest.sha), users);
+        if (changes.bookkeeping && this.spacingOnly(key, newest.sha)) changes.wsOnly = true;
+        out.push({ name: name2, sha: remote.sha, time: remote.time, changes });
+      }
+    }
+    return { gist, remotes: out };
+  }
+  /** Whether `a`'s and `b`'s files differ, and only in whitespace: a doubled space, or a trailing one the parser
+   * drops before the diff sees it. */
+  spacingOnly(a, b) {
+    const ta = a === EMPTY_TREE ? {} : this.tree(a);
+    const tb = this.tree(b);
+    const text = (t, f) => t[f] === void 0 ? "" : this.source.blob(t[f]).replace(/\s+/g, "");
+    const differ = [.../* @__PURE__ */ new Set([...Object.keys(ta), ...Object.keys(tb)])].filter((f) => ta[f] !== tb[f]);
+    return differ.length > 0 && differ.every((f) => text(ta, f) === text(tb, f));
   }
   /** `/api/snapshot/<sha>`: the snapshot in the diff's shape, every thread, message and block unchanged. */
   snapshotJson(sha) {
@@ -1539,9 +1773,10 @@ function renderText(d, full = false) {
 }
 
 // src/versions/index.ts
-function memorySource({ revisions, trees, blobs }) {
+function memorySource({ revisions, trees, blobs, remotes = {} }) {
   return {
     revisions: () => revisions,
+    remotes: () => remotes,
     tree: (sha) => {
       const t = trees[sha];
       if (t === void 0) throw new Error(`no tree for ${sha}`);
@@ -1558,8 +1793,10 @@ export {
   DEFAULTS,
   Differ,
   EMPTY_TREE,
+  SNIPPET_CHARS,
   Session,
   WORKTREE,
+  changesOf,
   commitKind,
   detectRenames,
   diffJson,
@@ -1568,6 +1805,7 @@ export {
   memorySource,
   messagePayload,
   messagesJson,
+  parseBlocks,
   planJson,
   renderText,
   revLabel,

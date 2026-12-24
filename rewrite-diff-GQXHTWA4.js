@@ -14,7 +14,7 @@ import {
   strip,
   tableMarkdown,
   truthy
-} from "./chunk-2WULBQ4Z.js";
+} from "./chunk-IXPGJDJP.js";
 import {
   ActionDiff,
   MergeAt
@@ -353,4 +353,4 @@ function RewriteDiff({ action, view, merge, pair, emoji: emoji2 }) {
 export {
   RewriteDiff as default
 };
-//# sourceMappingURL=rewrite-diff-DM2HY44T.js.map
+//# sourceMappingURL=rewrite-diff-GQXHTWA4.js.map

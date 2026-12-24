@@ -86,6 +86,7 @@ declare const THREAD_MODES: ThreadMode[];
  * The version viewer's API (`slck versions`, Python's `thrds.versions` / `thrds.versions_view`): a session's
  * revisions, and semantic diffs between two of them (thread → message → block → word or table cell).
  */
+
 /** A segment's change: unchanged, removed (only in A), or added (only in B). */
 type Op = "eq" | "del" | "ins";
 /** A thread's, message's, block's, row's or cell's change. */
@@ -232,6 +233,8 @@ interface PlanViewProps {
     renderContent?: (content: RewriteContent, side: "old" | "new", action: PlannedAction) => ReactNode | undefined;
     /** A link to each message (e.g. its permalink). */
     messageHref?: (action: PlannedAction) => string | undefined;
+    /** A channel's name (e.g. `#general`), shown in place of its ID (the `thread` view's heads); the ID shows on hover. */
+    channelName?: (id: string) => string | undefined;
     /** Emoji names → unicode or image URLs (the workspace's custom emoji). */
     emoji?: EmojiMap;
     /** Kinds shown at first (default: all but `noop`). */
@@ -249,7 +252,7 @@ interface PlanViewProps {
     /** The `pair` threshold at first (default `PAIR_DEFAULT`). */
     initialPair?: number;
 }
-declare function PlanView({ plan, outcomes, onApply, onCheck, renderContent, messageHref, emoji, initialKinds, unstyled, initialView, initialMode, context, initialMerge, initialPair, }: PlanViewProps): ReactNode;
+declare function PlanView({ plan, outcomes, onApply, onCheck, renderContent, messageHref, channelName, emoji, initialKinds, unstyled, initialView, initialMode, context, initialMerge, initialPair, }: PlanViewProps): ReactNode;
 /** The text change as a line diff. */
 declare function Diff({ from, to }: {
     from: string;

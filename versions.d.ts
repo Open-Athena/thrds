@@ -17,6 +17,8 @@ interface Block {
     url: string;
     alt: string;
 }
+/** `parse_blocks(md)`: cached, since the same message text recurs across commits (don't mutate the result). */
+declare function parseBlocks(md: string): Block[];
 
 /**
  * Alignment and the block, message, thread and snapshot diffs (`thrds.versions`), and `summary`.
@@ -93,6 +95,53 @@ interface Diff {
 /** `summary(d)`: one line for a diff. */
 declare function summary(d: Pick<Diff, "threads" | "layout">): string;
 
+/**
+ * What a diff changed, as a list a reader can scan: each message edited, added, removed or moved (by thread and
+ * position), whole threads added or removed, renames and reorders, and the first change's words. The viewer's rail
+ * titles each revision with it (`specs/done/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
+ * those (state or target only, a layout change, or nothing).
+ */
+
+interface MessageChange {
+    slug: string;
+    /** The message's position, on its newer side (its older for a removal), as the viewer labels it: `[0]` the root. */
+    index: number;
+    /** `rewrite`: removed and added at one place (too changed to pair as an edit). */
+    op: "edit" | "rewrite" | "ins" | "del" | "moved";
+}
+/** The first change's words, plain: added (`ins`) or, when a change only removes, removed (`del`). `before` and
+ * `after` are the unchanged words either side, a few, "…" where there's more of the message. */
+interface Snippet {
+    op: "ins" | "del";
+    before: string;
+    text: string;
+    after: string;
+}
+interface Changes {
+    messages: MessageChange[];
+    /** Threads added whole, with their message counts. */
+    added: {
+        slug: string;
+        messages: number;
+    }[];
+    /** Threads removed whole. */
+    removed: string[];
+    renamed: {
+        from: string;
+        to: string;
+    }[];
+    /** Threads whose number (place in the session) changed. */
+    reordered: string[];
+    snippet: Snippet | null;
+    bookkeeping: boolean;
+    /** Bookkeeping, but not with whitespace counted: the files differ only in spacing. Set by `Session.timeline`. */
+    wsOnly?: boolean;
+}
+/** A snippet's length, in characters, before it's cut at a word. */
+declare const SNIPPET_CHARS = 60;
+/** `d`'s changes; `users` names the ids its mentions carry (`thrds.yml`'s `user_names`). */
+declare function changesOf(d: Pick<Diff, "threads">, users?: Record<string, string>): Changes;
+
 /** The hunks of `a` → `b` (file texts), as `git diff` prints them. */
 declare function hunks(a: string, b: string): string;
 interface FilePatch {
@@ -135,6 +184,33 @@ interface Source {
     tree(sha: string): Record<string, string>;
     /** A blob's contents as text (UTF-8). */
     blob(id: string): string;
+    /** The tracking refs (`refs/remotes/<name>`: `staging`, `prod`, the gist mirror's branch), each's commit and its
+     * time, in or out of `HEAD`'s history; `staging`'s and `prod`'s trees are in `tree`. */
+    remotes?(): Record<string, RemoteRef>;
+}
+interface RemoteRef {
+    sha: string;
+    time: number;
+}
+/** What a tracking remote last showed (`refs/remotes/<name>`) against the newest version. */
+interface RemoteSync {
+    name: "staging" | "prod";
+    sha: string;
+    /** When thrds last saw it change (the snapshot commit's time). */
+    time: number;
+    /** The newest version's changes to the threads the remote holds (drafts for `staging`, posted ones for `prod`)
+     * since then: what a push would send. `bookkeeping` when they match, `wsOnly` too when their files differ in
+     * spacing alone. */
+    changes: Changes;
+}
+interface Sync {
+    /** The gist mirror's branch; `behind`: how many commits on `HEAD`'s first-parent line are newer, `null` when it
+     * isn't on that line. */
+    gist: {
+        ref: string;
+        behind: number | null;
+    } | null;
+    remotes: RemoteSync[];
 }
 /** `commit_kind(subject)`: `init`, `push`, … for a `thrds: <verb>` subject; `thrds` for another `thrds:` one; else
  * `edit`. */
@@ -153,7 +229,10 @@ declare class Session {
     private readonly snaps;
     private readonly diffs;
     private readonly parsed;
+    /** Trees no commit has (`sync`'s comparison bases), by a made-up key. */
+    private readonly extra;
     constructor(source: Source, opts?: SessionOptions);
+    private tree;
     /** The commits reachable from `HEAD`, newest first, each with its `kind`. */
     revisions(): Revision[];
     private revision;
@@ -168,6 +247,9 @@ declare class Session {
      * display-only cache, like `channel_names`, that `push` and `pull` only add to, so the newest is the most complete
      * and serves every revision. */
     userNames(): Record<string, string>;
+    /** The gist mirror's git remote (`thrds.yml`'s `gist_remote`, default `g`, newest revision), or `null` without a
+     * gist. */
+    gistRemote(): string | null;
     /** The session at commit `sha`. */
     snapshot(sha: string): Snapshot;
     private buildSnapshot;
@@ -178,10 +260,27 @@ declare class Session {
     lines(a: string | null, b: string): FilePatch[];
     /** `a` → `b`; `a` `null` is `b`'s first parent (the empty tree for a root commit). */
     diff(a: string | null, b: string, ws?: boolean): Diff;
-    /** `/api/revisions`' `revisions`: each with its `summary` against its first parent. */
+    /**
+     * `/api/revisions`' `revisions`: each with its `summary` against its first parent, and its `changes`: against its
+     * first parent too, but for a `push`, against `since`, the last sync with the same target on its first-parent line
+     * (a `push` or `pull` of it, or an `adopt`; the empty tree for a first push): what the push sent.
+     */
     timeline(): (Revision & {
         summary: string;
+        changes: Changes;
+        since?: string;
     })[];
+    /**
+     * `/api/revisions`' `sync`: how far the gist mirror's branch is behind, and, for `staging` and `prod`, how the
+     * newest version (the working tree's, if it differs) differs from what the remote last showed. A snapshot holds
+     * only thread files, and often isn't in `HEAD`'s history, so each is compared as the newest version's tree with
+     * the snapshot's copy of each thread the remote holds swapped in (or that thread's file removed, when the remote
+     * hasn't got it): its `thrds.yml` pairs the messages as a push would.
+     */
+    sync(): Sync;
+    /** Whether `a`'s and `b`'s files differ, and only in whitespace: a doubled space, or a trailing one the parser
+     * drops before the diff sees it. */
+    spacingOnly(a: string, b: string): boolean;
     /** `/api/snapshot/<sha>`: the snapshot in the diff's shape, every thread, message and block unchanged. */
     snapshotJson(sha: string): Record<string, unknown>;
     private chain;
@@ -241,8 +340,12 @@ declare function planJson(session: Session, plan: RawPlan, opts?: MessagesOption
 declare const revisionsJson: (session: Session) => {
     revisions: (Revision & {
         summary: string;
+        changes: Changes;
+        since?: string;
     })[];
     users: Record<string, string>;
+    gist: string | null;
+    sync: Sync;
 };
 /** `/api/diff?a&b[&ws]`: `a` `null` (or empty) for `b`'s first parent. */
 declare const diffJson: (session: Session, a: string | null, b: string, ws?: boolean) => Diff;
@@ -315,7 +418,9 @@ interface RawHistory {
     revisions: RawRevision[];
     trees: Record<string, Record<string, string>>;
     blobs: Record<string, string>;
+    /** `Source.remotes`: the tracking refs; `staging`'s and `prod`'s trees are in `trees`. */
+    remotes?: Record<string, RemoteRef>;
 }
-declare function memorySource({ revisions, trees, blobs }: RawHistory): Source;
+declare function memorySource({ revisions, trees, blobs, remotes }: RawHistory): Source;
 
-export { DEFAULTS, type Diff, Differ, EMPTY_TREE, type FilePatch, type Message, type MessagesOptions, type PayloadOptions, type RawHistory, type RawPlan, type RawPlanAction, type RawRevision, type Rename, type Revision, Session, type SessionOptions, type SnapThread, type Snapshot, type Source, type Thresholds, WORKTREE, commitKind, detectRenames, diffJson, hunks, linesJson, memorySource, messagePayload, messagesJson, planJson, renderText, revLabel, revisionsJson, segsText, summary, treeDiff };
+export { type Changes, DEFAULTS, type Diff, Differ, EMPTY_TREE, type FilePatch, type Message, type MessageChange, type MessagesOptions, type PayloadOptions, type RawHistory, type RawPlan, type RawPlanAction, type RawRevision, type RemoteRef, type RemoteSync, type Rename, type Revision, SNIPPET_CHARS, Session, type SessionOptions, type SnapThread, type Snapshot, type Snippet, type Source, type Sync, type Thresholds, WORKTREE, changesOf, commitKind, detectRenames, diffJson, hunks, linesJson, memorySource, messagePayload, messagesJson, parseBlocks, planJson, renderText, revLabel, revisionsJson, segsText, summary, treeDiff };

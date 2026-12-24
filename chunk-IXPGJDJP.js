@@ -1174,6 +1174,17 @@ function merge(segs) {
   return out;
 }
 var all = (op, toks) => merge(toks.map(([el]) => ({ op, ...el })));
+function word([el]) {
+  if (el.type !== "text" || el.prefix) return null;
+  const w = rstrip(el.text, " 	");
+  return w === "" ? null : w;
+}
+var sameWord = (x, y) => word(x) !== null && word(x) === word(y) && eq(x[0].style ?? null, y[0].style ?? null);
+function wordKept(x, y) {
+  const w = word(y);
+  const [xs, ys] = [x[0].text.slice(w.length), y[0].text.slice(w.length)];
+  return [{ op: "eq", ...y[0], text: w }, ...xs ? [{ op: "del", ...x[0], text: xs }] : [], ...ys ? [{ op: "ins", ...y[0], text: ys }] : []];
+}
 function inlineDiff(a, b) {
   const sm = new SequenceMatcher(
     a.map(([, k]) => k),
@@ -1198,8 +1209,15 @@ function inlineDiff(a, b) {
   for (const [tag, i1, i2, j1, j2] of merged) {
     if (tag === "equal") segs.push(...b.slice(j1, j2).map(([el]) => ({ op: "eq", ...el })));
     else {
-      segs.push(...a.slice(i1, i2).map(([el]) => ({ op: "del", ...el })));
-      segs.push(...b.slice(j1, j2).map(([el]) => ({ op: "ins", ...el })));
+      let [p, q, r, t] = [i1, i2, j1, j2];
+      const head = [];
+      const tail = [];
+      for (; p < q && r < t && sameWord(a[p], b[r]); p++, r++) head.push(...wordKept(a[p], b[r]));
+      for (; p < q && r < t && sameWord(a[q - 1], b[t - 1]); q--, t--) tail.unshift(...wordKept(a[q - 1], b[t - 1]));
+      segs.push(...head);
+      segs.push(...a.slice(p, q).map(([el]) => ({ op: "del", ...el })));
+      segs.push(...b.slice(r, t).map(([el]) => ({ op: "ins", ...el })));
+      segs.push(...tail);
     }
   }
   return merge(segs);
@@ -1298,4 +1316,4 @@ export {
   Differ,
   summary
 };
-//# sourceMappingURL=chunk-2WULBQ4Z.js.map
+//# sourceMappingURL=chunk-IXPGJDJP.js.map

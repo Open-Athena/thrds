@@ -35,7 +35,7 @@ import { Suspense as Suspense2, useMemo, useState as useState2 } from "react";
 
 // src/plan-view/lazy-diff.ts
 import { lazy } from "react";
-var RewriteDiff = lazy(() => import("./rewrite-diff-DM2HY44T.js"));
+var RewriteDiff = lazy(() => import("./rewrite-diff-GQXHTWA4.js"));
 
 // src/plan-view/order.ts
 var TS = /^(\d+)\.(\d+)$/;
@@ -366,7 +366,7 @@ function tsTime(ts) {
 }
 var nameOf = (d) => d.content.sender.username ?? d.item.context?.name ?? "App";
 var iconOf = (c) => c.sender.icon_url ?? c.sender.icon_emoji;
-function PlanThreadView({ thread, mode, focused, state, emoji, merge, pair, renderContent }) {
+function PlanThreadView({ thread, mode, focused, state, emoji, merge, pair, renderContent, channelName }) {
   const [open, setOpen] = useState(() => /* @__PURE__ */ new Set());
   const all = thread.items.map((i) => drawn(i, mode, focused)).filter((d) => d !== null);
   const isOp = (d) => thread.root !== null && (d.item.action ?? d.item.context).ts === thread.root;
@@ -386,13 +386,17 @@ function PlanThreadView({ thread, mode, focused, state, emoji, merge, pair, rend
     else shown.push(...replies.slice(i, j));
     i = j;
   }
+  const name = channelName?.(thread.channel);
   const message = (d, key) => /* @__PURE__ */ jsx(ThreadMessage, { d, mode, state, emoji, merge, pair, renderContent }, key);
   return /* @__PURE__ */ jsxs("div", { className: "tvs-pane tpv-thread", children: [
     /* @__PURE__ */ jsxs("div", { className: "tvs-head", children: [
       /* @__PURE__ */ jsx("span", { className: "tvs-title", children: thread.root === null ? "Channel" : "Thread" }),
       /* @__PURE__ */ jsxs("span", { className: "tvs-channel", children: [
-        thread.channel,
-        thread.root !== null && op === void 0 && ` \xB7 replies to ${thread.root}`
+        name === void 0 ? thread.channel : /* @__PURE__ */ jsx(Tip, { tip: thread.channel, children: name }),
+        thread.root !== null && op === void 0 && /* @__PURE__ */ jsxs(Fragment, { children: [
+          " \xB7 replies to a message from ",
+          /* @__PURE__ */ jsx(Tip, { tip: thread.root, children: tsTime(thread.root) })
+        ] })
       ] })
     ] }),
     /* @__PURE__ */ jsxs("div", { className: "tvs-body", children: [
@@ -500,6 +504,7 @@ function PlanView({
   onCheck,
   renderContent,
   messageHref,
+  channelName,
   emoji,
   initialKinds = DEFAULT_KINDS,
   unstyled = false,
@@ -656,7 +661,8 @@ function PlanView({
         emoji,
         merge: mergeAt(merge),
         pair: Number(pair) / 100,
-        renderContent
+        renderContent,
+        channelName
       },
       `${t.channel}:${t.root ?? (t.items[0].action ?? t.items[0].context).ts}`
     )) }) : /* @__PURE__ */ jsx2("ol", { className: "tpv-actions-list", children: shown.map((a) => /* @__PURE__ */ jsx2(
