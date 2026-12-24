@@ -14,7 +14,7 @@ import type { EmojiMap } from "./slack.js";
 export interface RewriteDiffProps {
   action: PlannedAction;
   view: DiffView;
-  /** `MergeAt`: an edited line at least this similar draws as one line (`compact`); `Infinity`: never. */
+  /** `MergeAt`: an edited line at least this similar draws as one line (`compact`, `inline`); `Infinity`: never. */
   merge: number;
   /** The engine's `pair` threshold. */
   pair: number;

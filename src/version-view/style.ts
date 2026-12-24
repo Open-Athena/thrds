@@ -101,53 +101,12 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
 .tvx-card[data-op="edit"][data-side="a"], .tvs-msg[data-op="edit"][data-side="a"] { box-shadow: inset 3px 0 0 var(--tpv-del-fg); }
 .tvs-msg[data-removed="true"] { opacity: 0.5; }
 .tvs-msg[data-removed="true"] .tvs-text { text-decoration: line-through; text-decoration-color: var(--tpv-del-fg); }
-/* Slack's thread pane: Lato 15px, 36px rounded-square avatars, a "N replies" rule, its light and dark themes. */
-.tpv { --tvx-edit: #b07d00; --tvs-bg: #ffffff; --tvs-fg: #1d1c1d; --tvs-muted: #616061; --tvs-border: #e2e2e2; --tvs-link: #1264a3; --tvs-hover: #f8f8f8; --tvs-code-fg: #e01e5a; --tvs-code-bg: rgba(29, 28, 29, 0.04); --tvs-code-border: rgba(29, 28, 29, 0.13); --tvs-quote: #dddddd; --tvs-mention-bg: rgba(29, 155, 209, 0.1); --tvs-mention-fg: #1264a3; }
+.tpv { --tvx-edit: #b07d00; }
 @media (prefers-color-scheme: dark) {
-  .tpv { --tvx-edit: #e0b23a; --tvs-bg: #1a1d21; --tvs-fg: #d1d2d3; --tvs-muted: #ababad; --tvs-border: #35373b; --tvs-link: #1d9bd1; --tvs-hover: #222529; --tvs-code-fg: #e8912d; --tvs-code-bg: rgba(232, 232, 232, 0.04); --tvs-code-border: rgba(232, 232, 232, 0.13); --tvs-quote: #545454; --tvs-mention-bg: rgba(29, 155, 209, 0.1); --tvs-mention-fg: #1d9bd1; }
+  .tpv { --tvx-edit: #e0b23a; }
 }
 .tvs-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 10px; }
-.tvs-pane { font-family: Lato, "Slack-Lato", "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif; font-size: 15px; line-height: 1.46668; background: var(--tvs-bg); color: var(--tvs-fg); max-width: 720px; margin: 10px auto; border: 1px solid var(--tvs-border); border-radius: 8px; overflow: hidden; }
 .tvs-split .tvs-pane { margin: 0; max-width: none; }
-.tvs-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--tvs-border); }
-.tvs-title { font-size: 18px; font-weight: 900; }
-.tvs-channel { font-size: 13px; color: var(--tvs-muted); }
-.tvs-body { padding: 8px 0 12px; }
-.tvs-msg { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 8px; padding: 8px 20px; }
-.tvs-msg:hover { background: var(--tvs-hover); }
-.tvs-grouped { padding-top: 1px; padding-bottom: 1px; }
-.tvs-gutter { min-width: 0; }
-.tvs-avatar { display: inline-flex; width: 36px; height: 36px; border-radius: 6px; object-fit: cover; align-items: center; justify-content: center; }
-.tvs-avatar-initial { color: #ffffff; font-weight: 900; font-size: 18px; }
-.tvs-avatar-emoji { font-size: 24px; background: var(--tvs-hover); }
-.tvs-avatar-emoji img.tpv-emoji { width: 28px; height: 28px; }
-.tvs-gutter-time { display: none; text-align: right; font-size: 11px; line-height: 22px; white-space: nowrap; }
-.tvs-msg:hover .tvs-gutter-time { display: block; }
-.tvs-index { font-size: 11px; color: var(--tvs-muted); font-variant-numeric: tabular-nums; }
-.tvs-gutter .tvs-index { display: block; text-align: right; line-height: 22px; }
-.tvs-msg:hover .tvs-gutter .tvs-index:has(+ .tvs-gutter-time) { display: none; }
-.tvs-meta { display: flex; align-items: baseline; gap: 6px; line-height: 1.38; }
-.tvs-name { font-weight: 900; }
-.tvs-time { font-size: 12px; color: var(--tvs-muted); }
-.tvs-content { min-width: 0; }
-.tvs-text { overflow-wrap: anywhere; }
-.tvs-text a { color: var(--tvs-link); text-decoration: none; }
-.tvs-text a:hover { text-decoration: underline; }
-.tvs-text code { color: var(--tvs-code-fg); background: var(--tvs-code-bg); border: 1px solid var(--tvs-code-border); border-radius: 3px; padding: 2px 3px 1px; font: 12px Monaco, Menlo, Consolas, "Courier New", monospace; }
-.tvs-text pre { background: var(--tvs-code-bg); border: 1px solid var(--tvs-code-border); border-radius: 4px; padding: 8px; margin: 4px 0; font: 12px/1.5 Monaco, Menlo, Consolas, "Courier New", monospace; white-space: pre-wrap; }
-.tvs-text pre code { border: none; background: none; padding: 0; color: inherit; }
-.tvs-text blockquote { border-left: 4px solid var(--tvs-quote); margin: 4px 0; padding: 0 0 0 12px; }
-.tvs-text ul, .tvs-text ol { margin: 0; padding-left: 28px; }
-.tvs-text .tpv-mention { background: var(--tvs-mention-bg); color: var(--tvs-mention-fg); border-radius: 3px; padding: 0 2px; }
-.tvs-text table { border-collapse: collapse; margin: 4px 0; }
-.tvs-text th, .tvs-text td { border: 1px solid var(--tvs-border); padding: 4px 8px; text-align: left; }
-/* Reactions: the session's own (its reactions line), so each is 1 and drawn as Slack draws yours: blue. */
-.tvs-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.tvs-reaction { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 12px; font-size: 12px; background: var(--tvs-mention-bg); border: 1px solid var(--tvs-link); color: var(--tvs-link); }
-.tvs-reaction img.tpv-emoji { width: 16px; height: 16px; }
-.tvs-reaction-count { font-weight: 700; }
-.tvs-divider { display: flex; align-items: center; gap: 12px; padding: 6px 20px; font-size: 13px; color: var(--tvs-muted); }
-.tvs-divider::after { content: ""; flex: 1; border-top: 1px solid var(--tvs-border); }
 /* Phones: Slack's mobile thread view has no pane frame; the rail is a drawer. */
 .tvv-drawer-btn { display: none; }
 @media (max-width: 760px) {
@@ -158,7 +117,5 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
   .tvv-history { position: fixed; inset: 0; z-index: 15; }
   .tvv-main { padding: 8px 8px 40px; }
   .tvs-split, .tvx-row, .tvv-split-row { grid-template-columns: minmax(0, 1fr); }
-  .tvs-pane { border-radius: 0; border-left: none; border-right: none; margin: 0; max-width: none; }
-  .tvs-msg { padding: 8px 12px; }
 }
 `;

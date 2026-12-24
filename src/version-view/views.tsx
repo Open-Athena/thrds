@@ -11,7 +11,7 @@
  */
 import type { ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
-import { BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
+import { Avatar, BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
 import { revLabel } from "../versions/index.js";
 import { msgLabel, ThreadHead, Tip } from "./render.js";
 import type { ItemOp, Messages, SnapMessage, SnapThread, SnapshotDiff, ThreadDiff, View } from "./types.js";
@@ -77,25 +77,6 @@ export function localize(blocks: Record<string, unknown>[], sha: string, blob: B
     const url = b["image_url"];
     return (b["type"] === "image" && typeof url === "string" && !/^https?:\/\//.test(url) ? { ...b, image_url: blob(sha, url) } : b) as Block;
   });
-}
-
-const HUES = [210, 340, 30, 140, 270, 0, 180, 50];
-
-function Avatar({ name, icon, emoji }: { name: string; icon: string | null; emoji: EmojiMap }): ReactNode {
-  if (icon !== null && /^https?:\/\//.test(icon)) return <img className="tvs-avatar" src={icon} alt="" />;
-  if (icon !== null) {
-    return (
-      <span className="tvs-avatar tvs-avatar-emoji">
-        <Emoji name={icon.replace(/^:|:$/g, "")} emoji={emoji} />
-      </span>
-    );
-  }
-  const hue = HUES[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % HUES.length];
-  return (
-    <span className="tvs-avatar tvs-avatar-initial" style={{ background: `hsl(${hue} 45% 42%)` }} aria-hidden>
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
 }
 
 /** A message's body as Slack draws it: its payload's blocks, else its text; the Markdown, raw, without a payload. */

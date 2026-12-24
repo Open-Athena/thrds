@@ -334,10 +334,19 @@ export function MessageView({
           </button>
         )}
       </div>
+      <DiffBlocks m={m} side={side} emoji={emoji} src={src} />
+    </div>
+  );
+}
+
+/** A message diff's blocks, without its head (for drawing inside a message's own chrome, as `PlanView`'s thread does). */
+export function DiffBlocks({ m, side, emoji, src }: RenderProps & { m: MessageDiff }): ReactNode {
+  return (
+    <>
       {m.blocks.map((b, i) => (
         <BlockDiffView key={i} block={b} side={side} emoji={emoji} src={src} />
       ))}
-    </div>
+    </>
   );
 }
 

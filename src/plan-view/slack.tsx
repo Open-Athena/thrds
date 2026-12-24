@@ -102,7 +102,7 @@ export function Emoji({ name, emoji }: { name: string; emoji?: EmojiMap }): Reac
 
 // Order matters: code spans first (no formatting inside), then <…> links, emoji, and the three wrapping styles.
 const INLINE =
-  /(`[^`\n]+`)|<([^>|\n]+)(?:\|([^>\n]+))?>|:([a-z0-9_+'-]+):|(?<![\w*])\*([^*\n]+)\*(?![\w*])|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<![\w~])~([^~\n]+)~(?![\w~])/g;
+  /(`[^`\n]+`)|<([^<>|\s][^<>|\n]*)(?:\|([^<>\n]+))?>|:([a-z0-9_+'-]+):|(?<![\w*])\*([^*\n]+)\*(?![\w*])|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<![\w~])~([^~\n]+)~(?![\w~])/g;
 
 /** A usergroup mention without its label. A doc keeps only the group's id (`rich_text` carries no handle, and
  * `usergroups.list` needs a scope sessions lack), and an id reads as noise where Slack shows `@handle`. */
@@ -399,9 +399,9 @@ export function BlockView({ block, emoji }: { block: Block; emoji?: EmojiMap }):
   }
 }
 
-/** The message as Slack would show it: its blocks when it has any, else its text; then its attached files. */
+/** The message as Slack would show it: its sender when the app overrides it, then its body (`SlackBody`). */
 export function SlackMessage({ content, emoji }: { content: RewriteContent; emoji?: EmojiMap }): ReactNode {
-  const { blocks, text, sender, files } = content;
+  const { sender } = content;
   return (
     <div className="tpv-message">
       {(sender.username !== null || sender.icon_emoji !== null || sender.icon_url !== null) && (
@@ -414,6 +414,16 @@ export function SlackMessage({ content, emoji }: { content: RewriteContent; emoj
           <b>{sender.username ?? "the app"}</b>
         </div>
       )}
+      <SlackBody content={content} emoji={emoji} />
+    </div>
+  );
+}
+
+/** A message's body: its blocks when it has any, else its text; then its attached files. */
+export function SlackBody({ content, emoji }: { content: RewriteContent; emoji?: EmojiMap }): ReactNode {
+  const { blocks, text, files } = content;
+  return (
+    <>
       {blocks !== null && blocks.length > 0 ? (
         blocks.map((b, i) => <BlockView key={i} block={b} emoji={emoji} />)
       ) : (
@@ -428,6 +438,27 @@ export function SlackMessage({ content, emoji }: { content: RewriteContent; emoj
           ))}
         </div>
       )}
-    </div>
+    </>
+  );
+}
+
+const HUES = [210, 340, 30, 140, 270, 0, 180, 50];
+
+/** A sender's avatar as Slack's thread pane draws it: its icon (an image URL or an emoji name), else its initial on a
+ *  color picked from its name. */
+export function Avatar({ name, icon, emoji }: { name: string; icon: string | null; emoji?: EmojiMap }): ReactNode {
+  if (icon !== null && /^https?:\/\//.test(icon)) return <img className="tvs-avatar" src={icon} alt="" />;
+  if (icon !== null) {
+    return (
+      <span className="tvs-avatar tvs-avatar-emoji">
+        <Emoji name={icon.replace(/^:|:$/g, "")} emoji={emoji} />
+      </span>
+    );
+  }
+  const hue = HUES[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % HUES.length];
+  return (
+    <span className="tvs-avatar tvs-avatar-initial" style={{ background: `hsl(${hue} 45% 42%)` }} aria-hidden>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   );
 }

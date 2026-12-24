@@ -1,15 +1,21 @@
 /**
  * `PlanView`: review a bulk-rewrite plan (`@open-athena/thrds/plan-view`).
  *
- * Lists the plan's actions with kind filters and a text filter. An `edit` or `repost` shows its change as the version
- * viewer shows a message's versions (`slack`: both sides, changes marked on each; `compact`: one message, marked
- * inline; `lines`: a line diff of the raw text), with the viewer's `merge` and `pair` thresholds; the versions engine
- * that diffs them loads lazily. A `post` shows only the new message, a `delete` only the old one, struck. The writes you select go to `onApply` (and `onCheck`, a dry run), in `applyOrder`
- * (deletes last). An `atomic` plan is applied whole: no per-row selection. The app's backend runs the apply (`rewriteHandler` in a Worker, or Python
- * `thrds.rewrite.apply`), so the view works behind the app's own auth; `postRewrite` posts a selection to it in
- * batches. Outcomes passed back show on each row.
+ * Shows the plan's messages in Slack's order (each thread's first message, then its replies), with kind filters and a
+ * text filter, in one of three views:
+ * - `thread` (the default): each thread as Slack's thread pane draws it, every changed message once, with its change
+ *   marked in place (or the thread as it is `now`, or as `planned`); unchanged and filtered-out messages, and the
+ *   `context` the app passes, draw dimmed around them (`./thread.tsx`).
+ * - `compact`: the actions alone, an `edit` or `repost` as one message with its change marked inline.
+ * - `lines`: a line diff of each one's raw text.
+ *
+ * Changes are diffed as the version viewer diffs a message's versions, with its `merge` and `pair` thresholds; the
+ * versions engine loads lazily. The writes you select go to `onApply` (and `onCheck`, a dry run), in `applyOrder`
+ * (deletes last). An `atomic` plan is applied whole: no per-row selection. The app's backend runs the apply
+ * (`rewriteHandler` in a Worker, or Python `thrds.rewrite.apply`), so the view works behind the app's own auth;
+ * `postRewrite` posts a selection to it in batches. Outcomes passed back show on each message.
  */
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import {
   applyOrder,
   describeSender,
@@ -26,22 +32,23 @@ import {
   type RewritePlan,
 } from "../rewrite.js";
 import { Tip } from "../version-view/render.js";
-import type { DiffView } from "./diff.js";
+import { RewriteDiff } from "./lazy-diff.js";
+import { planThreads, slackOrder, type ContextMessage } from "./order.js";
 import { SlackMessage, type EmojiMap } from "./slack.js";
 import { PLAN_VIEW_CSS } from "./style.js";
+import { PlanThreadView, sameFiles, THREAD_MODES, type ThreadMode } from "./thread.js";
 import { MERGE_DEFAULT, MERGE_TIP, MERGES, mergeAt, PAIR_DEFAULT, PAIR_TIP, PAIRS, pct } from "./thresholds.js";
-
-/** The engine and the diff drawing, loaded once a diff is shown. */
-const RewriteDiff = lazy(() => import("./rewrite-diff.js"));
 
 export { BlockView, COMMON_EMOJI, Emoji, inline, MentionNames, Mrkdwn, SlackMessage, type EmojiMap, type RenderOptions, type UserNames } from "./slack.js";
 export { ActionDiff, type ActionDiffProps, type DiffView } from "./diff.js";
+export { planThreads, slackOrder, tsCompare, type ContextMessage, type PlanThread, type ThreadItem } from "./order.js";
 export { PLAN_VIEW_CSS } from "./style.js";
+export { THREAD_MODES, type ThreadMode } from "./thread.js";
 export { MERGE_DEFAULT, PAIR_DEFAULT } from "./thresholds.js";
 
-/** How an `edit` or `repost` shows its change. */
-export type PlanDiffView = DiffView | "lines";
-const VIEWS: PlanDiffView[] = ["slack", "compact", "lines"];
+/** How the plan shows. */
+export type PlanDiffView = "thread" | "compact" | "lines";
+const VIEWS: PlanDiffView[] = ["thread", "compact", "lines"];
 
 export interface PlanViewProps {
   plan: RewritePlan;
@@ -51,8 +58,9 @@ export interface PlanViewProps {
   onApply?: (selected: PlannedAction[]) => void | Promise<void>;
   /** Dry-run the selected actions: each is checked against its message, nothing is written. */
   onCheck?: (selected: PlannedAction[]) => void | Promise<void>;
-  /** The app's own rendering of a message (e.g. a card for one message kind); `undefined` falls back to Slack's. In
-   * the `slack` view, an edit either side of which the app renders shows both sides its way, unmarked. */
+  /** The app's own rendering of a message (e.g. a card for one message kind); `undefined` falls back to Slack's. An
+   * edit either side of which the app renders shows both sides its way, unmarked (`thread`: the planned side, the
+   * other folded under "now"). */
   renderContent?: (content: RewriteContent, side: "old" | "new", action: PlannedAction) => ReactNode | undefined;
   /** A link to each message (e.g. its permalink). */
   messageHref?: (action: PlannedAction) => string | undefined;
@@ -62,8 +70,12 @@ export interface PlanViewProps {
   initialKinds?: RewriteKind[];
   /** Leave out the bundled stylesheet (the app styles the `tpv-` classes itself). */
   unstyled?: boolean;
-  /** How an edit or repost shows at first (default `slack`). */
+  /** The view at first (default `thread`). */
   initialView?: PlanDiffView;
+  /** The `thread` view's mode at first (default `marked`). */
+  initialMode?: ThreadMode;
+  /** The threads' other messages, drawn around the plan's in the `thread` view, as context. */
+  context?: ContextMessage[];
   /** The `merge` threshold at first (default `MERGE_DEFAULT`; `Infinity`: never). */
   initialMerge?: number;
   /** The `pair` threshold at first (default `PAIR_DEFAULT`). */
@@ -91,7 +103,9 @@ export function PlanView({
   emoji,
   initialKinds = DEFAULT_KINDS,
   unstyled = false,
-  initialView = "slack",
+  initialView = "thread",
+  initialMode = "marked",
+  context,
   initialMerge = MERGE_DEFAULT,
   initialPair = PAIR_DEFAULT,
 }: PlanViewProps): ReactNode {
@@ -103,11 +117,17 @@ export function PlanView({
   const [busy, setBusy] = useState<"check" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<PlanDiffView>(initialView);
+  const [mode, setMode] = useState<ThreadMode>(initialMode);
   const [merge, setMerge] = useState(pct(initialMerge));
   const [pair, setPair] = useState(pct(initialPair));
 
   const atomic = plan.atomic === true;
-  const shown = plan.actions.filter((a) => kinds.has(a.kind) && matches(a, query));
+  const ordered = useMemo(() => slackOrder(plan.actions), [plan]);
+  const threads = useMemo(() => planThreads(plan.actions, context), [plan, context]);
+  const focused = (a: PlannedAction) => kinds.has(a.kind) && matches(a, query);
+  const shown = ordered.filter(focused);
+  const shownThreads = threads.filter((t) => t.items.some((i) => i.action !== undefined && focused(i.action)));
+  const diffs = view === "compact" || (view === "thread" && mode === "marked");
   const shownWrites = shown.filter(writes);
   const allWrites = plan.actions.filter(writes);
   const chosen = applyOrder(atomic ? allWrites : allWrites.filter((a) => selected.has(a.ts)));
@@ -177,17 +197,26 @@ export function PlanView({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <span className="tpv-views" role="group" aria-label="How an edit shows">
+        <span className="tpv-views" role="group" aria-label="View">
           {VIEWS.map((v) => (
             <button key={v} type="button" className="tpv-chip" aria-pressed={view === v} onClick={() => setView(v)}>
               {v}
             </button>
           ))}
         </span>
+        {view === "thread" && (
+          <span className="tpv-views" role="group" aria-label="Show the thread">
+            {THREAD_MODES.map((m) => (
+              <button key={m} type="button" className="tpv-chip" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                {m}
+              </button>
+            ))}
+          </span>
+        )}
         <Tip tip={MERGE_TIP}>
           <label className="tpv-threshold">
             merge ≥{" "}
-            <select value={merge} disabled={view !== "compact"} onChange={(e) => setMerge(e.target.value)}>
+            <select value={merge} disabled={!diffs} onChange={(e) => setMerge(e.target.value)}>
               {MERGES.map((x) => (
                 <option key={x} value={x}>
                   {x === "never" ? "never" : `${x}%`}
@@ -199,7 +228,7 @@ export function PlanView({
         <Tip tip={PAIR_TIP}>
           <label className="tpv-threshold">
             pair ≥{" "}
-            <select value={pair} disabled={view === "lines"} onChange={(e) => setPair(e.target.value)}>
+            <select value={pair} disabled={!diffs} onChange={(e) => setPair(e.target.value)}>
               {PAIRS.map((x) => (
                 <option key={x} value={x}>{`${x}%`}</option>
               ))}
@@ -252,6 +281,28 @@ export function PlanView({
       {error !== null && <div className="tpv-error">{error}</div>}
       {shown.length === 0 ? (
         <div className="tpv-empty">No actions match.</div>
+      ) : view === "thread" ? (
+        <div className="tpv-threads">
+          {shownThreads.map((t) => (
+            <PlanThreadView
+              key={`${t.channel}:${t.root ?? (t.items[0]!.action ?? t.items[0]!.context!).ts}`}
+              thread={t}
+              mode={mode}
+              focused={focused}
+              state={(a) => ({
+                selectable: interactive && !atomic && writes(a),
+                selected: selected.has(a.ts),
+                onToggle: () => toggle(a.ts),
+                outcome: outcomes[a.ts],
+                href: messageHref?.(a),
+              })}
+              emoji={emoji}
+              merge={mergeAt(merge)}
+              pair={Number(pair) / 100}
+              renderContent={renderContent}
+            />
+          ))}
+        </div>
       ) : (
         <ol className="tpv-actions-list">
           {shown.map((a) => (
@@ -285,12 +336,10 @@ interface ActionRowProps {
   renderContent: PlanViewProps["renderContent"];
   href: string | undefined;
   emoji: EmojiMap | undefined;
-  view: PlanDiffView;
+  view: "compact" | "lines";
   merge: number;
   pair: number;
 }
-
-const sameFiles = (a: RewriteContent, b: RewriteContent): boolean => a.files.length === b.files.length && a.files.every((f, i) => f === b.files[i]);
 
 function ActionRow({ action: a, outcome, selectable, selected, onToggle, renderContent, href, emoji, view, merge, pair }: ActionRowProps): ReactNode {
   const render = (c: RewriteContent, side: "old" | "new") => renderContent?.(c, side, a) ?? <SlackMessage content={c} emoji={emoji} />;
@@ -332,9 +381,9 @@ function ActionRow({ action: a, outcome, selectable, selected, onToggle, renderC
         <div className="tpv-single">{render(a.old, "old")}</div>
       ) : view === "lines" ? (
         <Diff from={a.old.text} to={a.new.text} />
-      ) : view === "compact" || (renderContent?.(a.old, "old", a) === undefined && renderContent?.(a.new, "new", a) === undefined) ? (
+      ) : renderContent?.(a.old, "old", a) === undefined && renderContent?.(a.new, "new", a) === undefined ? (
         <Suspense fallback={<div className="tpv-muted">Diffing…</div>}>
-          <RewriteDiff action={a} view={view} merge={merge} pair={pair} emoji={emoji} />
+          <RewriteDiff action={a} view="compact" merge={merge} pair={pair} emoji={emoji} />
         </Suspense>
       ) : (
         <div className="tpv-sides">
