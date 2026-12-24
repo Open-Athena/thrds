@@ -1,5 +1,5 @@
 /**
- * The version viewer's rail: the session's versions, newest first, each said in words (`specs/viewer-rail-legibility.md`):
+ * The version viewer's rail: the session's versions, newest first, each said in words (`specs/done/viewer-rail-legibility.md`):
  * a badge for what happened (sent to Slack, pulled from it, a local edit, …), its time, a title (the action and what
  * changed: "Sent to staging: [1] edited, [3] added"), the commit's own subject when someone wrote one, and the first
  * change's words. Bookkeeping versions (no message changed) hide until shown. Every badge says what it means on hover.

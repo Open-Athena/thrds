@@ -1,7 +1,7 @@
 /**
  * What a diff changed, as a list a reader can scan: each message edited, added, removed or moved (by thread and
  * position), whole threads added or removed, renames and reorders, and the first change's words. The viewer's rail
- * titles each revision with it (`specs/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
+ * titles each revision with it (`specs/done/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
  * those (state or target only, a layout change, or nothing).
  */
 import type { Diff } from "./diff.js";
