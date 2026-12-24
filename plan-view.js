@@ -81,10 +81,11 @@ function Emoji({ name, emoji }) {
     name,
     ":"
   ] });
-  if (/^https?:\/\//.test(v)) return /* @__PURE__ */ jsx("img", { className: "tpv-emoji", src: v, alt: `:${name}:`, title: `:${name}:` });
+  if (/^(https?:\/\/|\/)/.test(v)) return /* @__PURE__ */ jsx("img", { className: "tpv-emoji", src: v, alt: `:${name}:`, title: `:${name}:` });
   return /* @__PURE__ */ jsx("span", { className: "tpv-emoji", title: `:${name}:`, children: v });
 }
 var INLINE = /(`[^`\n]+`)|<([^>|\n]+)(?:\|([^>\n]+))?>|:([a-z0-9_+'-]+):|(?<![\w*])\*([^*\n]+)\*(?![\w*])|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<![\w~])~([^~\n]+)~(?![\w~])/g;
+var GROUP = "@group";
 function linkTarget(target, label, key) {
   if (target.startsWith("@")) return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
     "@",
@@ -96,7 +97,7 @@ function linkTarget(target, label, key) {
   ] }, key);
   if (target.startsWith("!")) {
     const name = target.slice(1).split("^")[0];
-    return /* @__PURE__ */ jsx("span", { className: "tpv-mention", children: label ?? `@${name}` }, key);
+    return /* @__PURE__ */ jsx("span", { className: "tpv-mention", children: label ?? (name === "subteam" ? GROUP : `@${name}`) }, key);
   }
   return /* @__PURE__ */ jsx("a", { href: decode(target), target: "_blank", rel: "noreferrer", children: decode(label ?? target) }, key);
 }
@@ -196,10 +197,7 @@ function RichInline({ e, emoji }) {
         str(e["channel_id"])
       ] });
     case "usergroup":
-      return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
-        "@",
-        str(e["usergroup_id"])
-      ] });
+      return /* @__PURE__ */ jsx("span", { className: "tpv-mention", children: GROUP });
     case "broadcast":
       return /* @__PURE__ */ jsxs("span", { className: "tpv-mention", children: [
         "@",
@@ -218,14 +216,18 @@ function RichInline({ e, emoji }) {
 function RichSection({ s, emoji }) {
   return /* @__PURE__ */ jsx(Fragment, { children: arr(s["elements"]).map((e, i) => /* @__PURE__ */ jsx(RichInline, { e, emoji }, i)) });
 }
+var LIST_STYLES = ["disc", "circle", "square"];
 function RichText({ b, emoji }) {
   return /* @__PURE__ */ jsx("div", { className: "tpv-mrkdwn", children: arr(b["elements"]).map((el, i) => {
     switch (el["type"]) {
       case "rich_text_section":
         return /* @__PURE__ */ jsx("span", { className: "tpv-pre-wrap", children: /* @__PURE__ */ jsx(RichSection, { s: el, emoji }) }, i);
       case "rich_text_list": {
+        const indent = typeof el["indent"] === "number" ? el["indent"] : 0;
+        const offset = typeof el["offset"] === "number" ? el["offset"] : 0;
+        const style = indent ? { marginLeft: `${indent * 1.5}em`, listStyleType: el["style"] === "ordered" ? void 0 : LIST_STYLES[indent % LIST_STYLES.length] } : void 0;
         const items = arr(el["elements"]).map((s, j) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(RichSection, { s, emoji }) }, j));
-        return el["style"] === "ordered" ? /* @__PURE__ */ jsx("ol", { children: items }, i) : /* @__PURE__ */ jsx("ul", { children: items }, i);
+        return el["style"] === "ordered" ? /* @__PURE__ */ jsx("ol", { start: offset ? offset + 1 : void 0, style, children: items }, i) : /* @__PURE__ */ jsx("ul", { style, children: items }, i);
       }
       case "rich_text_preformatted":
         return /* @__PURE__ */ jsx("pre", { children: /* @__PURE__ */ jsx(RichSection, { s: el, emoji }) }, i);
@@ -266,6 +268,15 @@ function BlockView({ block, emoji }) {
       return /* @__PURE__ */ jsx(Image, { b });
     case "rich_text":
       return /* @__PURE__ */ jsx(RichText, { b, emoji });
+    case "table": {
+      const settings = arr(b["column_settings"]);
+      return /* @__PURE__ */ jsx("table", { className: "tpv-table", children: /* @__PURE__ */ jsx("tbody", { children: arr(b["rows"]).map((row, i) => /* @__PURE__ */ jsx("tr", { children: (Array.isArray(row) ? row : []).map((cell, j) => {
+        const col = settings[j];
+        const align = str(col?.["align"]) || void 0;
+        const style = { textAlign: align, whiteSpace: col?.["is_wrapped"] ? "pre-wrap" : "nowrap" };
+        return /* @__PURE__ */ jsx("td", { style, children: cell["type"] === "rich_text" ? /* @__PURE__ */ jsx(RichText, { b: cell, emoji }) : str(cell["text"]) }, j);
+      }) }, i)) }) });
+    }
     case "actions":
       return /* @__PURE__ */ jsx("div", { className: "tpv-actions", children: arr(b["elements"]).map((e, i) => /* @__PURE__ */ jsx("span", { className: "tpv-button", children: str(obj(e["text"])?.["text"]) || str(e["type"]) }, i)) });
     default:
@@ -419,6 +430,8 @@ img.tpv-emoji { width: 1.3em; height: 1.3em; vertical-align: -0.3em; }
 .tpv-emoji-code { font-size: 12px; color: var(--tpv-muted); background: var(--tpv-code-bg); border-radius: 3px; padding: 0 3px; }
 .tpv-header { font-weight: 700; font-size: 18px; margin: 2px 0; }
 .tpv-section { display: flex; gap: 10px; align-items: flex-start; margin: 2px 0; }
+.tpv-table { border-collapse: collapse; margin: 4px 0; font-size: 14px; }
+.tpv-table td { border: 1px solid var(--tpv-border); padding: 3px 8px; vertical-align: top; }
 .tpv-section-body { flex: 1; min-width: 0; }
 .tpv-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
 .tpv-context { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--tpv-muted); margin: 2px 0; }
