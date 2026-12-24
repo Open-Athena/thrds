@@ -2,6 +2,7 @@
  * The version viewer's API (`slck versions`, Python's `thrds.versions` / `thrds.versions_view`): a session's
  * revisions, and semantic diffs between two of them (thread → message → block → word or table cell).
  */
+import type { Changes } from "../versions/changes.js";
 
 /** A segment's change: unchanged, removed (only in A), or added (only in B). */
 export type Op = "eq" | "del" | "ins";
@@ -135,6 +136,10 @@ export interface Revision {
   kind: string;
   refs: string[];
   summary: string;
+  /** What it changed, against `since` if set, else its parent (`changes.ts`); absent from older servers. */
+  changes?: Changes;
+  /** A push's: the last sync with its target, which its `changes` are against (the empty tree for a first push). */
+  since?: string;
   /** `WORKTREE`'s only: a hash of its files (`RawRevision.stamp`). */
   stamp?: string;
 }
@@ -145,6 +150,8 @@ export interface Revisions {
   /** User id → the name a mention of them shows (`thrds.yml`'s `user_names`, newest revision); absent from older
    * servers. */
   users?: Record<string, string>;
+  /** The gist mirror's git remote (its branches show as `<gist>/<branch>`), or `null` without a gist. */
+  gist?: string | null;
 }
 
 export interface LinesFile {

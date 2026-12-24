@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { blockKey, parseBlocks } from "../../src/versions/blocks.js";
 import { align, Differ, type Message, type SnapThread } from "../../src/versions/diff.js";
 import type { El } from "../../src/versions/inline.js";
-import { commitKind, EMPTY_TREE, memorySource, renderText, revisionsJson, revLabel, Session, WORKTREE, type RawHistory } from "../../src/versions/index.js";
+import { commitKind, EMPTY_TREE, memorySource, messagesJson, renderText, revisionsJson, revLabel, Session, WORKTREE, type Changes, type RawHistory } from "../../src/versions/index.js";
+import { draftSession, shaOf } from "./history.js";
 
 /** `build_demo`'s session (`tests/fixtures/versions-engine/demo.json`): init (legacy doc) → migrate → edits → reorder
  * → promote → rename, with staging and upstream refs. `shas` in commit order. */
@@ -114,8 +115,14 @@ describe("snapshots", () => {
     expect([alpha.slug, alpha.state, alpha.target, alpha.messages.map((m) => m.ids)]).toEqual(["alpha", "posted", "#general", [["prod:1.1"], ["prod:1.2"]]]);
   });
 
-  it("a root commit diffs against the empty tree", () => {
-    expect(session.parent(shas[0]!)).toBe(EMPTY_TREE);
+  it("a root commit diffs against the empty tree, which a request can name (a first push's base)", () => {
+    const empty = session.resolve(EMPTY_TREE);
+    expect([session.parent(shas[0]!), empty, session.diff(empty, shas[1]!).summary, (messagesJson(session, empty, {}) as { threads: unknown[] }).threads]).toEqual([
+      EMPTY_TREE,
+      EMPTY_TREE,
+      "3 threads: preamble, alpha, beta",
+      [],
+    ]);
   });
 });
 
@@ -398,6 +405,42 @@ describe("alignment", () => {
       ["del", null],
       ["ins", rate],
       ["ins", null],
+    ]);
+  });
+});
+
+describe("a revision's changes (the rail's titles)", () => {
+  const none: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+  const msg = (index: number, op: string) => ({ slug: "digest", index, op });
+  const ins = (before: string, text: string, after: string) => ({ op: "ins", before, text, after });
+  const created = { ...none, added: [{ slug: "digest", messages: 3 }], snippet: ins("", "Weekly usage: 1,234 GPU-hours across 56 jobs.", "") };
+  const tightened = ins("Weekly usage: 1,", "345", " GPU-hours across 57…");
+
+  it("lists each message changed, a rewrite as one; a push's are what it sent, since the last sync with its target", () => {
+    const timeline = new Session(memorySource(draftSession())).timeline();
+    expect(timeline.reverse().map((r) => [r.message, r.since ?? null, r.changes])).toEqual([
+      ["thrds: init digest", null, { ...none, bookkeeping: true }],
+      ["draft the weekly digest", null, created],
+      ["thrds.yml: digest is a draft", null, { ...none, bookkeeping: true }],
+      // The first push sent everything.
+      ["thrds: push staging", EMPTY_TREE, created],
+      ["tighten the numbers, add sweeps", null, { ...none, messages: [msg(0, "edit"), msg(1, "rewrite"), msg(3, "ins")], snippet: tightened }],
+      // Against the first push, whose ids pair reply [1] as an edit.
+      ["thrds: push staging", shaOf(3), { ...none, messages: [msg(0, "edit"), msg(1, "edit"), msg(3, "ins")], snippet: tightened }],
+      ["thrds: pull staging", null, { ...none, messages: [msg(2, "edit"), msg(4, "ins")], snippet: ins("", "Eval: 334 GPU-h, all on the shared pool this week.", "") }],
+      // A doubled space: no change unless whitespace counts.
+      ["uncommitted changes", null, { ...none, bookkeeping: true, wsOnly: true }],
+    ]);
+  });
+
+  it("renames and reorders are changes; state, target and layout alone are bookkeeping", () => {
+    expect(session.timeline().reverse().map((r) => [r.message, r.changes.bookkeeping, r.changes.renamed, r.changes.reordered])).toEqual([
+      ["thrds: init demo", false, [], []],
+      ["thrds: migrate demo.md → per-thread files", true, [], []],
+      ["v2: edit alpha, reply in beta", false, [], []],
+      ["thrds: reorder", false, [], ["beta", "alpha"]],
+      ["thrds: promote alpha", true, [], []],
+      ["rename alpha", false, [{ from: "alpha", to: "alpha2" }], []],
     ]);
   });
 });

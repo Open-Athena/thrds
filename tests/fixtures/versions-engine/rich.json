@@ -86,7 +86,16 @@
      "HEAD"
     ],
     "kind": "push",
-    "summary": "plan: state draft → staged"
+    "summary": "plan: state draft → staged",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": true
+    }
    },
    {
     "sha": "6583f5408c9630bfe2c081de07a1ab28be84b275",
@@ -96,7 +105,27 @@
     "message": "table columns",
     "refs": [],
     "kind": "edit",
-    "summary": "plan: 1 message edited"
+    "summary": "plan: 1 message edited",
+    "changes": {
+     "messages": [
+      {
+       "slug": "plan",
+       "index": 0,
+       "op": "edit"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "…",
+      "text": "name | kind | n",
+      "after": "…"
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "db8808babb18ad97bb92fa50dfa6c2215e0d43d9",
@@ -106,7 +135,37 @@
     "message": "edit the plan",
     "refs": [],
     "kind": "edit",
-    "summary": "plan: 3 messages edited"
+    "summary": "plan: 3 messages edited",
+    "changes": {
+     "messages": [
+      {
+       "slug": "plan",
+       "index": 0,
+       "op": "edit"
+      },
+      {
+       "slug": "plan",
+       "index": 2,
+       "op": "edit"
+      },
+      {
+       "slug": "plan",
+       "index": 3,
+       "op": "edit"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "# Plan :tada: for ",
+      "text": "next",
+      "after": " week"
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "a0e4067c04ce1ee4245deed0f8d02372e53d0a0c",
@@ -116,7 +175,30 @@
     "message": "thrds: init rich",
     "refs": [],
     "kind": "init",
-    "summary": "2 threads: plan, other"
+    "summary": "2 threads: plan, other",
+    "changes": {
+     "messages": [],
+     "added": [
+      {
+       "slug": "plan",
+       "messages": 4
+      },
+      {
+       "slug": "other",
+       "messages": 2
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "# Plan :tada: for the week",
+      "after": "…"
+     },
+     "bookkeeping": false
+    }
    }
   ],
   "snapshots": {

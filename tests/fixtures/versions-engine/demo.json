@@ -118,7 +118,21 @@
      "HEAD"
     ],
     "kind": "edit",
-    "summary": "alpha → alpha2"
+    "summary": "alpha → alpha2",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [
+      {
+       "from": "alpha",
+       "to": "alpha2"
+      }
+     ],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": false
+    }
    },
    {
     "sha": "be5e1faada4ac069b91005c438b5cac8e11fd84e",
@@ -128,7 +142,16 @@
     "message": "thrds: promote alpha",
     "refs": [],
     "kind": "promote",
-    "summary": "alpha: state draft → posted, target – → #general"
+    "summary": "alpha: state draft → posted, target – → #general",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": true
+    }
    },
    {
     "sha": "7b56ca30771b2c6eae01dd90dc17ed0ad01c7354",
@@ -138,7 +161,19 @@
     "message": "thrds: reorder",
     "refs": [],
     "kind": "reorder",
-    "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02"
+    "summary": "beta: moved 02 → 01 · alpha: moved 01 → 02",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [
+      "beta",
+      "alpha"
+     ],
+     "snippet": null,
+     "bookkeeping": false
+    }
    },
    {
     "sha": "505cc971d068ef3f8395cb13d6697b1efd58624f",
@@ -151,7 +186,37 @@
      "staging"
     ],
     "kind": "edit",
-    "summary": "alpha: 2 messages edited · beta: +1 message"
+    "summary": "alpha: 2 messages edited · beta: +1 message",
+    "changes": {
+     "messages": [
+      {
+       "slug": "alpha",
+       "index": 0,
+       "op": "edit"
+      },
+      {
+       "slug": "alpha",
+       "index": 1,
+       "op": "edit"
+      },
+      {
+       "slug": "beta",
+       "index": 1,
+       "op": "ins"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "Alpha OP with a ",
+      "text": "link",
+      "after": "."
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "2266a35ca91bdd39af9461c57b5314f0c2ac90ba",
@@ -161,7 +226,16 @@
     "message": "thrds: migrate demo.md → per-thread files",
     "refs": [],
     "kind": "migrate",
-    "summary": "split into per-thread files"
+    "summary": "split into per-thread files",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": true
+    }
    },
    {
     "sha": "dddbf7dee8877144af6507154ff3555bb35a4265",
@@ -171,7 +245,34 @@
     "message": "thrds: init demo",
     "refs": [],
     "kind": "init",
-    "summary": "3 threads: preamble, alpha, beta"
+    "summary": "3 threads: preamble, alpha, beta",
+    "changes": {
+     "messages": [],
+     "added": [
+      {
+       "slug": "preamble",
+       "messages": 1
+      },
+      {
+       "slug": "alpha",
+       "messages": 2
+      },
+      {
+       "slug": "beta",
+       "messages": 1
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "Intro line.",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    }
   ],
   "snapshots": {

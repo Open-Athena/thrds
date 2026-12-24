@@ -134,7 +134,7 @@ export function planJson(session: Session, plan: RawPlan, opts: MessagesOptions 
 }
 
 /** `/api/revisions`. */
-export const revisionsJson = (session: Session) => ({ revisions: session.timeline(), users: session.userNames() });
+export const revisionsJson = (session: Session) => ({ revisions: session.timeline(), users: session.userNames(), gist: session.gistRemote() });
 
 /** `/api/diff?a&b[&ws]`: `a` `null` (or empty) for `b`'s first parent. */
 export const diffJson = (session: Session, a: string | null, b: string, ws = false) => session.diff(a || null, b, ws);

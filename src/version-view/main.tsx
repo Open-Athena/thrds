@@ -15,10 +15,11 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import { MentionNames, type EmojiMap, type UserNames } from "../plan-view/slack.js";
-import { revLabel, WORKTREE } from "../versions/index.js";
+import { EMPTY_TREE, revLabel, WORKTREE } from "../versions/index.js";
 import { MERGE_TIP, MERGES, mergeAt, PAIR_DEFAULT, PAIR_TIP, PAIRS, pct } from "../plan-view/thresholds.js";
 import type { Api } from "./data.js";
 import { PlanPane } from "./plan.js";
+import { ago, baseWords, isBookkeeping, kindInfo, Rail, revTitle, subject, when } from "./rail.js";
 import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
@@ -49,6 +50,8 @@ const PARAMS = {
   ws: boolParam,
   merge: stringParam(),
   pair: stringParam(),
+  /** Show bookkeeping versions in the rail. */
+  all: boolParam,
 };
 
 /** Set once, by `mount`. */
@@ -69,92 +72,25 @@ function readStored(): Stored {
   }
 }
 
-
-function ago(time: number): string {
-  const s = max(0, Date.now() / 1000 - time);
-  if (s < 60) return `${floor(s)}s ago`;
-  if (s < 3600) return `${floor(s / 60)}m ago`;
-  if (s < 86400) return `${floor(s / 3600)}h ago`;
-  return `${floor(s / 86400)}d ago`;
-}
-
-const when = (time: number) => new Date(time * 1000).toLocaleString();
-
-/** The first line of a commit message. */
-const subject = (message: string) => message.split("\n", 1)[0];
-
-export function Rail({
-  revisions,
-  session,
-  b,
-  base,
-  filter,
-  setFilter,
-  filterRef,
-  onSelect,
-}: {
-  revisions: Revision[];
-  session: string;
-  b: string | undefined;
-  base: string | undefined;
-  filter: string;
-  setFilter: (f: string) => void;
-  filterRef: React.RefObject<HTMLInputElement | null>;
-  onSelect: (r: Revision, shift: boolean) => void;
-}): ReactNode {
-  const selected = useRef<HTMLLIElement | null>(null);
-  useEffect(() => {
-    selected.current?.scrollIntoView({ block: "nearest" });
-  }, [b]);
+/** A version, in the header: its action and time, its sha and subject on hover. */
+function RevName({ rev, sha }: { rev: Revision | undefined; sha: string }): ReactNode {
+  if (rev === undefined) return <code>{revLabel(sha)}</code>;
   return (
-    <nav className="tvv-rail">
-      <div className="tvv-rail-head">
-        <div className="tvv-session">{session}</div>
-        <input
-          ref={filterRef}
-          className="tvv-filter"
-          placeholder="Filter revisions (/)"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") (e.target as HTMLInputElement).blur();
-          }}
-        />
-        <div className="tvv-hint">
-          click: compare with parent · shift-click: compare from · <kbd>?</kbd> keys
-        </div>
-      </div>
-      <ul className="tvv-revs" role="listbox">
-        {revisions.map((r) => (
-          <li
-            key={r.sha}
-            ref={r.sha === b ? selected : undefined}
-            className="tvv-rev"
-            role="option"
-            aria-selected={r.sha === b}
-            data-base={r.sha === base || undefined}
-            data-kind={r.kind}
-            data-worktree={r.sha === WORKTREE || undefined}
-            onClick={(e: MouseEvent) => onSelect(r, e.shiftKey)}
-          >
-            <div className="tvv-rev-top">
-              <span className="tvv-sha">{revLabel(r.sha)}</span>
-              <Tip tip={when(r.time)}>
-                <span>{ago(r.time)}</span>
-              </Tip>
-              <span className={`tvv-kind tvv-kind-${r.kind}`}>{r.kind}</span>
-              {r.refs.map((ref) => (
-                <span key={ref} className={`tvv-ref tvv-ref-${ref.replace(/[^\w-]/g, "_")}`}>
-                  {ref}
-                </span>
-              ))}
-            </div>
-            <div className="tvv-rev-msg">{subject(r.message)}</div>
-            <div className="tvv-rev-summary">{r.summary}</div>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <span>
+      <Tip
+        tip={
+          <>
+            <code>{revLabel(rev.sha)}</code> {subject(rev.message)}
+          </>
+        }
+      >
+        <strong>{kindInfo(rev).action}</strong>
+      </Tip>
+      ,{" "}
+      <Tip tip={when(rev.time)}>
+        <span>{ago(rev.time)}</span>
+      </Tip>
+    </span>
   );
 }
 
@@ -339,7 +275,9 @@ function History({
               <Tip tip={when(v.time)}>
                 <span>{ago(v.time)}</span>
               </Tip>
-              <span className={`tvv-kind tvv-kind-${v.kind}`}>{v.kind}</span>
+              <Tip tip={kindInfo(v).tip}>
+                <span className={`tvv-kind tvv-kind-${v.kind}`}>{kindInfo(v).badge}</span>
+              </Tip>
               <span>{subject(v.message)}</span>
             </div>
             <MessageView m={v.diff} label={`${v.slug} ${msgLabel(v.index)}`} side="both" emoji={emoji} src={src(v.sha)} />
@@ -362,7 +300,7 @@ const blob: Blob = (sha, file) => api.blobUrl(sha, file);
 
 function App(): ReactNode {
   const { values, setValues } = useUrlStates(PARAMS);
-  const { a, b, t, m, mode, view, ws } = values;
+  const { a, b, t, m, mode, view, ws, all } = values;
   const [stored, setStored] = useState(readStored);
   const merge = values.merge ?? stored.merge ?? pct(MERGE_DEFAULT);
   const pair = Number(values.pair ?? stored.pair ?? pct(PAIR_DEFAULT)) / 100;
@@ -393,6 +331,8 @@ function App(): ReactNode {
   // Without `b`, follow the newest revision; a `b` of `WORKTREE` with none (committed, or reverted) means `HEAD`.
   const wt = revisions[0]?.sha === WORKTREE ? revisions[0] : undefined;
   const bSha = b === undefined || (b === WORKTREE && !wt && revs.data) ? revisions[0]?.sha : b;
+  // Following the newest, a push is compared with what it's titled against: the last sync with its target.
+  const aSha = a ?? (b === undefined ? revisions[0]?.since : undefined);
   // `WORKTREE`'s files change under one sha, so the queries keyed by it (kept forever, like every sha's) go stale on
   // an edit: drop them when its `stamp` moves.
   const client = useQueryClient();
@@ -438,8 +378,8 @@ function App(): ReactNode {
     setPlanTarget(key === "" ? null : kind === "push" ? { remote: name } : { remote: "prod", slug: name });
   };
   const diff = useQuery({
-    queryKey: ["diff", a ?? "", bSha, ws, pair],
-    queryFn: () => api.diff(a, bSha!, ws, pair),
+    queryKey: ["diff", aSha ?? "", bSha, ws, pair],
+    queryFn: () => api.diff(aSha, bSha!, ws, pair),
     enabled: bSha !== undefined,
     staleTime: Infinity,
     placeholderData: (prev) => prev,
@@ -449,11 +389,14 @@ function App(): ReactNode {
   const msgsA = useQuery({ queryKey: ["messages", d?.a], queryFn: () => api.messages(d!.a), enabled: drawn && d !== undefined, staleTime: Infinity });
   const msgsB = useQuery({ queryKey: ["messages", d?.b], queryFn: () => api.messages(d!.b), enabled: drawn && d !== undefined, staleTime: Infinity });
 
+  // Bookkeeping versions hide unless asked for (`all`), or picked (`a`, `b`).
+  const listed = (r: Revision) => all || !isBookkeeping(r) || r.sha === bSha || r.sha === aSha;
+  const hidden = revisions.filter((r) => !listed(r)).length;
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    if (!f) return revisions;
-    return revisions.filter((r) => [r.sha, r.message, r.summary, r.kind, ...r.refs].some((s) => s.toLowerCase().includes(f)));
-  }, [revisions, filter]);
+    const matches = (r: Revision) => [r.sha, r.message, r.summary, r.kind, revTitle(r), kindInfo(r).badge, ...r.refs].some((s) => s.toLowerCase().includes(f));
+    return revisions.filter((r) => listed(r) && (!f || matches(r)));
+  }, [revisions, filter, all, bSha, aSha]);
 
   const emoji = useMemo<EmojiMap>(
     () => Object.fromEntries(Object.entries(d?.emoji ?? {}).map(([name, e]) => [name, api.blobUrl(e.sha, e.file)])),
@@ -467,7 +410,7 @@ function App(): ReactNode {
 
   const select = (r: Revision, shift: boolean) => {
     setDrawer(false);
-    if (!shift || bSha === undefined) return setValues({ b: r.sha, a: undefined, m: null });
+    if (!shift || bSha === undefined) return setValues({ b: r.sha, a: r.since, m: null });
     const idx = (sha: string) => revisions.findIndex((x) => x.sha === sha);
     // Shift-click picks the other end; the older one is A.
     if (idx(r.sha) > idx(bSha)) setValues({ a: r.sha, b: bSha });
@@ -477,7 +420,7 @@ function App(): ReactNode {
     if (shown.length === 0) return;
     const at = shown.findIndex((r) => r.sha === bSha);
     const next = shown[min(shown.length - 1, max(0, at + by))];
-    if (next) setValues({ b: next.sha, a: undefined, m: null });
+    if (next) setValues({ b: next.sha, a: next.since, m: null });
   };
   const change = (by: number) => {
     const els = [...(mainRef.current?.querySelectorAll<HTMLElement>(drawn ? VIEW_STOPS : STOPS[mode]) ?? [])];
@@ -501,7 +444,7 @@ function App(): ReactNode {
     "rev:older": { label: "Older revision", group: "Revisions", defaultBindings: ["j", "down"], handler: () => step(1) },
     "rev:newer": { label: "Newer revision", group: "Revisions", defaultBindings: ["k", "up"], handler: () => step(-1) },
     "rev:filter": { label: "Filter revisions", group: "Revisions", defaultBindings: ["/"], handler: () => filterRef.current?.focus() },
-    "rev:head": { label: "Follow HEAD", group: "Revisions", defaultBindings: ["h"], handler: () => setValues({ a: undefined, b: undefined, m: null }) },
+    "rev:head": { label: "Follow the newest version", group: "Revisions", defaultBindings: ["h"], handler: () => setValues({ a: undefined, b: undefined, m: null }) },
     "change:next": { label: "Next change", group: "Diff", defaultBindings: ["n"], handler: () => change(1) },
     "change:prev": { label: "Previous change", group: "Diff", defaultBindings: ["p"], handler: () => change(-1) },
     "diff:ws": { label: "Toggle whitespace changes", group: "Diff", defaultBindings: ["w"], handler: () => setValues({ ws: !ws }) },
@@ -539,6 +482,10 @@ function App(): ReactNode {
             session={session}
             b={bSha}
             base={d?.a}
+            gist={revs.data?.gist}
+            hidden={hidden}
+            showAll={all}
+            setShowAll={(x) => setValues({ all: x })}
             filter={filter}
             setFilter={setFilter}
             filterRef={filterRef}
@@ -552,9 +499,20 @@ function App(): ReactNode {
               <span className="tvv-range">
                 {d ? (
                   <>
-                    <code>{revLabel(d.a)}</code>..<code>{revLabel(d.b)}</code>
-                    {b === undefined && <span className="tvv-ref tvv-ref-HEAD">following {bSha === WORKTREE ? "working tree" : "HEAD"}</span>}
-                    {bRev && <> {subject(bRev.message)}</>}
+                    <RevName rev={bRev} sha={d.b} />
+                    <span className="tpv-muted">vs.</span>
+                    {bRev && d.a === (bRev.since ?? bRev.parent) ? (
+                      <span>{baseWords(bRev)}</span>
+                    ) : d.a === EMPTY_TREE ? (
+                      <span>nothing</span>
+                    ) : (
+                      <RevName rev={revisions.find((r) => r.sha === d.a)} sha={d.a} />
+                    )}
+                    {b === undefined && (
+                      <Tip tip="New versions show here as they land; pick one in the list to stay on it.">
+                        <span className="tvv-ref tvv-following">following the newest</span>
+                      </Tip>
+                    )}
                   </>
                 ) : (
                   "…"

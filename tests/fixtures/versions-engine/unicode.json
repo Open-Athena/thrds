@@ -50,7 +50,32 @@
      "HEAD"
     ],
     "kind": "edit",
-    "summary": "u: 2 messages edited"
+    "summary": "u: 2 messages edited",
+    "changes": {
+     "messages": [
+      {
+       "slug": "u",
+       "index": 0,
+       "op": "edit"
+      },
+      {
+       "slug": "u",
+       "index": 1,
+       "op": "edit"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "Café ",
+      "text": "naïf",
+      "after": " — résumé 日本語 テキスト 🎉…"
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "e44ee0f45f6b6df00b78c46bbda446f22e1648ef",
@@ -60,7 +85,26 @@
     "message": "thrds: init unicode",
     "refs": [],
     "kind": "init",
-    "summary": "1 thread: u"
+    "summary": "1 thread: u",
+    "changes": {
+     "messages": [],
+     "added": [
+      {
+       "slug": "u",
+       "messages": 2
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "Café naïve — résumé 日本語 テキスト 🎉🎉 done…",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    }
   ],
   "snapshots": {

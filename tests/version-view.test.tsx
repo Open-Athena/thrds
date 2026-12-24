@@ -8,12 +8,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDiffView, itemShows, MergeAt, MessageView, shows, type ImageSrc } from "../src/version-view/render";
 import type { BlockDiff, ItemOp, Messages, Op, Revision, Seg, Side, SnapMessage, SnapshotDiff, SnapThread, ThreadDiff } from "../src/version-view/types";
 import { localize, msgTime, nameOf, place, sideData, SlackPane, Views, type Blob } from "../src/version-view/views";
-import { Rail } from "../src/version-view/main";
+import { baseWords, changeList, isBookkeeping, kindInfo, Rail, refBadges, revTitle } from "../src/version-view/rail";
 import { changeCount, PlanPane, type Send } from "../src/version-view/plan";
 import { serverPlans } from "../src/version-view/data";
 import { MentionNames } from "../src/plan-view/slack";
 import type { Plan, View } from "../src/version-view/types";
-import { memorySource, planJson, Session, WORKTREE, type RawHistory, type RawPlan } from "../src/versions/index";
+import { EMPTY_TREE, memorySource, planJson, revisionsJson, Session, WORKTREE, type Changes, type RawHistory, type RawPlan } from "../src/versions/index";
+import { draftSession, shaOf } from "./versions/history";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -401,34 +402,113 @@ describe("views: slack, source, blocks", () => {
 });
 
 describe("the rail", () => {
-  const rev = (sha: string, message: string, refs: string[] = []): Revision => ({ sha, parent: null, time: 0, author: "Test", message, kind: "edit", refs, summary: "" });
-  /** Each revision as drawn: its label, and whether it's selected and the working tree. */
-  const drawn = (b: string) =>
-    [
-      ...renderToStaticMarkup(
-        <Rail
-          revisions={[{ ...rev(WORKTREE, "uncommitted changes"), stamp: "s1" }, rev("abcdef0123", "v2", ["HEAD"])]}
-          session="demo"
-          b={b}
-          base="abcdef0123"
-          filter=""
-          setFilter={() => {}}
-          filterRef={{ current: null }}
-          onSelect={() => {}}
-        />,
-      ).matchAll(/<li ([^>]*)>.*?<span class="tvv-sha">([^<]*)<\/span>/g),
-    ].map(([, attrs, label]) => ({ label, selected: attrs!.includes('aria-selected="true"'), worktree: attrs!.includes("data-worktree") }));
+  /** `draftSession`'s versions, as `/api/revisions` sends them. */
+  const revisions = revisionsJson(new Session(memorySource(draftSession()))).revisions as Revision[];
+  const unescape = (h: string) => h.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  /**
+   * The rail, read back: its head's bookkeeping line, then each version as `[badge · ref …] title`, then ` / subject`
+   * when the commit's is its author's own, then its snippet with `{+added+}` / `[-removed-]` marks; flags first (`>`
+   * selected, `~` whitespace only, `·` bookkeeping). Times are left out (they're relative to now).
+   */
+  const read = (props: Partial<Parameters<typeof Rail>[0]> = {}) => {
+    const markup = renderToStaticMarkup(
+      <Rail
+        revisions={revisions}
+        session="digest"
+        b={undefined}
+        base={undefined}
+        gist="g"
+        hidden={0}
+        showAll={true}
+        setShowAll={() => {}}
+        filter=""
+        setFilter={() => {}}
+        filterRef={{ current: null }}
+        onSelect={() => {}}
+        {...props}
+      />,
+    );
+    const head = /<div class="tvv-hint tvv-bookkeeping">([\s\S]*?)<\/div>/.exec(markup)?.[1];
+    const items = [...markup.matchAll(/<li ([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, body]) => {
+      const badges = [...body!.matchAll(/<span class="tvv-(?:kind|ref) [^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
+      const title = /<span class="tvv-rev-title">([^<]*)<\/span>/.exec(body!)![1];
+      const own = /<div class="tvv-rev-subject">([^<]*)<\/div>/.exec(body!)?.[1];
+      const snip = /<div class="tvv-rev-snippet">([\s\S]*?)<\/div>/.exec(body!)?.[1];
+      const marked = snip?.replace(/<ins class="tvv-ins">(.*?)<\/ins>/g, "{+$1+}").replace(/<del class="tvv-del">(.*?)<\/del>/g, "[-$1-]").replace(/<[^>]+>/g, "");
+      const flags = [attrs!.includes('aria-selected="true"') && ">", attrs!.includes("data-ws-only") && "~", attrs!.includes("data-bookkeeping") && "·"].filter(Boolean).join("");
+      return unescape(`${flags ? `${flags} ` : ""}[${badges.join(" · ")}] ${title}${own ? ` / ${own}` : ""}${marked ? ` ${marked}` : ""}`);
+    });
+    return head === undefined ? items : [`(${unescape(head.replace(/<[^>]+>/g, ""))})`, ...items];
+  };
 
-  it("labels the working tree `uncommitted`, first", () => {
-    expect([drawn(WORKTREE), drawn("abcdef0123")]).toEqual([
+  it("says each version in words: what happened, what changed, its own subject, the first change's words", () => {
+    expect(read({ b: shaOf(5) })).toEqual([
+      "(Showing bookkeeping versions · hide)",
+      "~ [local edits] Whitespace only",
+      "[from Slack · staging · in staging] Pulled from Slack: [2] edited, [4] added “{+Eval: 334 GPU-h, all on the shared pool this week.+}”",
+      "> [to Slack · staging · gist ✓] Sent to staging: [0] edited, [1] edited, [3] added “Weekly usage: 1,{+345+} GPU-hours across 57…”",
+      "[local edit] Edited: [0] edited, [1] rewritten, [3] added / tighten the numbers, add sweeps “Weekly usage: 1,{+345+} GPU-hours across 57…”",
+      "[to Slack · staging] Sent to staging: 3 messages “{+Weekly usage: 1,234 GPU-hours across 56 jobs.+}”",
+      "· [local edit] Edited — digest: state – → draft / thrds.yml: digest is a draft",
+      "[local edit] Draft created: 3 messages / draft the weekly digest “{+Weekly usage: 1,234 GPU-hours across 56 jobs.+}”",
+      "· [created] Created — no message changes",
+    ]);
+  });
+
+  it("hides bookkeeping versions until asked: the working tree, and every event in Slack, always show", () => {
+    expect([revisions.filter(isBookkeeping).map((r) => r.message), read({ revisions: revisions.filter((r) => !isBookkeeping(r)), hidden: 2, showAll: false })[0]]).toEqual([
+      ["thrds.yml: digest is a draft", "thrds: init digest"],
+      "(2 bookkeeping versions hidden · show)",
+    ]);
+  });
+
+  it("lists changes across threads by thread, and counts past three", () => {
+    const none: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+    const m = (slug: string, index: number, op: "edit" | "ins" | "del") => ({ slug, index, op });
+    expect([
+      changeList({ ...none, messages: [m("alpha", 0, "edit"), m("beta", 1, "ins")] }),
+      changeList({ ...none, messages: [m("a", 1, "edit"), m("a", 2, "edit"), m("a", 3, "del"), m("a", 4, "ins"), m("a", 5, "ins")] }),
+      changeList({ ...none, added: [{ slug: "a", messages: 2 }, { slug: "b", messages: 1 }] }),
+      changeList({ ...none, messages: [m("a", 1, "edit")], added: [{ slug: "b", messages: 1 }], removed: ["c"], renamed: [{ from: "d", to: "e" }] }),
+    ]).toEqual([
+      "alpha [0] edited, beta [1] added",
+      "[1] edited, [2] edited, [3] removed, +2 more",
+      "2 threads, 3 messages",
+      "a [1] edited, new thread b (1 message), thread c removed, +1 more",
+    ]);
+  });
+
+  it("names each kind in words; refs say where the content is, `HEAD` and `upstream` nothing", () => {
+    const kinds = [
+      ["thrds: promote alpha → #general", "promote"],
+      ["thrds: adopt digest (staging: D0SELF @ 1.0)", "adopt"],
+      ["thrds: fetch staging", "fetch"],
+      ["thrds: migrate demo.md → per-thread files", "migrate"],
+      ["thrds: reorder", "reorder"],
+    ].map(([message, kind]) => {
+      const k = kindInfo({ sha: "abc", kind: kind!, message: message! });
+      return [k.badge, k.action];
+    });
+    expect([kinds, refBadges(["HEAD", "upstream", "staging", "prod", "g/main", "v1"], "g").map((x) => x.label), refBadges(["g/main"], null).map((x) => x.label)]).toEqual([
       [
-        { label: "uncommitted", selected: true, worktree: true },
-        { label: "abcdef0", selected: false, worktree: false },
+        ["posted", "Posted to #general"],
+        ["adopted", "Adopted from Slack"],
+        ["Slack record", "Recorded Slack's state"],
+        ["reorganized", "Split into thread files"],
+        ["reordered", "Reordered threads"],
       ],
-      [
-        { label: "uncommitted", selected: false, worktree: true },
-        { label: "abcdef0", selected: true, worktree: false },
-      ],
+      ["in staging", "in prod", "gist ✓", "v1"],
+      ["g/main"],
+    ]);
+  });
+
+  it("says what a push is compared with: the last sync with its target, or nothing for the first", () => {
+    const push = (since: string | undefined) => ({ ...revisions.find((r) => r.sha === shaOf(5))!, since });
+    expect([baseWords(push(shaOf(3))), baseWords(push(EMPTY_TREE)), baseWords(push(undefined)), revTitle({ ...push(shaOf(3)), changes: { ...push(shaOf(3)).changes!, messages: [], bookkeeping: true } })]).toEqual([
+      "the last sync with staging",
+      "nothing (the first push sent it all)",
+      "the version before",
+      "Sent to staging: nothing new",
     ]);
   });
 });

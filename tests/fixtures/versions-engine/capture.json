@@ -50,7 +50,37 @@
      "HEAD"
     ],
     "kind": "edit",
-    "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)"
+    "summary": "preamble: +1 message, -1 message · a: +1 message, -1 message · +b (1 message)",
+    "changes": {
+     "messages": [
+      {
+       "slug": "preamble",
+       "index": 0,
+       "op": "rewrite"
+      },
+      {
+       "slug": "a",
+       "index": 0,
+       "op": "rewrite"
+      }
+     ],
+     "added": [
+      {
+       "slug": "b",
+       "messages": 1
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "Captured, edited.",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "a2d88510f6b600fef1086e25f11ec8274a37793b",
@@ -60,7 +90,30 @@
     "message": "thrds: capture",
     "refs": [],
     "kind": "capture",
-    "summary": "2 threads: preamble, a"
+    "summary": "2 threads: preamble, a",
+    "changes": {
+     "messages": [],
+     "added": [
+      {
+       "slug": "preamble",
+       "messages": 1
+      },
+      {
+       "slug": "a",
+       "messages": 1
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "Captured.",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    }
   ],
   "snapshots": {

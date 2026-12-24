@@ -1,0 +1,170 @@
+/**
+ * What a diff changed, as a list a reader can scan: each message edited, added, removed or moved (by thread and
+ * position), whole threads added or removed, renames and reorders, and the first change's words. The viewer's rail
+ * titles each revision with it (`specs/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
+ * those (state or target only, a layout change, or nothing).
+ */
+import { elPlain } from "./blocks.js";
+import type { Diff } from "./diff.js";
+import type { El } from "./inline.js";
+
+export interface MessageChange {
+  slug: string;
+  /** The message's position, on its newer side (its older for a removal), as the viewer labels it: `[0]` the root. */
+  index: number;
+  /** `rewrite`: removed and added at one place (too changed to pair as an edit). */
+  op: "edit" | "rewrite" | "ins" | "del" | "moved";
+}
+
+/** The first change's words, plain: added (`ins`) or, when a change only removes, removed (`del`). `before` and
+ * `after` are the unchanged words either side, a few, "…" where there's more of the message. */
+export interface Snippet {
+  op: "ins" | "del";
+  before: string;
+  text: string;
+  after: string;
+}
+
+export interface Changes {
+  messages: MessageChange[];
+  /** Threads added whole, with their message counts. */
+  added: { slug: string; messages: number }[];
+  /** Threads removed whole. */
+  removed: string[];
+  renamed: { from: string; to: string }[];
+  /** Threads whose number (place in the session) changed. */
+  reordered: string[];
+  snippet: Snippet | null;
+  bookkeeping: boolean;
+  /** Bookkeeping, but not with whitespace counted: the files differ only in spacing. Set by `Session.timeline`. */
+  wsOnly?: boolean;
+}
+
+/** A snippet's length, in characters, before it's cut at a word. */
+export const SNIPPET_CHARS = 60;
+/** How much unchanged text a snippet keeps either side of its change. */
+const CONTEXT_CHARS = 20;
+
+type Obj = Record<string, any>;
+type Seg = El & { op: string };
+
+const squash = (s: string): string => s.replace(/\s+/g, " ");
+
+/** `text` cut to `SNIPPET_CHARS` at a word, and whether it was. */
+function cut(text: string): [string, boolean] {
+  const s = squash(text).trim();
+  if (s.length <= SNIPPET_CHARS) return [s, false];
+  const at = s.lastIndexOf(" ", SNIPPET_CHARS);
+  return [s.slice(0, at > SNIPPET_CHARS / 2 ? at : SNIPPET_CHARS).trimEnd(), true];
+}
+
+/** The end of `text` (`end`) or its start, about `CONTEXT_CHARS` of it at a word, "…" marking the rest. */
+function context(text: string, end: boolean): string {
+  const s = squash(text);
+  if (s.trim().length <= CONTEXT_CHARS) return end ? s.trimStart() : s.trimEnd();
+  if (end) {
+    const at = s.indexOf(" ", s.length - CONTEXT_CHARS);
+    return "…" + s.slice(at < 0 ? s.length - CONTEXT_CHARS : at);
+  }
+  const at = s.lastIndexOf(" ", CONTEXT_CHARS);
+  return s.slice(0, at < 0 ? CONTEXT_CHARS : at) + "…";
+}
+
+/** `text` as a snippet, its words cut to `SNIPPET_CHARS`; `more` adds "…" after. */
+function snippet(op: "ins" | "del", text: string, more: boolean, before = ""): Snippet | null {
+  const [t, cutOff] = cut(text);
+  return t === "" ? null : { op, before, text: t, after: more || cutOff ? "…" : "" };
+}
+
+/** Segments' first run of added words (else of removed ones), with a few of the side's unchanged words around it. */
+function segsRun(segs: Seg[]): Snippet | null {
+  for (const op of ["ins", "del"] as const) {
+    const i = segs.findIndex((s) => s.op === op);
+    if (i < 0) continue;
+    let j = i;
+    while (j < segs.length && segs[j]!.op === op) j++;
+    const raw = squash(segs.slice(i, j).map(elPlain).join(""));
+    const [text, cutOff] = cut(raw);
+    if (text === "") continue;
+    const side = (xs: Seg[]) => xs.filter((s) => s.op === "eq" || s.op === op).map(elPlain).join("");
+    // The run's own edge spaces (a word's token keeps the space after it) go to the words either side.
+    let before = context(side(segs.slice(0, i)), true);
+    let after = cutOff ? "…" : context(side(segs.slice(j)), false);
+    if (raw.startsWith(" ") && before !== "" && !before.endsWith(" ")) before += " ";
+    if (raw.endsWith(" ") && after !== "" && after !== "…" && !after.startsWith(" ")) after = " " + after;
+    return { op, before, text, after };
+  }
+  return null;
+}
+
+/** A changed block's first changed words. */
+function blockRun(blk: Obj): Snippet | null {
+  const whole = blk.op === "ins" || blk.op === "del" ? (blk.op as "ins" | "del") : null;
+  if (blk.segs !== undefined) return segsRun((blk.words ?? blk.segs) as Seg[]);
+  if (blk.lines !== undefined) {
+    const lines = blk.lines as { op: string; text: string }[];
+    const line = lines.find((l) => l.op === "ins") ?? lines.find((l) => l.op === "del");
+    return line === undefined ? null : snippet(line.op as "ins" | "del", line.text, lines.length > 1);
+  }
+  if (blk.table !== undefined) {
+    const row = (blk.table.rows as Obj[]).find((r) => r.op !== "same");
+    if (row === undefined) return null;
+    const text = (row.cells as Obj[]).map((c) => (c.segs as Seg[]).filter((s) => s.op !== (row.op === "del" ? "ins" : "del")).map(elPlain).join("")).join(" | ");
+    return snippet(row.op === "del" ? "del" : "ins", text, true, "…");
+  }
+  if (blk.kind === "image") {
+    const side = (blk.b ?? blk.a) as { alt: string; url: string };
+    return snippet(blk.b === null ? "del" : "ins", side.alt || side.url, false);
+  }
+  return whole === null ? null : snippet(whole, String(blk.md ?? ""), false);
+}
+
+/** A changed message's first changed words: an added or removed message's start, an edit's first added run (its
+ * first removed one if it only removes). */
+function messageRun(m: Obj): Snippet | null {
+  const blocks = m.blocks as Obj[];
+  let removed: Snippet | null = null;
+  for (const [i, blk] of blocks.entries()) {
+    if (blk.op === "same") continue;
+    const s = blockRun(blk);
+    if (s === null) continue;
+    if (m.op !== "edit") return { ...s, after: s.after || (i < blocks.length - 1 ? "…" : "") };
+    if (s.op === "ins") return s;
+    removed ??= s;
+  }
+  return removed;
+}
+
+export function changesOf(d: Pick<Diff, "threads">): Changes {
+  const out: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
+  const first = (m: Obj) => {
+    if (out.snippet === null) out.snippet = messageRun(m);
+  };
+  for (const t of d.threads as Obj[]) {
+    const ms = t.messages as Obj[];
+    if (t.op === "ins" || t.op === "del") {
+      if (t.op === "ins") out.added.push({ slug: t.slug, messages: ms.length });
+      else out.removed.push(t.slug);
+      if (ms.length) first(ms[0]!);
+      continue;
+    }
+    for (const e of t.events as Obj[]) {
+      if (e.type === "rename") out.renamed.push({ from: e.from, to: e.to });
+      else if (e.type === "renumber") out.reordered.push(t.slug);
+    }
+    const changed: (MessageChange & { m: Obj })[] = [];
+    for (const m of ms) {
+      const op = m.op === "same" ? (m.moved ? "moved" : null) : (m.op as MessageChange["op"]);
+      if (op !== null) changed.push({ slug: t.slug, index: (m.b ?? m.a) as number, op, m });
+    }
+    for (const [i, c] of changed.entries()) {
+      // A removal and an addition at one place read as one rewrite, its snippet the added words.
+      const pair = changed.find((o, j) => j !== i && o.index === c.index && ((c.op === "del" && o.op === "ins") || (c.op === "ins" && o.op === "del")));
+      if (pair !== undefined && c.op === "del") continue;
+      out.messages.push({ slug: c.slug, index: c.index, op: pair === undefined ? c.op : "rewrite" });
+      if (c.op !== "moved") first(c.m);
+    }
+  }
+  out.bookkeeping = !out.messages.length && !out.added.length && !out.removed.length && !out.renamed.length && !out.reordered.length;
+  return out;
+}

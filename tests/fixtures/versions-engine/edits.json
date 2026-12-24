@@ -132,7 +132,27 @@
      "HEAD"
     ],
     "kind": "pull",
-    "summary": "main: 1 message edited"
+    "summary": "main: 1 message edited",
+    "changes": {
+     "messages": [
+      {
+       "slug": "main",
+       "index": 3,
+       "op": "edit"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "A brand new message",
+      "text": ", edited after posting",
+      "after": "."
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "d38b5ef2410a236bd8fed37c44269c5250193a85",
@@ -142,7 +162,16 @@
     "message": "state changes",
     "refs": [],
     "kind": "edit",
-    "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
+    "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": true
+    }
    },
    {
     "sha": "4f87b591164846700771baebc5d8c48cf45e1bc8",
@@ -152,7 +181,32 @@
     "message": "thrds: reorder",
     "refs": [],
     "kind": "reorder",
-    "summary": "list → items: state draft → –, 1 message edited"
+    "summary": "list → items: state draft → –, 1 message edited",
+    "changes": {
+     "messages": [
+      {
+       "slug": "items",
+       "index": 0,
+       "op": "edit"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [
+      {
+       "from": "list",
+       "to": "items"
+      }
+     ],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "- four, after the rename",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "a2e9f0ac19a1a63e98c32ae36ade41f9461dd5c2",
@@ -162,7 +216,37 @@
     "message": "drop a thread, add one",
     "refs": [],
     "kind": "edit",
-    "summary": "gone → fresh: state draft → –, +2 messages, -1 message"
+    "summary": "gone → fresh: state draft → –, +2 messages, -1 message",
+    "changes": {
+     "messages": [
+      {
+       "slug": "fresh",
+       "index": 0,
+       "op": "rewrite"
+      },
+      {
+       "slug": "fresh",
+       "index": 1,
+       "op": "ins"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [
+      {
+       "from": "gone",
+       "to": "fresh"
+      }
+     ],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "A fresh thread.",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "753ae4b53ef5eb601cf7e4d898f5cb848f26b92c",
@@ -172,7 +256,17 @@
     "message": "whitespace only",
     "refs": [],
     "kind": "edit",
-    "summary": "no content changes"
+    "summary": "no content changes",
+    "changes": {
+     "messages": [],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": null,
+     "bookkeeping": true,
+     "wsOnly": true
+    }
    },
    {
     "sha": "d2974c61596166f89b5bf5ee5e82e66c5b6dd719",
@@ -182,7 +276,42 @@
     "message": "rewrite and reorder",
     "refs": [],
     "kind": "edit",
-    "summary": "main: 1 message edited, +1 message, -1 message, 1 message moved · list: +1 message, -1 message"
+    "summary": "main: 1 message edited, +1 message, -1 message, 1 message moved · list: +1 message, -1 message",
+    "changes": {
+     "messages": [
+      {
+       "slug": "main",
+       "index": 0,
+       "op": "edit"
+      },
+      {
+       "slug": "main",
+       "index": 1,
+       "op": "moved"
+      },
+      {
+       "slug": "main",
+       "index": 3,
+       "op": "rewrite"
+      },
+      {
+       "slug": "list",
+       "index": 0,
+       "op": "rewrite"
+      }
+     ],
+     "added": [],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "… budget nets out ",
+      "text": "a bit higher than",
+      "after": " last month."
+     },
+     "bookkeeping": false
+    }
    },
    {
     "sha": "ff57dac15889df421f59aedef89be89bea329c22",
@@ -192,7 +321,34 @@
     "message": "thrds: init edits",
     "refs": [],
     "kind": "init",
-    "summary": "3 threads: main, list, gone"
+    "summary": "3 threads: main, list, gone",
+    "changes": {
+     "messages": [],
+     "added": [
+      {
+       "slug": "main",
+       "messages": 4
+      },
+      {
+       "slug": "list",
+       "messages": 1
+      },
+      {
+       "slug": "gone",
+       "messages": 1
+      }
+     ],
+     "removed": [],
+     "renamed": [],
+     "reordered": [],
+     "snippet": {
+      "op": "ins",
+      "before": "",
+      "text": "Kickoff: the budget nets out about the same as last month.",
+      "after": ""
+     },
+     "bookkeeping": false
+    }
    }
   ],
   "snapshots": {

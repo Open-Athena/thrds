@@ -5,6 +5,7 @@
  */
 import YAML from "yaml";
 import { parseBlocks } from "./blocks.js";
+import { changesOf, type Changes } from "./changes.js";
 import { DEFAULTS, Differ, messageKey, type Diff, type Message, type SnapThread, type Snapshot, type Thresholds } from "./diff.js";
 import { emptyFrontmatter, parseDoc, parseThread, serializeThread, type DocThread, type Frontmatter } from "./md.js";
 import { isDict, str, truthy, WS } from "./py.js";
@@ -60,6 +61,9 @@ export function commitKind(subject: string): string {
   if (m === null) return "edit";
   return TOOL_VERBS.includes(m[1]!) ? m[1]! : "thrds";
 }
+
+/** A sync commit's subject: `thrds: push staging`, `thrds: pull staging`, `thrds: pull staging → doc.md`. */
+const SYNC_RE = /^thrds: (push|pull) ([\w-]+)/;
 
 const THREAD_FILE_RE = /^(\d{2})-([a-zA-Z0-9_-]+)\.md$/;
 
@@ -244,6 +248,8 @@ export class Session {
   resolve(rev: string): string {
     const revs = this.revisions();
     if (rev === WORKTREE && this.bySha!.has(rev)) return rev;
+    // A first push's base (`timeline`'s `since`): before anything.
+    if (rev === EMPTY_TREE) return rev;
     if (/^[0-9a-f]{4,64}$/.test(rev)) {
       const hits = revs.filter((r) => r.sha.startsWith(rev));
       if (hits.length !== 1) throw new Error(hits.length ? `ambiguous revision: ${rev}` : `not a revision: ${rev}`);
@@ -295,6 +301,16 @@ export class Session {
     const newest = this.revisions()[0];
     const names = newest === undefined ? null : get(this.state(newest.sha), "user_names");
     return isDict(names) ? Object.fromEntries(Object.entries(names).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
+  }
+
+  /** The gist mirror's git remote (`thrds.yml`'s `gist_remote`, default `g`, newest revision), or `null` without a
+   * gist. */
+  gistRemote(): string | null {
+    const newest = this.revisions()[0];
+    const state = newest === undefined ? {} : this.state(newest.sha);
+    if (!truthy(get(state, "gist_id"))) return null;
+    const remote = get(state, "gist_remote");
+    return typeof remote === "string" && remote !== "" ? remote : "g";
   }
 
   /** The session at commit `sha`. */
@@ -388,9 +404,29 @@ export class Session {
     return d;
   }
 
-  /** `/api/revisions`' `revisions`: each with its `summary` against its first parent. */
-  timeline(): (Revision & { summary: string })[] {
-    return this.revisions().map((r) => ({ ...r, summary: this.diff(r.parent, r.sha).summary }));
+  /**
+   * `/api/revisions`' `revisions`: each with its `summary` against its first parent, and its `changes`: against its
+   * first parent too, but for a `push`, against `since`, the last sync with the same target on its first-parent line
+   * (a `push` or `pull` of it, or an `adopt`; the empty tree for a first push): what the push sent.
+   */
+  timeline(): (Revision & { summary: string; changes: Changes; since?: string })[] {
+    const revs = this.revisions();
+    const bySha = new Map(revs.map((r) => [r.sha, r]));
+    const sinceOf = (r: Revision): string | undefined => {
+      const target = r.kind === "push" ? SYNC_RE.exec(r.message)?.[2] : undefined;
+      if (target === undefined) return undefined;
+      for (let o = r.parent === null ? undefined : bySha.get(r.parent); o !== undefined; o = o.parent === null ? undefined : bySha.get(o.parent)) {
+        if (o.kind === "adopt" || SYNC_RE.exec(o.message)?.[2] === target) return o.sha;
+      }
+      return EMPTY_TREE;
+    };
+    return revs.map((r) => {
+      const since = sinceOf(r);
+      const d = this.diff(r.parent, r.sha);
+      const changes = changesOf(since === undefined ? d : this.diff(since, r.sha));
+      if (changes.bookkeeping && !changesOf(this.diff(since ?? r.parent, r.sha, true)).bookkeeping) changes.wsOnly = true;
+      return { ...r, summary: d.summary, changes, ...(since === undefined ? {} : { since }) };
+    });
   }
 
   /** `/api/snapshot/<sha>`: the snapshot in the diff's shape, every thread, message and block unchanged. */
