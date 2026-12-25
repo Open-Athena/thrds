@@ -11,6 +11,358 @@ import {
   hash53Bytes
 } from "./chunk-3ZH5IQC7.js";
 
+// src/slack-methods.ts
+var GET_METHODS = /* @__PURE__ */ new Set([
+  "admin.analytics.channels.activity",
+  "admin.analytics.channels.metadata",
+  "admin.analytics.getFile",
+  "admin.analytics.members.activity",
+  "admin.analytics.members.metadata",
+  "admin.analytics.messages.activity",
+  "admin.analytics.messages.metadata",
+  "admin.analytics.slackbot.skills",
+  "admin.analytics.slackbot.tools",
+  "admin.apps.approved.list",
+  "admin.apps.requests.list",
+  "admin.apps.restricted.list",
+  "admin.barriers.list",
+  "admin.conversations.bulkSetExcludeFromSlackAi",
+  "admin.conversations.restrictAccess.addGroup",
+  "admin.conversations.restrictAccess.listGroups",
+  "admin.conversations.restrictAccess.removeGroup",
+  "admin.emoji.add",
+  "admin.emoji.addAlias",
+  "admin.emoji.list",
+  "admin.emoji.remove",
+  "admin.emoji.rename",
+  "admin.roles.listAssignments",
+  "admin.teams.admins.list",
+  "admin.teams.owners.list",
+  "admin.teams.settings.setDefaultChannels",
+  "admin.teams.settings.setIcon",
+  "admin.users.getExpiration",
+  "auth.revoke",
+  "bots.info",
+  "chat.getPermalink",
+  "conversations.declineSharedInvite",
+  "conversations.history",
+  "conversations.info",
+  "conversations.list",
+  "conversations.members",
+  "conversations.replies",
+  "dnd.info",
+  "dnd.teamInfo",
+  "emoji.list",
+  "files.info",
+  "files.list",
+  "files.remote.info",
+  "files.remote.list",
+  "files.remote.share",
+  "migration.exchange",
+  "pins.list",
+  "reactions.get",
+  "reactions.list",
+  "reminders.info",
+  "reminders.list",
+  "rtm.connect",
+  "rtm.start",
+  "search.all",
+  "search.files",
+  "search.messages",
+  "stars.list",
+  "team.accessLogs",
+  "team.billableInfo",
+  "team.externalTeams.list",
+  "team.info",
+  "team.integrationLogs",
+  "team.profile.get",
+  "usergroups.list",
+  "usergroups.users.list",
+  "users.conversations",
+  "users.deletePhoto",
+  "users.getPresence",
+  "users.identity",
+  "users.info",
+  "users.list",
+  "users.lookupByEmail",
+  "users.profile.get"
+]);
+var JSON_METHODS = /* @__PURE__ */ new Set([
+  "admin.apps.approve",
+  "admin.apps.clearResolution",
+  "admin.apps.config.lookup",
+  "admin.apps.config.set",
+  "admin.apps.mcp.servers.list",
+  "admin.apps.mcp.servers.permissions.list",
+  "admin.apps.mcp.servers.permissions.set",
+  "admin.apps.permissions.add",
+  "admin.apps.permissions.list",
+  "admin.apps.permissions.remove",
+  "admin.apps.permissions.set",
+  "admin.apps.requests.cancel",
+  "admin.apps.restrict",
+  "admin.apps.uninstall",
+  "admin.audit.anomaly.allow.getItem",
+  "admin.audit.anomaly.allow.updateItem",
+  "admin.auth.policy.assignEntities",
+  "admin.auth.policy.getEntities",
+  "admin.auth.policy.removeEntities",
+  "admin.conversations.archive",
+  "admin.conversations.convertToPrivate",
+  "admin.conversations.convertToPublic",
+  "admin.conversations.create",
+  "admin.conversations.createForObjects",
+  "admin.conversations.delete",
+  "admin.conversations.disconnectShared",
+  "admin.conversations.getConversationPrefs",
+  "admin.conversations.getCustomRetention",
+  "admin.conversations.getTeams",
+  "admin.conversations.invite",
+  "admin.conversations.kick",
+  "admin.conversations.linkObjects",
+  "admin.conversations.removeCustomRetention",
+  "admin.conversations.rename",
+  "admin.conversations.search",
+  "admin.conversations.setConversationPrefs",
+  "admin.conversations.setCustomRetention",
+  "admin.conversations.setTeams",
+  "admin.conversations.unarchive",
+  "admin.conversations.unlinkObjects",
+  "admin.functions.list",
+  "admin.functions.permissions.lookup",
+  "admin.functions.permissions.set",
+  "admin.inviteRequests.approve",
+  "admin.inviteRequests.approved.list",
+  "admin.inviteRequests.denied.list",
+  "admin.inviteRequests.deny",
+  "admin.inviteRequests.list",
+  "admin.roles.addAssignments",
+  "admin.roles.removeAssignments",
+  "admin.slackbot.skills.list",
+  "admin.slackbot.skills.publish",
+  "admin.slackbot.skills.setAutoEnabled",
+  "admin.slackbot.skills.unpublish",
+  "admin.teams.create",
+  "admin.teams.list",
+  "admin.teams.settings.info",
+  "admin.teams.settings.setDescription",
+  "admin.teams.settings.setDiscoverability",
+  "admin.teams.settings.setName",
+  "admin.usergroups.addChannels",
+  "admin.usergroups.addTeams",
+  "admin.usergroups.addUsers",
+  "admin.usergroups.create",
+  "admin.usergroups.fetch",
+  "admin.usergroups.listChannels",
+  "admin.usergroups.removeChannels",
+  "admin.usergroups.removeTeams",
+  "admin.usergroups.removeUsers",
+  "admin.usergroups.update",
+  "admin.usergroups.uploadUsers",
+  "admin.users.access.pause",
+  "admin.users.access.resume",
+  "admin.users.assign",
+  "admin.users.deactivate",
+  "admin.users.invite",
+  "admin.users.list",
+  "admin.users.remove",
+  "admin.users.session.clearSettings",
+  "admin.users.session.getSettings",
+  "admin.users.session.invalidate",
+  "admin.users.session.list",
+  "admin.users.session.reset",
+  "admin.users.session.resetBulk",
+  "admin.users.session.setSettings",
+  "admin.users.setAdmin",
+  "admin.users.setExpiration",
+  "admin.users.setOwner",
+  "admin.users.setRegular",
+  "admin.workflows.collaborators.add",
+  "admin.workflows.collaborators.remove",
+  "admin.workflows.permissions.lookup",
+  "admin.workflows.search",
+  "admin.workflows.triggers.types.permissions.lookup",
+  "admin.workflows.triggers.types.permissions.set",
+  "admin.workflows.unpublish",
+  "agents.conversations.archive",
+  "agents.conversations.create",
+  "agents.conversations.getCanvas",
+  "agents.conversations.listViews",
+  "agents.conversations.removeView",
+  "agents.conversations.setCanvasContent",
+  "agents.conversations.setCommands",
+  "agents.conversations.setProperties",
+  "agents.conversations.setView",
+  "agents.sessions.rename",
+  "agents.sessions.setStatus",
+  "api.test",
+  "apps.auth.external.delete",
+  "apps.auth.external.get",
+  "apps.connectManager",
+  "apps.connections.open",
+  "apps.datastore.bulkDelete",
+  "apps.datastore.bulkGet",
+  "apps.datastore.bulkPut",
+  "apps.datastore.count",
+  "apps.datastore.delete",
+  "apps.datastore.get",
+  "apps.datastore.put",
+  "apps.datastore.query",
+  "apps.datastore.update",
+  "apps.disconnectManager",
+  "apps.event.authorizations.list",
+  "apps.icon.set",
+  "apps.managed.permissions.set",
+  "apps.managed.teamAccess.revoke",
+  "apps.managedInstall",
+  "apps.manifest.create",
+  "apps.manifest.delete",
+  "apps.manifest.export",
+  "apps.manifest.update",
+  "apps.manifest.validate",
+  "apps.user.connection.bulkUpdate",
+  "apps.user.connection.requestAuth",
+  "apps.user.connection.update",
+  "assistant.search.context",
+  "assistant.search.info",
+  "assistant.threads.setStatus",
+  "assistant.threads.setSuggestedPrompts",
+  "assistant.threads.setTitle",
+  "auth.test",
+  "blocks.validate",
+  "bookmarks.add",
+  "bookmarks.edit",
+  "bookmarks.list",
+  "bookmarks.remove",
+  "calls.add",
+  "calls.end",
+  "calls.info",
+  "calls.participants.add",
+  "calls.participants.remove",
+  "calls.update",
+  "canvases.access.delete",
+  "canvases.access.set",
+  "canvases.create",
+  "canvases.delete",
+  "canvases.edit",
+  "canvases.getContent",
+  "canvases.sections.lookup",
+  "chat.appendStream",
+  "chat.delete",
+  "chat.deleteScheduledMessage",
+  "chat.meMessage",
+  "chat.postEphemeral",
+  "chat.postMessage",
+  "chat.scheduleMessage",
+  "chat.scheduledMessages.list",
+  "chat.startStream",
+  "chat.stopStream",
+  "chat.unfurl",
+  "chat.update",
+  "conversations.acceptSharedInvite",
+  "conversations.approveSharedInvite",
+  "conversations.archive",
+  "conversations.canvases.create",
+  "conversations.close",
+  "conversations.create",
+  "conversations.invite",
+  "conversations.inviteShared",
+  "conversations.join",
+  "conversations.kick",
+  "conversations.leave",
+  "conversations.listConnectInvites",
+  "conversations.mark",
+  "conversations.open",
+  "conversations.rename",
+  "conversations.requestSharedInvite.approve",
+  "conversations.requestSharedInvite.deny",
+  "conversations.requestSharedInvite.list",
+  "conversations.setPurpose",
+  "conversations.setTopic",
+  "conversations.unarchive",
+  "dialog.open",
+  "dnd.endDnd",
+  "dnd.endSnooze",
+  "dnd.setSnooze",
+  "entity.acknowledgeCommentAction",
+  "entity.presentComments",
+  "entity.presentDetails",
+  "files.comments.delete",
+  "files.completeUploadExternal",
+  "files.delete",
+  "files.revokePublicURL",
+  "files.sharedPublicURL",
+  "functions.completeError",
+  "functions.completeSuccess",
+  "functions.distributions.permissions.add",
+  "functions.distributions.permissions.list",
+  "functions.distributions.permissions.remove",
+  "functions.distributions.permissions.set",
+  "functions.workflows.steps.list",
+  "functions.workflows.steps.responses.export",
+  "pins.add",
+  "pins.remove",
+  "reactions.add",
+  "reactions.remove",
+  "reminders.add",
+  "reminders.complete",
+  "reminders.delete",
+  "slackLists.access.delete",
+  "slackLists.access.set",
+  "slackLists.create",
+  "slackLists.download.get",
+  "slackLists.download.start",
+  "slackLists.items.create",
+  "slackLists.items.delete",
+  "slackLists.items.deleteMultiple",
+  "slackLists.items.info",
+  "slackLists.items.list",
+  "slackLists.items.update",
+  "slackLists.update",
+  "slackbot.skillSets.create",
+  "slackbot.skillSets.delete",
+  "slackbot.skillSets.info",
+  "slackbot.skillSets.items.add",
+  "slackbot.skillSets.items.remove",
+  "slackbot.skillSets.library.add",
+  "slackbot.skillSets.library.remove",
+  "slackbot.skillSets.list",
+  "slackbot.skillSets.update",
+  "slackbot.skills.create",
+  "slackbot.skills.delete",
+  "slackbot.skills.info",
+  "slackbot.skills.library.add",
+  "slackbot.skills.library.remove",
+  "slackbot.skills.list",
+  "slackbot.skills.update",
+  "stars.add",
+  "stars.remove",
+  "todos.create",
+  "todos.list",
+  "todos.update",
+  "usergroups.create",
+  "usergroups.disable",
+  "usergroups.enable",
+  "usergroups.update",
+  "usergroups.users.update",
+  "users.discoverableContacts.lookup",
+  "users.profile.set",
+  "users.setActive",
+  "users.setPresence",
+  "views.open",
+  "views.publish",
+  "views.push",
+  "views.update",
+  "workflows.featured.add",
+  "workflows.featured.list",
+  "workflows.featured.remove",
+  "workflows.featured.set",
+  "workflows.triggers.permissions.add",
+  "workflows.triggers.permissions.list",
+  "workflows.triggers.permissions.remove",
+  "workflows.triggers.permissions.set"
+]);
+
 // src/api.ts
 var SLACK_API = "https://slack.com/api";
 var SAFE_CODE = /^[a-z0-9_.]{1,64}$/;
@@ -53,6 +405,12 @@ var NON_IDEMPOTENT = /* @__PURE__ */ new Set([
   "conversations.create",
   "usergroups.create"
 ]);
+function encodingOf(method, options = {}) {
+  if (options.get) return "get";
+  if (options.form !== void 0) return options.form ? "form" : "json";
+  if (options.get === void 0 && GET_METHODS.has(method)) return "get";
+  return JSON_METHODS.has(method) ? "json" : "form";
+}
 var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function retryAfterS(headers) {
   const raw = headers.get("Retry-After");
@@ -80,10 +438,9 @@ async function slackCall(token, method, body = {}, options = {}) {
     headers: extraHeaders,
     sleep: sleep2 = defaultSleep,
     now = Date.now,
-    onRetry,
-    get = false,
-    form = false
+    onRetry
   } = options;
+  const encoding = encodingOf(method, options);
   if (options.token !== void 0) token = options.token;
   const repeatable = !NON_IDEMPOTENT.has(method);
   const start = now();
@@ -100,10 +457,10 @@ async function slackCall(token, method, body = {}, options = {}) {
     let url = `${baseUrl}/${method}`;
     const headers = { Authorization: `Bearer ${token}`, ...extraHeaders };
     let payload;
-    if (get) {
+    if (encoding === "get") {
       const q = encodeQuery(body);
       if (q) url = `${url}?${q}`;
-    } else if (form) {
+    } else if (encoding === "form") {
       headers["Content-Type"] = "application/x-www-form-urlencoded";
       payload = encodeQuery(body);
     } else {
@@ -113,7 +470,7 @@ async function slackCall(token, method, body = {}, options = {}) {
     let response;
     try {
       response = await fetchImpl(url, {
-        method: get ? "GET" : "POST",
+        method: encoding === "get" ? "GET" : "POST",
         headers,
         body: payload,
         ...timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}
@@ -563,7 +920,7 @@ var SlackClient = class _SlackClient {
   async call(method, body, options) {
     const merged = { ...this.options, ...options };
     const gap = merged.minIntervalMs;
-    if (gap && !merged.get) {
+    if (gap && encodingOf(method, merged) !== "get") {
       const wait = (this.shared.lastWrite ?? -Infinity) + gap - this.now();
       if (wait > 0) await (merged.sleep ?? sleep)(wait);
       this.shared.lastWrite = this.now();
@@ -646,8 +1003,7 @@ var SlackClient = class _SlackClient {
       this.paginate(
         "conversations.replies",
         { channel: this.channel, ts: threadId, include_all_metadata: true, limit: 200 },
-        "messages",
-        { get: true }
+        "messages"
       )
     );
     let messages = raw.map((m) => this.toMessage(m, ids));
@@ -663,8 +1019,7 @@ var SlackClient = class _SlackClient {
     for await (const raw of this.paginate(
       "conversations.history",
       { channel: this.channel, include_all_metadata: true, limit, ...range },
-      "messages",
-      { get: true }
+      "messages"
     )) {
       yield this.toMessage(raw, ids);
     }
@@ -803,7 +1158,7 @@ var SlackClient = class _SlackClient {
     const bytes = await toBytes(data);
     const request = { filename: name, length: bytes.byteLength };
     if (options.altText !== void 0) request["alt_txt"] = options.altText;
-    const target = await this.api("files.getUploadURLExternal", request, { form: true });
+    const target = await this.api("files.getUploadURLExternal", request);
     const id = target["file_id"];
     await this.sendUpload(target["upload_url"], bytes);
     const done = { files: [{ id, title: options.title ?? name }] };
@@ -912,12 +1267,12 @@ var SlackClient = class _SlackClient {
   }
   /** A file's `files.info` record (`mimetype`, `name`, `shares`, `url_private`, …). */
   async fileInfo(id) {
-    return (await this.api("files.info", { file: id }, { get: true }))["file"];
+    return (await this.api("files.info", { file: id }))["file"];
   }
   /** Delete a file (`files.delete`), e.g. the one an edit just replaced. A file that's already gone is fine. */
   async deleteFile(id) {
     try {
-      await this.api("files.delete", { file: id }, { form: true });
+      await this.api("files.delete", { file: id });
     } catch (e) {
       if (!(e instanceof SlackApiError && (e.code === "file_not_found" || e.code === "file_deleted"))) throw e;
     }
@@ -929,7 +1284,7 @@ var SlackClient = class _SlackClient {
   async message(ts) {
     let result;
     try {
-      result = await this.api("conversations.replies", { channel: this.channel, ts, limit: 1, include_all_metadata: true }, { get: true });
+      result = await this.api("conversations.replies", { channel: this.channel, ts, limit: 1, include_all_metadata: true });
     } catch (e) {
       if (e instanceof SlackApiError && (e.code === "thread_not_found" || e.code === "message_not_found")) return null;
       throw e;
@@ -940,7 +1295,7 @@ var SlackClient = class _SlackClient {
   }
   /** How many replies a thread has (0 for a message without one). Needs a history scope on this token. */
   async replyCount(ts) {
-    const result = await this.api("conversations.replies", { channel: this.channel, ts }, { get: true });
+    const result = await this.api("conversations.replies", { channel: this.channel, ts });
     const messages = result["messages"] ?? [];
     return messages[0]?.reply_count ?? Math.max(0, messages.length - 1);
   }
@@ -983,8 +1338,7 @@ var SlackClient = class _SlackClient {
   async permalink(messageTs) {
     const result = await this.api(
       "chat.getPermalink",
-      { channel: this.channel, message_ts: messageTs },
-      { get: true }
+      { channel: this.channel, message_ts: messageTs }
     );
     return result["permalink"];
   }
@@ -1005,7 +1359,7 @@ var SlackClient = class _SlackClient {
     }
   }
   async reactions(ts) {
-    const result = await this.api("reactions.get", { channel: this.channel, timestamp: ts, full: true }, { get: true });
+    const result = await this.api("reactions.get", { channel: this.channel, timestamp: ts, full: true });
     return result["message"]?.reactions ?? [];
   }
   async cachedUser(key, load, fresh = false) {
@@ -1042,7 +1396,7 @@ var SlackClient = class _SlackClient {
   async userInfo(id, options = {}) {
     return this.cachedUser(
       `id:${id}`,
-      async () => toUser((await this.api("users.info", { user: id }, { get: true }))["user"]),
+      async () => toUser((await this.api("users.info", { user: id }))["user"]),
       options.fresh
     );
   }
@@ -1051,7 +1405,7 @@ var SlackClient = class _SlackClient {
     const normalized = email.trim().toLowerCase();
     return this.cachedUser(
       `email:${normalized}`,
-      async () => toUser((await this.api("users.lookupByEmail", { email: normalized }, { get: true }))["user"]),
+      async () => toUser((await this.api("users.lookupByEmail", { email: normalized }))["user"]),
       options.fresh
     );
   }
@@ -1059,18 +1413,18 @@ var SlackClient = class _SlackClient {
   async usergroupMembers(idOrHandle) {
     let id = idOrHandle.replace(/^@/, "");
     if (!/^S[A-Z0-9]+$/.test(id)) {
-      const groups = (await this.api("usergroups.list", {}, { get: true }))["usergroups"] ?? [];
+      const groups = (await this.api("usergroups.list", {}))["usergroups"] ?? [];
       const group = groups.find((g) => g.handle === id);
       if (!group) throw new SlackApiError("usergroups.list", "no_such_subteam", 200);
       id = group.id;
     }
-    return (await this.api("usergroups.users.list", { usergroup: id }, { get: true }))["users"] ?? [];
+    return (await this.api("usergroups.users.list", { usergroup: id }))["users"] ?? [];
   }
   /** Every workspace member (`users.list`), lazily. */
   users() {
     const client = this;
     return (async function* () {
-      for await (const raw of client.paginate("users.list", { limit: 200 }, "members", { get: true })) {
+      for await (const raw of client.paginate("users.list", { limit: 200 }, "members")) {
         yield toUser(raw);
       }
     })();
@@ -1103,8 +1457,7 @@ var SlackClient = class _SlackClient {
         for await (const c of this.paginate(
           "conversations.list",
           { types: "public_channel,private_channel", exclude_archived: !archived, limit: 1e3 },
-          "channels",
-          { get: true }
+          "channels"
         )) {
           map.set(c.name, c.id);
         }
@@ -1265,6 +1618,7 @@ export {
   SLACK_API,
   SlackApiError,
   NON_IDEMPOTENT,
+  encodingOf,
   slackCall,
   slackApi,
   paginate,
@@ -1302,4 +1656,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-5FXIYKTE.js.map
+//# sourceMappingURL=chunk-3FNV4LTT.js.map

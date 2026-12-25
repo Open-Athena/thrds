@@ -1,7 +1,7 @@
 import { AvatarStore } from './avatar.js';
-import { i as SlotState, j as SlotStore } from './slots-C4EtAloE.js';
+import { i as SlotState, j as SlotStore } from './slots-DmCFuSuD.js';
 import './core-BNb_OG-w.js';
-import './slack-BAoB1j3N.js';
+import './slack-CLK6XrVC.js';
 
 /**
  * `@open-athena/thrds/kv`: Cloudflare KV (or any get/put JSON store) for slot state and hosted avatars.

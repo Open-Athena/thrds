@@ -1,8 +1,9 @@
 import { h as ThreadClient, S as Sender, U as Unfurl, M as Message, b as MessageMetadata, d as MsgLike, g as Thread, e as SyncOptions, f as SyncResult, c as Msg } from './core-BNb_OG-w.js';
 
 /**
- * Slack Web API transport: one place for the `Bearer` + JSON/query request, the `ok` check, retries and timeouts that
- * every bot otherwise re-writes. Web APIs only (`fetch`, `AbortSignal`), so it runs on Workers and Node alike.
+ * Slack Web API transport: one place for the `Bearer` request (sent as Slack documents each method), the `ok`
+ * check, retries and timeouts that every bot otherwise re-writes. Web APIs only (`fetch`, `AbortSignal`), so it runs
+ * on Workers and Node alike.
  */
 declare const SLACK_API = "https://slack.com/api";
 /** A Slack response that came back `ok`. Method-specific fields are untyped; read them where they're used. */
@@ -84,11 +85,26 @@ interface TransportOptions {
 interface CallOptions extends TransportOptions {
     /** Use this token for this call instead of the client's (e.g. a user token for deleting a user's message). */
     token?: string;
-    /** Send `body` as query parameters on a GET (read methods that don't accept JSON, e.g. `users.lookupByEmail`). */
+    /**
+     * `true`: a GET, `body` as query parameters; `false`: a POST. Default: as Slack documents the method (`encodingOf`),
+     * so only a method its reference doesn't list should need it.
+     */
     get?: boolean;
-    /** POST `body` form-encoded instead of as JSON (methods that don't accept JSON bodies). */
+    /** For a POST, `true`: form-encoded; `false`: JSON. Default: as Slack documents the method, like `get`. */
     form?: boolean;
 }
+/** How a call is sent: a GET with query parameters, or a POST with a JSON or a form-encoded body. */
+type Encoding = "get" | "json" | "form";
+/**
+ * How `slackCall` sends `method`: as Slack's method reference documents it (`slack-methods.ts`, generated from it).
+ * A GET method's arguments go in the query; a POST method gets JSON only where it lists `application/json`, since
+ * Slack ignores a JSON body on any other method; and a method the docs don't list is form-encoded, which every method
+ * takes. `get` / `form` given win.
+ */
+declare function encodingOf(method: string, options?: {
+    get?: boolean;
+    form?: boolean;
+}): Encoding;
 /** A successful call's JSON and headers (`auth.test`'s `x-oauth-scopes` lives in a header). */
 declare function slackCall(token: string, method: string, body?: Record<string, unknown>, options?: CallOptions): Promise<{
     json: SlackResponse;
@@ -670,4 +686,4 @@ declare class SlackClient implements ThreadClient {
     }): Promise<LinkedSyncResult>;
 }
 
-export { paginate as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type SlackUser as E, FILE_HASHES as F, type TransportOptions as G, USER_TTL_MS as H, type UploadData as I, type UploadOptions as J, assertFilesAttachable as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, attachedFiles as O, buildDetailMessages as P, buildSummaryMessages as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, codePoints as V, collect as W, defaultBullet as X, definitelyNotAttached as Y, fallbackText as Z, isProcessed as _, type Auth as a, sectionBlocks as a0, senderOverrides as a1, slackApi as a2, slackCall as a3, splitBody as a4, storedBytes as a5, swapFiles as a6, toBytes as a7, utf8Bytes as a8, webClientTransport as a9, withFiles as aa, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };
+export { fallbackText as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type Encoding as E, FILE_HASHES as F, type SlackUser as G, type TransportOptions as H, USER_TTL_MS as I, type UploadData as J, type UploadOptions as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, assertFilesAttachable as O, attachedFiles as P, buildDetailMessages as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, buildSummaryMessages as V, codePoints as W, collect as X, defaultBullet as Y, definitelyNotAttached as Z, encodingOf as _, type Auth as a, isProcessed as a0, paginate as a1, sectionBlocks as a2, senderOverrides as a3, slackApi as a4, slackCall as a5, splitBody as a6, storedBytes as a7, swapFiles as a8, toBytes as a9, utf8Bytes as aa, webClientTransport as ab, withFiles as ac, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };

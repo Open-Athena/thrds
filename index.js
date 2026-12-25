@@ -24,6 +24,7 @@ import {
   collect,
   defaultBullet,
   definitelyNotAttached,
+  encodingOf,
   fallbackText,
   isProcessed,
   paginate,
@@ -38,7 +39,7 @@ import {
   utf8Bytes,
   webClientTransport,
   withFiles
-} from "./chunk-5FXIYKTE.js";
+} from "./chunk-3FNV4LTT.js";
 import {
   EditRateLimited,
   OrphanedRepliesError,
@@ -865,7 +866,7 @@ function sendable(text, blocks) {
 }
 var keep = (f, includeForeign) => includeForeign || f.ours && POST_SUBTYPES.includes(f.subtype);
 async function newestTopLevel(client, channel) {
-  const r = await client.api("conversations.history", { channel, limit: 1 }, { get: true });
+  const r = await client.api("conversations.history", { channel, limit: 1 });
   const messages = r["messages"] ?? [];
   return messages[0]?.ts ?? null;
 }
@@ -874,8 +875,7 @@ async function threadRaw(client, channel, threadTs) {
   for await (const m of client.paginate(
     "conversations.replies",
     { channel, ts: threadTs, include_all_metadata: true, limit: 200 },
-    "messages",
-    { get: true }
+    "messages"
   )) out.push(m);
   return out;
 }
@@ -894,7 +894,7 @@ async function findHistory(client, options = {}) {
   let newest;
   const out = [];
   const seen = /* @__PURE__ */ new Set();
-  for await (const m of client.paginate("conversations.history", params, "messages", { get: true })) {
+  for await (const m of client.paginate("conversations.history", params, "messages")) {
     if (newest === void 0) newest = options.latest === void 0 ? m.ts : await newestTopLevel(client, channel);
     if (!seen.has(m.ts)) {
       seen.add(m.ts);
@@ -931,7 +931,7 @@ async function findThread(client, threadTs, options = {}) {
 async function readMessage(client, channel, ts) {
   let r;
   try {
-    r = await client.api("conversations.replies", { channel, ts, limit: 1, include_all_metadata: true }, { get: true });
+    r = await client.api("conversations.replies", { channel, ts, limit: 1, include_all_metadata: true });
   } catch (e) {
     if (e instanceof SlackApiError && (e.code === "thread_not_found" || e.code === "message_not_found")) return null;
     throw e;
@@ -1291,6 +1291,7 @@ export {
   describeSender,
   divider,
   encodePrivateMetadata,
+  encodingOf,
   escape,
   fallbackText,
   findHistory,
