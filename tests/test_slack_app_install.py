@@ -163,7 +163,7 @@ def test_oauth_access_is_sent_once_with_basic_auth(monkeypatch):
     monkeypatch.setattr("thrds._http.urllib.request.urlopen", urlopen)
     monkeypatch.setattr("thrds.slack.time.sleep", lambda s: None)
     with pytest.raises(SlackApiError) as e:
-        api_request("oauth.v2.access", None, {"code": "CODE-1"}, form=True, basic=(CLIENT_ID, SECRET))
+        api_request("oauth.v2.access", None, {"code": "CODE-1"}, basic=(CLIENT_ID, SECRET))
     assert e.value.code == "http_502"
     assert calls == [("https://slack.com/api/oauth.v2.access", BASIC, "code=CODE-1")]
     no_secrets(str(e.value))
@@ -372,8 +372,8 @@ def test_creds_from_stdin_checks_the_client_id_then_stores(monkeypatch, error: s
     slack = fake(monkeypatch, {"oauth.v2.exchange": {"ok": False, "error": error}})
     r = run("creds", "-s", "-c", CLIENT_ID, input=f"{SECRET}\n")
     assert (r.exit_code, r.stdout) == (0, f"stored app {APP}'s client ID and secret ({len(SECRET)} chars); Slack knows the client ID, and `slck app install` will test the secret\n")
-    assert [(c.endpoint, c.auth, c.form) for c in slack.calls] == [
-        ("oauth.v2.exchange", None, {"client_id": CLIENT_ID, "client_secret": SECRET, "token": "xoxb-thrds-client-id-check"}),
+    assert [(c.endpoint, c.auth, c.args, c.encoding) for c in slack.calls] == [
+        ("oauth.v2.exchange", None, {"client_id": CLIENT_ID, "client_secret": SECRET, "token": "xoxb-thrds-client-id-check"}, "form"),
     ]
     assert CredStore().load() == {APP: AppCreds(CLIENT_ID, SECRET)}
     assert stat.S_IMODE(os.stat(CredStore().path).st_mode) == 0o600

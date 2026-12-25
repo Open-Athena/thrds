@@ -14,7 +14,7 @@ import pytest
 
 from thrds.core import Image, Msg, Thread
 from thrds.imageblock import from_block, image_line
-from thrds.slack import SlackClient
+from thrds.slack import SlackClient, encoding_of
 from tests.http_fakes import Resp
 
 PNG = b"\x89PNG\r\n\x1a\nfake-bytes"
@@ -32,8 +32,8 @@ class _FakeSlack(SlackClient):
         self._history = history or []
         self._n = 0
 
-    def _request(self, endpoint, data=None, method="POST", form=False):
-        self.calls.append((endpoint, data, f"{method} form" if form else method))
+    def _request(self, endpoint, data=None, method=None, form=None):
+        self.calls.append((endpoint, data, encoding_of(endpoint, method, form)))
         if endpoint == "files.getUploadURLExternal":
             self._n += 1
             return {"ok": True, "upload_url": f"https://files.slack.test/up/{self._n}",

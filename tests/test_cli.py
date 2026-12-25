@@ -116,7 +116,7 @@ class SlackSpy:
             on_page(1, sum(1 + len(s.thread_ts_by_slug) for s in (self.scan_returns or {}).values()))
         return self.scan_returns or {}
 
-    def _request(self, api_method, data, **_kw):
+    def _request(self, api_method, data=None, **_kw):
         """Minimal `_request` shim so `cli._channel_url` can call `auth.test`."""
         if api_method == 'auth.test':
             return {'url': 'https://openathena.slack.com/'}

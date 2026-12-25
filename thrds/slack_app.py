@@ -186,7 +186,7 @@ class CredStore(JsonStore):
 
 def rotate(refresh_token: str) -> TokenEntry:
     """Trade a refresh token for a new access + refresh token pair (`tooling.tokens.rotate`)."""
-    r = api_request("tooling.tokens.rotate", None, {"refresh_token": refresh_token}, form=True)
+    r = api_request("tooling.tokens.rotate", None, {"refresh_token": refresh_token})
     return TokenEntry(
         team_id=r["team_id"],
         user_id=r["user_id"],
@@ -371,13 +371,13 @@ def problems(e: SlackApiError) -> list[Problem]:
 
 class AppClient:
     """The `apps.manifest.*` calls, with a configuration access token (`fresh_token`). Each sends the manifest as a
-    JSON string in a form field, as the methods take it."""
+    JSON string, as the methods take it."""
 
     def __init__(self, token: str):
         self.token = token
 
     def _call(self, endpoint: str, data: dict[str, str]) -> dict:
-        return api_request(endpoint, self.token, data, form=True)
+        return api_request(endpoint, self.token, data)
 
     def export(self, app_id: str) -> dict:
         return self._call("apps.manifest.export", {"app_id": app_id})["manifest"]

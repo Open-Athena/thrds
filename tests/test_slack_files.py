@@ -19,6 +19,7 @@ from thrds.slack import (
     FilesNotAttachedError,
     SlackApiError,
     SlackClient,
+    encoding_of,
     hash53_bytes,
     is_processed,
 )
@@ -54,8 +55,8 @@ class _Files(SlackClient):
         self.fail_upload = fail_upload
         self.n = 0
 
-    def _request(self, endpoint, data=None, method="POST", form=False):
-        self.calls.append((endpoint, data, f"{method} form" if form else method))
+    def _request(self, endpoint, data=None, method=None, form=None):
+        self.calls.append((endpoint, data, encoding_of(endpoint, method, form)))
         if endpoint == "files.getUploadURLExternal":
             if data["filename"] == self.fail_upload:
                 raise SlackApiError(endpoint, "invalid_name")
@@ -116,9 +117,9 @@ def test_upload_unshared_and_processed_by_default(uploads):
     c = _Files()
     assert c.upload("fleet.png", b"PNG!", alt_text="fleet") == "F1"
     assert c.calls == [
-        ("files.getUploadURLExternal", {"filename": "fleet.png", "length": "4", "alt_txt": "fleet"}, "POST form"),
-        ("files.completeUploadExternal", {"files": [{"id": "F1"}]}, "POST"),
-        ("files.info", {"file": "F1"}, "GET"),
+        ("files.getUploadURLExternal", {"filename": "fleet.png", "length": "4", "alt_txt": "fleet"}, "form"),
+        ("files.completeUploadExternal", {"files": [{"id": "F1"}]}, "json"),
+        ("files.info", {"file": "F1"}, "get"),
     ]
     assert uploads == [("https://files.slack.test/up/1", b"PNG!")]
 
@@ -127,11 +128,11 @@ def test_upload_shared_into_a_thread_str_as_utf8(uploads):
     c = _Files()
     c.upload("notes.txt", "héllo", channel="C9", initial_comment="notes", thread_ts="1.0", title="Notes", processed=False)
     assert c.calls == [
-        ("files.getUploadURLExternal", {"filename": "notes.txt", "length": "6"}, "POST form"),
+        ("files.getUploadURLExternal", {"filename": "notes.txt", "length": "6"}, "form"),
         ("files.completeUploadExternal", {
             "files": [{"id": "F1", "title": "Notes"}],
             "channel_id": "C9", "initial_comment": "notes", "thread_ts": "1.0",
-        }, "POST"),
+        }, "json"),
     ]
     assert uploads == [("https://files.slack.test/up/1", "héllo".encode())]
 
@@ -153,7 +154,7 @@ def test_upload_processed_times_out_and_deletes_the_unshared_file(uploads, clock
         "F1", 2.5, True, "Slack hadn't processed file F1 after 2.5 s (deleted it)",
     )
     assert clock == [0.5, 0.5, 0.5, 0.5, 0.5]
-    assert c.calls[-1] == ("files.delete", {"file": "F1"}, "POST")
+    assert c.calls[-1] == ("files.delete", {"file": "F1"}, "json")
 
 
 def test_upload_poll_count_bounds_a_frozen_clock(uploads, monkeypatch):
@@ -221,7 +222,7 @@ def test_delete_file_tolerates_already_gone():
     _Files(delete_error="file_deleted").delete_file("F1")
     c = _Files()
     c.delete_file("F1")
-    assert c.calls == [("files.delete", {"file": "F1"}, "POST")]
+    assert c.calls == [("files.delete", {"file": "F1"}, "json")]
     with pytest.raises(SlackApiError) as e:
         _Files(delete_error="cant_delete_file").delete_file("F1")
     assert (e.value.code, str(e.value)) == ("cant_delete_file", "Slack API error: cant_delete_file")
@@ -231,11 +232,11 @@ def test_post_with_files_posts_then_attaches_by_edit():
     c = _Files()
     assert c.post("card", raw=True, files=["F1"]).id == "5.0"
     assert c.calls == [
-        ("chat.postMessage", {"channel": "C1", "text": "card", "unfurl_links": False, "unfurl_media": False}, "POST"),
+        ("chat.postMessage", {"channel": "C1", "text": "card", "unfurl_links": False, "unfurl_media": False}, "json"),
         ("chat.update", {
             "channel": "C1", "ts": "5.0", "text": "card",
             "unfurl_links": False, "unfurl_media": False, "file_ids": ["F1"],
-        }, "POST"),
+        }, "json"),
     ]
 
 

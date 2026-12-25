@@ -172,7 +172,7 @@ def oauth_access(creds: AppCreds, code: str, redirect: str | None) -> dict:
     """`oauth.v2.access`: the client credentials as HTTP Basic auth (Slack's recommendation; it keeps the secret out
     of the body), ``code`` and the ``redirect_uri`` the authorize step sent."""
     data = {"code": code} | ({"redirect_uri": redirect} if redirect is not None else {})
-    return api_request("oauth.v2.access", None, data, form=True, basic=(creds.client_id, creds.client_secret))
+    return api_request("oauth.v2.access", None, data, basic=(creds.client_id, creds.client_secret))
 
 
 def check_client_id(creds: AppCreds) -> None:
@@ -183,7 +183,7 @@ def check_client_id(creds: AppCreds) -> None:
     ``invalid_token``) for a known one. It takes the client only in the form body, not as Basic auth."""
     data = {"client_id": creds.client_id, "client_secret": creds.client_secret, "token": CHECK_TOKEN}
     try:
-        api_request("oauth.v2.exchange", None, data, form=True)
+        api_request("oauth.v2.exchange", None, data)
     except SlackApiError as e:
         if e.code in ("token_rotation_not_enabled", "invalid_token"):
             return

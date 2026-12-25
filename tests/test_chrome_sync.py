@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from thrds import DocMessage, DocThread, SessionState, ThreadEntry, ThreadTarget
-from thrds.slack import SLACK_MESSAGE_LIMIT, SlackClient
+from thrds.slack import SLACK_MESSAGE_LIMIT, SlackClient, encoding_of
 from thrds.state import StagingChrome
 
 PARENT = 'https://openathena.slack.com/archives/C0BN20081CH/p1786980761357209'
@@ -657,10 +657,10 @@ def _naming_client(monkeypatch, names: dict[str, str], fail: bool = False):
 
     def fake_request(endpoint, data=None, **kw):
         assert endpoint == 'conversations.info'
-        # Slack answers a JSON POST here with `invalid_arguments`; only the
-        # urlencoded GET works. Pinned because a fake that accepts any method
-        # let exactly this bug ship green.
-        assert kw.get('method') == 'GET'
+        # Slack answers a JSON POST here with `invalid_arguments`; it documents
+        # a GET. Pinned because a fake that accepts any encoding let exactly
+        # this bug ship green.
+        assert encoding_of(endpoint, kw.get('method'), kw.get('form')) == 'get'
         calls.append(data['channel'])
         if fail:
             raise RuntimeError('channel_not_found')

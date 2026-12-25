@@ -684,7 +684,7 @@ def _channel_url(channel_id: str) -> str:
     """
     client = _make_slack_client()
     # `auth.test` returns `url`: `https://<workspace>.slack.com/`.
-    workspace_url = client._request('auth.test', {}, method='GET')['url'].rstrip('/')
+    workspace_url = client._request('auth.test')['url'].rstrip('/')
     return f'{workspace_url}/archives/{channel_id}'
 
 

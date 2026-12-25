@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from thrds.slack import SlackClient
+from thrds.slack import SlackClient, encoding_of
 
 
 class _FakeSlackClient(SlackClient):
@@ -18,8 +18,8 @@ class _FakeSlackClient(SlackClient):
         self._handler = handler
         self.calls: list[tuple[str, dict, str]] = []
 
-    def _request(self, endpoint, data=None, method='POST'):
-        self.calls.append((endpoint, data, method))
+    def _request(self, endpoint, data=None, method=None, form=None):
+        self.calls.append((endpoint, data, encoding_of(endpoint, method, form)))
         if endpoint == 'conversations.list':
             return self._handler(data)
         raise NotImplementedError(f'no handler for {endpoint}')
@@ -34,16 +34,11 @@ def _single_page(channels):
 # --- request shape (guards against regressions of live-caught bugs) ---
 
 def test_list_channels_uses_GET_not_JSON_post():
-    """`conversations.list` must be GET/urlencoded — a JSON POST silently
-    returns only public channels (Slack quietly ignores the `types` param).
-    This test locks in the fix.
-    """
+    """`conversations.list` goes out as a GET, as Slack documents it: a JSON
+    POST silently returns only public channels (Slack ignores its `types`)."""
     client = _FakeSlackClient(_single_page([]))
     client.list_channels_by_name()
-    assert len(client.calls) == 1
-    endpoint, data, method = client.calls[0]
-    assert endpoint == 'conversations.list'
-    assert method == 'GET'
+    assert [(endpoint, encoding) for endpoint, _, encoding in client.calls] == [('conversations.list', 'get')]
 
 
 def test_list_channels_requests_public_private_and_mpim_types():

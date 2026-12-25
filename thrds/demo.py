@@ -110,7 +110,7 @@ def _on(client, channel: str):
 
 def _thread(client, channel: str, root: str) -> list[dict]:
     """The thread at ``root`` as Slack stores it, reduced to what the checks compare: ts, author and text."""
-    r = client._request('conversations.replies', {'channel': channel, 'ts': root}, method='GET')
+    r = client._request('conversations.replies', {'channel': channel, 'ts': root})
     return [{'ts': m['ts'], 'user': m.get('user'), 'bot_id': m.get('bot_id'), 'text': m.get('text')} for m in r['messages']]
 
 
@@ -204,7 +204,7 @@ def run(channel: str, *, staging: str = 'dm', keep: bool = False) -> list[Check]
         out = verb(sess, 'pull')
         check('pull finds nothing new', 'no content changes from Slack' in out.splitlines(), 'pull reported changes')
         if reacted:
-            name = bot._request('auth.test', method='POST')['user']
+            name = bot._request('auth.test')['user']
             got = status_row(verb(sess, 'status'), f.name)[4]
             check("pull records the bot's reactions", got == f'👍 {name}; [1] ✅ {name}', f'status shows {got!r}')
         clean = all(k.ok for k in checks)

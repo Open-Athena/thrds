@@ -12,7 +12,7 @@ from thrds import LinkedThread, Section
 from thrds._http import fetch_bytes
 from thrds.core import EditRateLimited, Image
 from thrds.discord import DiscordApiError, DiscordClient, DiscordWebhookClient
-from thrds.slack import SlackApiError, SlackClient
+from thrds.slack import SlackApiError, SlackClient, api_request
 
 
 class _FakeSlackClient(SlackClient):
@@ -297,11 +297,44 @@ def test_slack_retries_5xx_and_transport_errors_only_where_sending_twice_is_safe
         assert (e.value.code, e.value.definite, len(net.calls)) == (code, False, 1)
     net.replies, net.calls[:] = [BAD_GATEWAY] * 4, []
     with pytest.raises(SlackApiError) as e:
-        _slack()._request("conversations.history", {"channel": "C1"}, method="GET")
+        _slack()._request("conversations.history", {"channel": "C1"})
     assert (e.value.code, str(e.value), len(net.calls)) == (
         "http_502", "Slack API error: http_502: HTTP 502: <html>Bad Gateway</html> (after 4 attempts)", 4,
     )
 
+
+def test_slack_sends_each_method_as_its_reference_documents_it(net, slept):
+    """A method Slack documents as GET sends its arguments as a query string; a POST sends JSON only where the method
+    lists `application/json` (Slack ignores a JSON body elsewhere), else form-encoded, as for a method the reference
+    doesn't list. ``method`` / ``form`` override that."""
+    calls = [
+        ("conversations.info", {"channel": "C1"}, {}),
+        ("chat.getPermalink", {"channel": "C1", "message_ts": "1.0"}, {}),
+        ("auth.test", None, {}),
+        ("chat.postMessage", {"channel": "C1", "text": "hi"}, {}),
+        ("files.getUploadURLExternal", {"filename": "a.png", "length": 3}, {}),
+        ("undocumented.method", {"x": 1}, {}),
+        ("conversations.info", {"channel": "C1"}, {"method": "POST"}),
+        ("chat.postMessage", {"channel": "C1"}, {"form": True}),
+        ("files.getUploadURLExternal", {"filename": "a.png"}, {"form": False}),
+    ]
+    net.replies = [OK] * len(calls)
+    for endpoint, data, kw in calls:
+        api_request(endpoint, "xoxb-t", data, **kw)
+    assert [
+        f"{r.get_method()} {r.full_url.removeprefix('https://slack.com/api/')} {r.get_header('Content-type', '-')} {(r.data or b'').decode()}"
+        for r in net.calls
+    ] == [
+        "GET conversations.info?channel=C1 - ",
+        "GET chat.getPermalink?channel=C1&message_ts=1.0 - ",
+        "POST auth.test application/json; charset=utf-8 ",
+        'POST chat.postMessage application/json; charset=utf-8 {"channel": "C1", "text": "hi"}',
+        "POST files.getUploadURLExternal application/x-www-form-urlencoded filename=a.png&length=3",
+        "POST undocumented.method application/x-www-form-urlencoded x=1",
+        "POST conversations.info application/x-www-form-urlencoded channel=C1",
+        "POST chat.postMessage application/x-www-form-urlencoded channel=C1",
+        'POST files.getUploadURLExternal application/json; charset=utf-8 {"filename": "a.png"}',
+    ]
 
 def test_slack_4xx_is_definite(net, slept):
     net.replies = [(403, "forbidden")]

@@ -650,7 +650,7 @@ def plan(
 
 
 def _newest_top_level(client: SlackClient, channel: str) -> str | None:
-    result = client._request("conversations.history", {"channel": channel, "limit": 1}, method="GET")
+    result = client._request("conversations.history", {"channel": channel, "limit": 1})
     messages = result.get("messages", [])
     return messages[0]["ts"] if messages else None
 
@@ -733,7 +733,6 @@ def read_message(client: SlackClient, channel: str, ts: str) -> dict | None:
         result = client._request(
             "conversations.replies",
             {"channel": channel, "ts": ts, "limit": 1, "include_all_metadata": True},
-            method="GET",
         )
     except SlackApiError as e:
         if e.code in ("thread_not_found", "message_not_found"):

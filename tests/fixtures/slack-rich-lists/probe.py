@@ -82,7 +82,7 @@ def client(env: str) -> SlackClient:
 
 
 def stored(c: SlackClient, ts: str) -> dict:
-    [m] = c._request('conversations.history', {'channel': c.channel, 'latest': ts, 'oldest': ts, 'inclusive': True, 'limit': 1}, method='GET')['messages']
+    [m] = c._request('conversations.history', {'channel': c.channel, 'latest': ts, 'oldest': ts, 'inclusive': True, 'limit': 1})['messages']
     return m
 
 

@@ -28,6 +28,7 @@ from .chrome import (
 )
 from .core import Image, Message, Msg, OrphanedRepliesError, SyncOptions, SyncResult, Thread, sync
 from .doc import Doc, DocMessage, DocSyncResult, DocThread, Frontmatter
+from .slack_methods import GET_METHODS, JSON_METHODS
 from .imageblock import (
     ImageRef,
     bust_token,
@@ -329,22 +330,42 @@ _NOT_IDEMPOTENT = frozenset({
 })
 
 
+def encoding_of(endpoint: str, method: str | None = None, form: bool | None = None) -> str:
+    """How `api_request` sends ``endpoint``: ``"get"`` (``data`` as the query string), ``"json"`` or ``"form"`` (a
+    POST body). By default, as Slack's reference documents the method (`slack_methods`, generated from it): a GET,
+    else JSON where the method lists ``application/json``, else form-encoded (Slack ignores a JSON body there, and
+    takes form-encoded arguments everywhere: a JSON POST to `conversations.list` drops its ``types``, so only public
+    channels come back). ``method`` ``"GET"`` / ``"POST"`` and ``form`` override that, for a method the reference
+    doesn't list."""
+    if method not in (None, "GET", "POST"):
+        raise ValueError(f"encoding_of: method {method!r}; expected 'GET', 'POST' or None")
+    if method == "GET":
+        return "get"
+    if form is not None:
+        return "form" if form else "json"
+    if method is None and endpoint in GET_METHODS:
+        return "get"
+    return "json" if endpoint in JSON_METHODS else "form"
+
+
 def api_request(
     endpoint: str,
     token: str | None,
     data: dict | None = None,
-    method: str = "POST",
+    method: str | None = None,
     *,
-    form: bool = False,
+    form: bool | None = None,
     basic: tuple[str, str] | None = None,
 ) -> dict:
     """One Slack Web API call, through `_http.send`: a 429 waits out ``Retry-After``; a 5xx, a timeout or a non-JSON
     2xx is retried unless ``endpoint`` is in `_NOT_IDEMPOTENT`. Returns the ``ok: true`` body; raises `SlackApiError`.
 
-    A GET sends ``data`` as the query string; a POST sends it as JSON, or form-encoded with ``form`` (string values;
-    `tooling.tokens.rotate` takes only that). ``token`` ``None`` sends no ``Authorization`` header, unless ``basic``
-    is an app's ``(client_id, client_secret)``, sent as HTTP Basic auth (`oauth.v2.access`). Neither ever appears in
-    an error."""
+    Sent as Slack documents ``endpoint`` (`encoding_of`; ``method`` / ``form`` override it): a GET sends ``data`` as
+    the query string, a POST as JSON or form-encoded (string values). ``token`` ``None`` sends no ``Authorization``
+    header, unless ``basic`` is an app's ``(client_id, client_secret)``, sent as HTTP Basic auth (`oauth.v2.access`).
+    Neither ever appears in an error."""
+    encoding = encoding_of(endpoint, method, form)
+    method = "GET" if encoding == "get" else "POST"
     url = f"https://slack.com/api/{endpoint}"
     if token is not None and basic is not None:
         raise ValueError("api_request: pass a token or Basic credentials, not both")
@@ -352,17 +373,18 @@ def api_request(
         headers = {"Authorization": "Basic " + base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()}
     else:
         headers = {} if token is None else {"Authorization": f"Bearer {token}"}
-    if method == "GET" and data:
-        url = f"{url}?{urlencode(data)}"
+    if encoding == "get":
+        if data:
+            url = f"{url}?{urlencode(data)}"
         body = None
-    elif form:
+    elif encoding == "form":
         headers["Content-Type"] = "application/x-www-form-urlencoded"
         body = urlencode(data or {}).encode()
     else:
         headers["Content-Type"] = "application/json; charset=utf-8"
         body = json.dumps(data).encode() if data else None
     shape = request_shape(data)
-    idempotent = method == "GET" or endpoint not in _NOT_IDEMPOTENT
+    idempotent = encoding == "get" or endpoint not in _NOT_IDEMPOTENT
 
     def parse(resp: _http.Response) -> dict:
         if resp.status == 429:
@@ -732,7 +754,7 @@ class SlackClient:
         if we only checked `user`.
         """
         if self._bot_ids is None:
-            result = self._request("auth.test", method="POST")
+            result = self._request("auth.test")
             self._bot_ids = (result["user_id"], result.get("bot_id"))
         return self._bot_ids
 
@@ -745,9 +767,11 @@ class SlackClient:
         self,
         endpoint: str,
         data: dict | None = None,
-        method: str = "POST",
-        form: bool = False,
+        method: str | None = None,
+        form: bool | None = None,
     ) -> dict:
+        """`api_request` with this client's token: sent as Slack documents ``endpoint`` unless ``method`` / ``form``
+        say otherwise (`encoding_of`)."""
         return api_request(endpoint, self.token, data, method, form=form)
 
     def _metadata_for(self, content: str) -> dict | None:
@@ -772,7 +796,7 @@ class SlackClient:
             data = {**params, "limit": page_size, "include_all_metadata": True}
             if cursor:
                 data["cursor"] = cursor
-            result = self._request(endpoint, data, method="GET")
+            result = self._request(endpoint, data)
             yield from result.get("messages", [])
             cursor = (result.get("response_metadata") or {}).get("next_cursor")
             if not cursor:
@@ -1079,7 +1103,7 @@ class SlackClient:
         result = self._request("reactions.get", {
             "channel": self.channel,
             "timestamp": message_id,
-        }, method="GET")
+        })
         return result.get("message", {}).get("reactions", []) or []
 
     def canonical(self, content: str) -> str:
@@ -1452,8 +1476,7 @@ class SlackClient:
         request = {"filename": name, "length": str(len(body))}
         if alt_text is not None:
             request["alt_txt"] = alt_text
-        # A form POST, as Slack documents it: it lists no JSON content type.
-        up = self._request("files.getUploadURLExternal", request, form=True)
+        up = self._request("files.getUploadURLExternal", request)
         file_id = up["file_id"]
         self._send_upload(up["upload_url"], body)
         entry = {"id": file_id}
@@ -1516,7 +1539,7 @@ class SlackClient:
         """Message ``ts`` as Slack returns it (``{}`` if it isn't there)."""
         result = self._request("conversations.replies", {
             "channel": self.channel, "ts": ts, "limit": 1, "include_all_metadata": True,
-        }, method="GET")
+        })
         msgs = result.get("messages") or []
         return msgs[0] if msgs and msgs[0].get("ts") == ts else {}
 
@@ -1639,7 +1662,7 @@ class SlackClient:
 
     def file_info(self, file_id: str) -> dict:
         """A file's ``files.info`` record (``mimetype``, ``name``, ``shares``, …)."""
-        return self._request("files.info", {"file": file_id}, method="GET")["file"]
+        return self._request("files.info", {"file": file_id})["file"]
 
     def delete_file(self, file_id: str) -> None:
         """Delete a file (``files.delete``), e.g. the one an edit just
@@ -1773,7 +1796,7 @@ class SlackClient:
         result = self._request("chat.getPermalink", {
             "channel": channel if channel is not None else self.channel,
             "message_ts": message_ts,
-        }, method="GET")
+        })
         return result["permalink"]
 
     def delete(self, message_id: str, orphans_ok: bool = False) -> None:
@@ -1781,7 +1804,7 @@ class SlackClient:
             result = self._request("conversations.replies", {
                 "channel": self.channel,
                 "ts": message_id,
-            }, method="GET")
+            })
             replies = result.get("messages", [])
             if len(replies) > 1:
                 raise OrphanedRepliesError(message_id, len(replies) - 1)
@@ -2112,7 +2135,6 @@ class SlackClient:
                 r = self._request(
                     "users.conversations",
                     {"types": "im", "limit": 200, **({"cursor": cursor} if cursor else {})},
-                    method="GET",
                 )
             except SlackApiError as e:
                 if e.code != "missing_scope":
@@ -2446,7 +2468,7 @@ class SlackClient:
             "channel": self.channel,
             "ts": op_ts,
             "limit": 1,
-        }, method="GET")
+        })
         message = (result.get("messages") or [{}])[0]
         contexts = [
             b for b in (message.get("blocks") or []) if b.get("type") == "context"
@@ -2512,7 +2534,7 @@ class SlackClient:
             return False
         prev_channel, self.channel = self.channel, remote.channel
         try:
-            result = self._request("conversations.replies", {"channel": self.channel, "ts": op_ts, "limit": 1}, method="GET")
+            result = self._request("conversations.replies", {"channel": self.channel, "ts": op_ts, "limit": 1})
             content = self._message_markdown((result.get("messages") or [{}])[0], self.table_wrap)
             line = self._chrome_for_threads([DocThread(slug=slug, messages=[DocMessage(content)])], state, {slug: filename}, remote.chrome).get(slug)
             if line is None:
@@ -2561,11 +2583,7 @@ class SlackClient:
             if target is None or target.channel in state.channel_names:
                 continue
             try:
-                # GET, not JSON POST — same constraint as `list_channels_by_name`:
-                # `conversations.info` answers a JSON POST with `invalid_arguments`.
-                r = self._request(
-                    'conversations.info', {'channel': target.channel}, method='GET',
-                )
+                r = self._request('conversations.info', {'channel': target.channel})
             except Exception:  # noqa: BLE001 — best-effort affordance
                 continue
             if name := (r.get('channel') or {}).get('name'):
@@ -2998,7 +3016,7 @@ class SlackClient:
         """``users.info``'s ``user`` record for ``user_id``, cached per client: a pull's authors and the session's
         mentions often name the same people, and each costs one call."""
         if user_id not in self._user_cache:
-            self._user_cache[user_id] = self._request("users.info", {"user": user_id}, method="GET")["user"]
+            self._user_cache[user_id] = self._request("users.info", {"user": user_id})["user"]
         return self._user_cache[user_id]
 
     def _resolve_user_name(self, user_id: str) -> str:
@@ -3046,7 +3064,7 @@ class SlackClient:
         result = self._request("conversations.replies", {
             "channel": self.channel,
             "ts": thread_ts,
-        }, method="GET")
+        })
         self._observe_reactions(result.get("messages", []))
         kept = [m for m in result.get("messages", []) if not is_command(m, self._command_bot)]
         out = [self._raw_to_doc_message(m) for m in kept]
@@ -3334,18 +3352,14 @@ class SlackClient:
         cursor: str | None = None
         while True:
             params: dict = {
-                # Slack silently ignores `types` when the request is a JSON
-                # POST — must be GET/urlencoded (only public_channel comes
-                # back otherwise). Empirically: JSON POST → 51 channels,
-                # GET/urlencoded → 108. `_request` handles both; force GET.
                 'types': 'public_channel,private_channel,mpim',
                 'limit': 1000,
-                # For form-encoding, booleans must be JSON-style strings.
+                # In a query string, booleans must be JSON-style strings.
                 'exclude_archived': 'false',
             }
             if cursor:
                 params['cursor'] = cursor
-            r = self._request('conversations.list', params, method='GET')
+            r = self._request('conversations.list', params)
             for c in r.get('channels', []):
                 name = c.get('name')
                 cid = c.get('id')
@@ -3365,7 +3379,7 @@ class SlackClient:
         (deleted). Follow aliases to their canonical URL; drop deleted and
         broken-alias entries. Names Slack allows: ``[a-z0-9_+-]``.
         """
-        result = self._request('emoji.list', {}, method='GET')
+        result = self._request('emoji.list', {})
         raw = result.get('emoji', {})
         resolved: dict[str, str] = {}
         for name, val in raw.items():

@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from thrds.discord import DiscordClient
-from thrds.slack import SlackClient
+from thrds.slack import SlackClient, encoding_of
 
 
 class _FakeSlackClient(SlackClient):
@@ -217,8 +217,8 @@ class _ReactionsClient(SlackClient):
         self._response = response
         self.calls: list[tuple[str, dict | None, str]] = []
 
-    def _request(self, endpoint, data=None, method='POST'):
-        self.calls.append((endpoint, data, method))
+    def _request(self, endpoint, data=None, method=None, form=None):
+        self.calls.append((endpoint, data, encoding_of(endpoint, method, form)))
         if endpoint == 'reactions.get':
             return self._response
         raise NotImplementedError(endpoint)
@@ -231,10 +231,7 @@ def test_slack_get_reactions_returns_reactions_list():
     ]}})
     result = client.get_reactions('1.000001')
     assert [r['name'] for r in result] == ['thumbsup', 'eyes']
-    endpoint, data, method = client.calls[0]
-    assert endpoint == 'reactions.get'
-    assert data == {'channel': 'C', 'timestamp': '1.000001'}
-    assert method == 'GET'
+    assert client.calls == [('reactions.get', {'channel': 'C', 'timestamp': '1.000001'}, 'get')]
 
 
 def test_slack_get_reactions_returns_empty_list_when_none():

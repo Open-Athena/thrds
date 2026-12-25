@@ -68,11 +68,12 @@ settings:
 class Call:
     endpoint: str
     auth: str | None
-    form: dict[str, str]
+    args: dict
+    encoding: str = "form"  # The body's: "form" or "json".
 
 
 class FakeSlack:
-    """Answers `urlopen` by endpoint: ``replies[endpoint]`` is a response dict, or a function of the form fields."""
+    """Answers `urlopen` by endpoint: ``replies[endpoint]`` is a response dict, or a function of the arguments."""
 
     def __init__(self, replies: dict[str, dict | Callable[[dict], dict]]):
         self.replies = replies
@@ -80,10 +81,14 @@ class FakeSlack:
 
     def urlopen(self, req, *a, **k):
         endpoint = req.full_url.rsplit("/", 1)[1]
-        form = dict(parse_qsl(req.data.decode())) if req.data else {}
-        self.calls.append(Call(endpoint, req.get_header("Authorization"), form))
+        body = req.data.decode() if req.data else ""
+        if (req.get_header("Content-type") or "").startswith("application/json"):
+            args, encoding = (json.loads(body) if body else {}), "json"
+        else:
+            args, encoding = dict(parse_qsl(body)), "form"
+        self.calls.append(Call(endpoint, req.get_header("Authorization"), args, encoding))
         reply = self.replies[endpoint]
-        return Resp(json.dumps(reply(form) if callable(reply) else reply).encode())
+        return Resp(json.dumps(reply(args) if callable(reply) else reply).encode())
 
     @property
     def endpoints(self) -> list[str]:
@@ -299,7 +304,7 @@ def test_diff_cli_exit_codes(env, monkeypatch):
     slack = fake(monkeypatch, {"apps.manifest.export": {"ok": True, "manifest": EXPORT}})
     r = run("diff")
     assert (r.exit_code, r.stdout) == (0, "")
-    assert slack.calls == [Call("apps.manifest.export", "Bearer xoxe.xoxp-OLD", {"app_id": APP})]
+    assert slack.calls == [Call("apps.manifest.export", "Bearer xoxe.xoxp-OLD", {"app_id": APP}, "json")]
     write_local(text=LOCAL.replace("      - chat:write.customize\n", ""))
     r = run("diff")
     assert (r.exit_code, r.stdout.splitlines()) == (1, [
@@ -334,7 +339,7 @@ def test_flags_override_the_header(env, monkeypatch):
     slack = fake(monkeypatch, {"apps.manifest.export": {"ok": True, "manifest": EXPORT}})
     assert run("diff").exit_code == 0
     assert run("diff", "-a", "A0000000002", "-T", "T0000000002").exit_code == 0
-    assert [(c.auth, c.form) for c in slack.calls] == [
+    assert [(c.auth, c.args) for c in slack.calls] == [
         ("Bearer xoxe.xoxp-OLD", {"app_id": APP}),
         ("Bearer xoxe.xoxp-TWO", {"app_id": "A0000000002"}),
     ]
@@ -360,7 +365,7 @@ def test_validate_prints_problems(env, monkeypatch):
         "/display_information/name: Name is too long",
     ]) + "\n")
     [call] = slack.calls
-    assert (call.endpoint, call.form["app_id"], json.loads(call.form["manifest"])["display_information"]["name"]) == (
+    assert (call.endpoint, call.args["app_id"], json.loads(call.args["manifest"])["display_information"]["name"]) == (
         "apps.manifest.validate", APP, "PATH Data",
     )
 
@@ -410,7 +415,7 @@ def test_apply_with_new_scopes_prints_next_steps(env, monkeypatch):
     ])
     assert slack.endpoints == ["apps.manifest.validate", "apps.manifest.export", "apps.manifest.update"]
     update = slack.calls[-1]
-    assert (update.form["app_id"], json.loads(update.form["manifest"])["oauth_config"]) == (
+    assert (update.args["app_id"], json.loads(update.args["manifest"])["oauth_config"]) == (
         APP, {"scopes": {"bot": ["channels:history", "chat:write", "chat:write.customize", "reactions:write"]}},
     )
 
@@ -539,7 +544,7 @@ def test_delete_names_the_app_then_deletes_it(env, monkeypatch):
         f"deleted app {APP} (PATH Data) from {TEAM}\n",
         f"Delete app {APP} (PATH Data) from {TEAM}? Its tokens stop working; there's no undo. [y/N]: y\n",
     )
-    assert [(c.endpoint, c.form) for c in slack.calls] == [("apps.manifest.export", {"app_id": APP}), ("apps.manifest.delete", {"app_id": APP})]
+    assert [(c.endpoint, c.args, c.encoding) for c in slack.calls] == [("apps.manifest.export", {"app_id": APP}, "json"), ("apps.manifest.delete", {"app_id": APP}, "json")]
 
 
 def test_delete_declined_deletes_nothing(env, monkeypatch):
