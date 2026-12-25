@@ -12,6 +12,7 @@ export { diffJson, linesJson, messagesJson, planJson, revisionsJson, type Messag
 export { parseBlocks } from "./blocks.js";
 export { changesOf, SNIPPET_CHARS, type Changes, type MessageChange, type Snippet } from "./changes.js";
 export { DEFAULTS, Differ, summary, type Diff, type Message, type SnapThread, type Snapshot, type Thresholds } from "./diff.js";
+export { applyEdit, EditError, editOps, messageBodies, type EditOp, type MessageOps } from "./edit.js";
 export { hunks, treeDiff, type FilePatch } from "./lines.js";
 export { messagePayload, type PayloadOptions } from "./payload.js";
 export { detectRenames, type Rename } from "./renames.js";
@@ -19,6 +20,7 @@ export { renderText, segsText } from "./text.js";
 export {
   commitKind,
   EMPTY_TREE,
+  parseThreadFilename,
   revLabel,
   Session,
   WORKTREE,

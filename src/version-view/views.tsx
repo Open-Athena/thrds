@@ -7,12 +7,15 @@
  * - `blocks`: the Block Kit `post` would send for each message (`/api/messages`' `payload`).
  *
  * They draw whole messages from `/api/messages/<sha>`, and mark changes per message, from the diff's alignment: in
- * `rendered` mode, the after side with removed messages left in place, faded; in `split`, both sides.
+ * `rendered` mode, the after side with removed messages left in place, faded; in `split`, both sides. In `rendered`,
+ * the `slack` view's messages of the newest version can be edited (`edit.tsx`), previewed as Slack would draw them.
  */
 import type { ReactNode } from "react";
 import type { Block } from "../mrkdwn.js";
 import { Avatar, BlockView, Emoji, Mrkdwn, type EmojiMap } from "../plan-view/slack.js";
-import { revLabel } from "../versions/index.js";
+import { messagePayload, revLabel } from "../versions/index.js";
+import { splitReactions } from "../versions/reactions.js";
+import { Editable, type Preview } from "./edit.js";
 import { msgLabel, ThreadHead, Tip } from "./render.js";
 import type { ItemOp, Messages, SnapMessage, SnapThread, SnapshotDiff, ThreadDiff, View } from "./types.js";
 
@@ -97,6 +100,26 @@ function SlackBody({ msg, sha, data, blob }: { msg: SnapMessage; sha: string; da
 
 const change = (p: Placed): true | undefined => p.op !== "same" || p.moved || undefined;
 
+/** The editor's preview in the `slack` view: the draft's payload, drawn as a message's body is (`data`'s session and
+ * emoji); the Markdown itself where the session isn't Slack's, and why where Slack would refuse it. */
+export const slackPreview =
+  (data: SideData, blob: Blob): Preview =>
+  (md) => {
+    if (data.m.platform !== "slack") return <pre className="tvx-src">{md}</pre>;
+    let payload: SnapMessage["payload"];
+    try {
+      payload = messagePayload(splitReactions(md)[0]) as unknown as SnapMessage["payload"];
+    } catch (e) {
+      return <div className="tpv-error">{(e as Error).message}</div>;
+    }
+    const msg: SnapMessage = { md, sender: null, icon: null, ids: [], reactions: [], payload };
+    return (
+      <div className="tvs-text">
+        <SlackBody msg={msg} sha={data.m.sha} data={data} blob={blob} />
+      </div>
+    );
+  };
+
 export function SlackMessage({ p, data, blob, grouped, removed }: { p: Placed; data: SideData; blob: Blob; grouped: boolean; removed: boolean }): ReactNode {
   const name = nameOf(p.msg, data.m.me);
   const time = msgTime(p.msg.ids);
@@ -155,6 +178,7 @@ export function SlackPane({
   a,
   b,
   blob,
+  file,
 }: {
   items: Placed[];
   side: "a" | "b" | "both";
@@ -162,11 +186,20 @@ export function SlackPane({
   a: SideData;
   b: SideData;
   blob: Blob;
+  /** The thread's file, where its messages can be edited (the newest version, `rendered`). */
+  file?: string;
 }): ReactNode {
   const data = (p: Placed) => (p.side === "a" ? a : b);
   const removed = (p: Placed) => side === "both" && p.side === "a";
   const [op, ...replies] = items;
   const count = replies.filter((r) => !removed(r)).length;
+  const preview = slackPreview(b, blob);
+  // Only the newest version's messages, as drawn (not a removed one left in place) can be edited.
+  const editable = (p: Placed, msg: ReactNode) => (
+    <Editable key={`${p.side}:${p.index}`} file={p.side === "b" ? file : undefined} index={p.index} preview={preview}>
+      {msg}
+    </Editable>
+  );
   return (
     <div className="tvs-pane">
       <div className="tvs-head">
@@ -174,7 +207,7 @@ export function SlackPane({
         <span className="tvs-channel">{target ?? "no channel yet"}</span>
       </div>
       <div className="tvs-body">
-        {op && <SlackMessage p={op} data={data(op)} blob={blob} grouped={false} removed={removed(op)} />}
+        {op && editable(op, <SlackMessage p={op} data={data(op)} blob={blob} grouped={false} removed={removed(op)} />)}
         {replies.length > 0 && (
           <div className="tvs-divider">
             <span>
@@ -185,7 +218,7 @@ export function SlackPane({
         {replies.map((p, i) => {
           const prev = replies[i - 1];
           const grouped = prev !== undefined && nameOf(prev.msg, data(prev).m.me) === nameOf(p.msg, data(p).m.me);
-          return <SlackMessage key={i} p={p} data={data(p)} blob={blob} grouped={grouped} removed={removed(p)} />;
+          return editable(p, <SlackMessage p={p} data={data(p)} blob={blob} grouped={grouped} removed={removed(p)} />);
         })}
       </div>
     </div>
@@ -230,7 +263,15 @@ function ViewThread({ t, d, view, split, a, b, blob }: Omit<ViewsProps, "d"> & {
         <SlackPane items={place(t, a, b, "b")} side="b" target={t.after.target} a={a} b={b} blob={blob} />
       </div>
     ) : (
-      <SlackPane items={place(t, a, b, "both")} side="both" target={(t.op === "del" ? t.before : t.after).target} a={a} b={b} blob={blob} />
+      <SlackPane
+        items={place(t, a, b, "both")}
+        side="both"
+        target={(t.op === "del" ? t.before : t.after).target}
+        a={a}
+        b={b}
+        blob={blob}
+        file={t.op === "del" ? undefined : t.after.file}
+      />
     );
   } else if (split) {
     const pa = place(t, a, b, "a");

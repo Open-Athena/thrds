@@ -18,5 +18,5 @@
     "types": ["node"]
   },
   "include": ["src", "tests"],
-  "exclude": ["node_modules", "dist", "src/plan-view", "src/version-view", "tests/plan-view.test.tsx", "tests/version-view.test.tsx", "tests/site-worker.test.ts"]
+  "exclude": ["node_modules", "dist", "src/plan-view", "src/version-view", "tests/plan-view.test.tsx", "tests/version-view.test.tsx", "tests/version-view-edit.test.tsx", "tests/site-worker.test.ts"]
 }

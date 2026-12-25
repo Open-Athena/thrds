@@ -8,7 +8,8 @@
  *   engine.
  *
  * `blobUrl` is where an image file at a commit loads from (custom emoji, local images). `plans`, locally only, is what
- * `push` and `promote` would do (`/api/plan`), each asked for on demand: they cost Slack calls.
+ * `push` and `promote` would do (`/api/plan`), each asked for on demand: they cost Slack calls. `edits`, locally only,
+ * writes the newest version's thread files (`/api/thread/<file>`), as the page's editor changes them (`edit.tsx`).
  *
  * `pair` (removed/added blocks at this word ratio get word highlights) is an engine parameter, so it's part of every
  * call that depends on it; `merge` is display-only (`render.tsx`'s `MergeAt`) and never reaches here.
@@ -18,6 +19,7 @@ import {
   linesJson,
   memorySource,
   messagesJson,
+  parseThreadFilename,
   planJson,
   revisionsJson,
   Session,
@@ -50,7 +52,62 @@ export interface Api {
   messages(sha: string): Promise<Messages>;
   blobUrl(sha: string, file: string): string;
   plans?: Plans;
+  edits?: Edits;
 }
+
+/** A thread file as the page read it: its text, and its blob id (what a write names as its `base`). */
+export interface EditFile {
+  text: string;
+  base: string;
+}
+
+/** The loaded history's newest version (`sha`, and `stamp` for the working tree): its thread files. */
+export interface EditFiles {
+  sha: string;
+  stamp: string | undefined;
+  files: Record<string, EditFile>;
+}
+
+/** `PUT /api/thread/<file>`'s answer: saved (the file's new blob id), stale (what's on disk now; `null`: gone), or
+ * refused. */
+export type WriteOutcome = { kind: "saved"; base: string } | { kind: "stale"; error: string; content: string | null } | { kind: "failed"; error: string };
+
+/** Where edits go: a server's `/api/edit` (may the page write?) and `/api/thread/<file>`. */
+export interface EditSource {
+  allowed(): Promise<boolean>;
+  write(file: string, base: string, content: string): Promise<WriteOutcome>;
+}
+
+/** Editing the newest version's thread files: absent where there's no working tree (the hosted viewer). */
+export interface Edits extends EditSource {
+  /** The loaded history's newest version and its thread files; `null` before one has loaded. */
+  files(): EditFiles | null;
+}
+
+/** `raw`'s newest version and its thread files. */
+export function editFiles(raw: Raw): EditFiles | null {
+  const newest = raw.revisions[0];
+  if (newest === undefined) return null;
+  const tree = raw.trees[newest.sha] ?? {};
+  const files: Record<string, EditFile> = {};
+  for (const [name, id] of Object.entries(tree)) if (parseThreadFilename(name) !== null && raw.blobs[id] !== undefined) files[name] = { text: raw.blobs[id]!, base: id };
+  return { sha: newest.sha, stamp: newest.stamp, files };
+}
+
+export const serverEdits = (base = ""): EditSource => ({
+  allowed: async () => (await getJson<{ edit: boolean }>(`${base}/api/edit`)).edit,
+  async write(file, at, content) {
+    const r = await fetch(`${base}/api/thread/${encodeURIComponent(file)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content, base: at }),
+    });
+    const body = (await r.json().catch(() => ({}))) as { base?: string; error?: string; content?: string | null };
+    if (r.ok && body.base !== undefined) return { kind: "saved", base: body.base };
+    if (r.status === 409) return { kind: "stale", error: body.error ?? "stale", content: body.content ?? null };
+    return { kind: "failed", error: body.error ?? `${r.status} ${r.statusText}` };
+  },
+});
 
 /** The pending plans, drawable: absent where there's no working tree or Slack token to plan with. */
 export interface Plans {
@@ -122,6 +179,7 @@ export function engineApi(
   load: RawLoader,
   blobUrl: (sha: string, file: string, raw: Raw | null) => string = serverBlobs(),
   plans?: PlanSource,
+  edits?: EditSource,
 ): Api {
   let raw: Raw | null = null;
   let sessions = new Map<number, Session>();
@@ -181,6 +239,11 @@ export function engineApi(
         const r = await refresh();
         return { ...out, plan: planJson(session(r, pair), out.plan, { me: r.me }) as unknown as Plan };
       },
+    },
+    edits: edits && {
+      allowed: () => edits.allowed(),
+      write: (file, at, content) => edits.write(file, at, content),
+      files: () => (raw === null ? null : editFiles(raw)),
     },
   };
 }

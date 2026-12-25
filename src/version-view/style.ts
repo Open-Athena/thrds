@@ -126,4 +126,24 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
   .tvv-main { padding: 8px 8px 40px; }
   .tvs-split, .tvx-row, .tvv-split-row { grid-template-columns: minmax(0, 1fr); }
 }
+.tve-msg { position: relative; }
+.tve-msg[data-can-edit] > :first-child { cursor: text; }
+.tve-bar { position: absolute; top: -10px; right: 10px; z-index: 2; display: none; gap: 1px; padding: 1px 3px; background: var(--tpv-panel); border: 1px solid var(--tpv-border); border-radius: 6px; box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
+.tve-msg:hover > .tve-bar, .tve-msg:focus-within > .tve-bar { display: inline-flex; }
+.tvv-messages .tve-bar { right: 72px; }
+.tve-bar button { font-size: 12px; padding: 1px 6px; border: 0; border-radius: 4px; background: none; color: var(--tpv-muted); cursor: pointer; }
+.tve-bar button:hover { color: var(--tpv-fg); background: color-mix(in srgb, var(--tpv-accent) 12%, transparent); }
+.tve-bar .tve-danger { color: var(--tpv-del-fg); font-weight: 600; }
+.tve-editor { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--tpv-accent); border-radius: 8px; background: var(--tpv-panel); }
+.tve-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 12px; }
+.tve-editor textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--tpv-border); border-radius: 6px; background: var(--tpv-bg); color: var(--tpv-fg); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.tve-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.tve-save:not(:disabled) { border-color: var(--tpv-accent); color: var(--tpv-accent); font-weight: 600; }
+.tve-preview { padding-top: 6px; border-top: 1px dashed var(--tpv-border); }
+.tve-notice { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--tvx-edit); border-radius: 6px; font-size: 13px; }
+.tve-notice .tpv-link { margin-left: 8px; }
+.tve-notice pre { margin: 4px 0 0; white-space: pre-wrap; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+@media (hover: none) {
+  .tve-msg > .tve-bar { position: static; display: inline-flex; flex-wrap: wrap; margin: 2px 0 4px; box-shadow: none; }
+}
 `;

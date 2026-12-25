@@ -6,7 +6,8 @@
  * keeps up while an agent commits. Locally, the newest can be the working tree (`WORKTREE`, labeled `uncommitted`):
  * what `push` is about to send. `merge` and `pair` also persist in localStorage. Where the data comes from is the
  * caller's `Api` (`data.ts`), passed to `mount`: `local.tsx` is the entry `slck versions` serves. There, the bar's
- * `plan…` menu shows what `push` or `promote` would do (`plan.tsx`) in place of the diff, until closed.
+ * `plan…` menu shows what `push` or `promote` would do (`plan.tsx`) in place of the diff, until closed, and the newest
+ * version's messages can be edited in place (`edit.tsx`).
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,12 +16,13 @@ import { boolParam, enumParam, optIntParam, stringParam, useUrlStates } from "us
 import { HotkeysProvider, ShortcutsModal, useActions } from "use-kbd";
 import "use-kbd/styles.css";
 import { MentionNames, type EmojiMap, type UserNames } from "../plan-view/slack.js";
-import { changesOf, EMPTY_TREE, revLabel, WORKTREE } from "../versions/index.js";
+import { changesOf, DEFAULTS, Differ, EMPTY_TREE, parseBlocks, revLabel, WORKTREE } from "../versions/index.js";
 import { MERGE_TIP, MERGES, mergeAt, PAIR_DEFAULT, PAIR_TIP, PAIRS, pct } from "../plan-view/thresholds.js";
 import type { Api } from "./data.js";
+import { EditContext, Editable, NoticeView, useEditor, type Preview } from "./edit.js";
 import { PlanPane } from "./plan.js";
 import { ago, baseWords, changeList, isBookkeeping, kindInfo, Rail, revTitle, subject, when } from "./rail.js";
-import { itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
+import { DiffBlocks, itemShows, MERGE_DEFAULT, MergeAt, MessageView, msgIndex, msgLabel, ThreadHead, Tip, type ImageSrc } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 import { sideData, Views, type Blob } from "./views.js";
 import {
@@ -28,6 +30,7 @@ import {
   VIEWS,
   type AlignedMessage,
   type HistoryVersion,
+  type MessageDiff,
   type Mode,
   type PlanTarget,
   type PushOutcome,
@@ -99,6 +102,8 @@ interface ViewProps {
   emoji: EmojiMap;
   src: ImageSrc;
   onHistory: (slug: string, index: number) => void;
+  /** A draft message drawn as this view draws one, for the editor (`edit.tsx`). */
+  preview: Preview;
 }
 
 /** An unchanged thread shows its OP until expanded: the messages to show, and the toggle. */
@@ -115,22 +120,23 @@ function useCollapsed(t: ThreadDiff): [AlignedMessage[], ReactNode] {
   return [shown, toggle];
 }
 
-function RenderedThread({ t, emoji, src, onHistory }: Omit<ViewProps, "d"> & { t: ThreadDiff }): ReactNode {
+function RenderedThread({ t, emoji, src, onHistory, preview }: Omit<ViewProps, "d"> & { t: ThreadDiff }): ReactNode {
   const [shown, toggle] = useCollapsed(t);
   return (
     <section id={`thread-${t.slug}`} className={`tvv-thread tvv-thread-${t.op}`}>
       <ThreadHead t={t} />
       <div className="tvv-messages">
         {shown.map((m, i) => (
-          <MessageView
-            key={i}
-            m={m}
-            label={msgLabel(msgIndex(m))}
-            side="both"
-            emoji={emoji}
-            src={src}
-            onHistory={m.b === null ? undefined : () => onHistory(t.slug, m.b!)}
-          />
+          <Editable key={i} file={t.op === "del" ? undefined : t.after.file} index={m.b} preview={preview}>
+            <MessageView
+              m={m}
+              label={msgLabel(msgIndex(m))}
+              side="both"
+              emoji={emoji}
+              src={src}
+              onHistory={m.b === null ? undefined : () => onHistory(t.slug, m.b!)}
+            />
+          </Editable>
         ))}
         {toggle}
       </div>
@@ -389,6 +395,34 @@ function App(): ReactNode {
   const msgsA = useQuery({ queryKey: ["messages", d?.a], queryFn: () => api.messages(d!.a), enabled: drawn && d !== undefined, staleTime: Infinity });
   const msgsB = useQuery({ queryKey: ["messages", d?.b], queryFn: () => api.messages(d!.b), enabled: drawn && d !== undefined, staleTime: Infinity });
 
+  // Editing (locally, where the server allows writes): the newest version, in `rendered` mode's `compact` and `slack`
+  // views, once the pane shows the files the page last read (not while it catches up with a change).
+  const editAllowed = useQuery({
+    queryKey: ["edit-allowed"],
+    queryFn: () => api.edits!.allowed(),
+    enabled: api.edits !== undefined,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const editFiles = api.edits?.files() ?? null;
+  const live =
+    editAllowed.data === true &&
+    mode === "rendered" &&
+    (view === "compact" || view === "slack") &&
+    planTarget === null &&
+    d !== undefined &&
+    newest !== undefined &&
+    d.b === newest.sha &&
+    editFiles !== null &&
+    editFiles.sha === newest.sha &&
+    editFiles.stamp === newest.stamp &&
+    !diff.isFetching &&
+    !diff.isPlaceholderData &&
+    (view === "compact" || (msgsB.data?.sha === d.b && !msgsB.isFetching));
+  const editor = useEditor(api.edits, editFiles, live, async () => {
+    await revs.refetch();
+  });
+
   // Bookkeeping versions hide unless asked for (`all`), or picked (`a`, `b`).
   const listed = (r: Revision) => all || !isBookkeeping(r) || r.sha === bSha || r.sha === aSha;
   const hidden = revisions.filter((r) => !listed(r)).length;
@@ -457,6 +491,16 @@ function App(): ReactNode {
       defaultBindings: ["v"],
       handler: () => setValues({ view: VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length] }),
     },
+    "edit:open": {
+      label: "Edit the current message (the newest version, rendered)",
+      group: "Diff",
+      defaultBindings: ["e"],
+      handler: () => {
+        const el = mainRef.current?.querySelector<HTMLElement>(".tvv-current")?.closest<HTMLElement>("[data-edit-file]");
+        if (editor === null || !el || el.dataset.canEdit === undefined) return;
+        editor.start(el.dataset.editFile!, Number(el.dataset.editIndex));
+      },
+    },
     "history:close": {
       label: "Close message history, or the plan",
       group: "Diff",
@@ -477,11 +521,18 @@ function App(): ReactNode {
     return c.bookkeeping ? d.summary : changeList(c);
   }, [d, users]);
   const history = t !== undefined && m !== null && bSha !== undefined;
-  const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }) };
+  // The editor's preview in `compact`: the draft against the message as it is, drawn as this view draws a change.
+  const compactPreview: Preview = (md, open) => {
+    const msg = (text: string) => ({ md: text, blocks: parseBlocks(text), sender: null, icon: null, ids: [] });
+    const m = new Differ({ ...DEFAULTS, pair }).messageDiff(open.insert ? null : msg(open.body), msg(md)) as unknown as MessageDiff;
+    return <DiffBlocks m={m} side="both" emoji={emoji} src={srcAt(d?.b ?? "")} />;
+  };
+  const props: ViewProps | undefined = d && { d, emoji, src, onHistory: (slug, index) => setValues({ t: slug, m: index }), preview: compactPreview };
 
   return (
     <MergeAt.Provider value={mergeAt(merge)}>
       <MentionNames.Provider value={users}>
+        <EditContext.Provider value={editor}>
         <div className={`tpv tvv-app${history ? " tvv-with-history" : ""}${drawer ? " tvv-drawer-open" : ""}`}>
           <style>{VERSION_VIEW_CSS}</style>
           <Rail
@@ -589,6 +640,7 @@ function App(): ReactNode {
             {revs.error && <div className="tpv-error">{revs.error.message}</div>}
             {diff.error && <div className="tpv-error">{diff.error.message}</div>}
             {(msgsA.error ?? msgsB.error) && <div className="tpv-error">{(msgsA.error ?? msgsB.error)!.message}</div>}
+            {editor?.notice && editor.open === null && <NoticeView notice={editor.notice} onDismiss={editor.dismiss} />}
             {planTarget !== null ? (
               plan.error ? (
                 <div className="tpv-error">
@@ -648,6 +700,7 @@ function App(): ReactNode {
             />
           )}
         </div>
+        </EditContext.Provider>
       </MentionNames.Provider>
     </MergeAt.Provider>
   );

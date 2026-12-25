@@ -3,6 +3,6 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/plan-view", "src/version-view", "src/rewrite.ts", "src/mrkdwn.ts", "tests/plan-view.test.tsx", "tests/version-view.test.tsx"],
+  "include": ["src/plan-view", "src/version-view", "src/rewrite.ts", "src/mrkdwn.ts", "tests/plan-view.test.tsx", "tests/version-view.test.tsx", "tests/version-view-edit.test.tsx"],
   "exclude": ["node_modules", "dist"]
 }

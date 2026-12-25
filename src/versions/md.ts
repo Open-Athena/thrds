@@ -43,8 +43,8 @@ export const emptyFrontmatter = (senders: Record<string, SenderProfile> = {}): F
 });
 
 const HEADER_RE = /^===(?:[ \t]+([a-zA-Z0-9_-]+))?[ \t]*$/;
-const REPLY_RE = /^\+\+\+(?:[ \t]+(?:@([a-zA-Z0-9._-]+)|as[ \t]+([a-zA-Z0-9_-]+)))?[ \t]*$/;
-const REPLY_DELIM_RE = /^\+\+\+([ \t][^\n]*)?$/;
+export const REPLY_RE = /^\+\+\+(?:[ \t]+(?:@([a-zA-Z0-9._-]+)|as[ \t]+([a-zA-Z0-9_-]+)))?[ \t]*$/;
+export const REPLY_DELIM_RE = /^\+\+\+([ \t][^\n]*)?$/;
 const SENDER_KEY_RE = /^sender\.([a-zA-Z0-9_-]+)\.(name|avatar)$/;
 const EMOJI_RE = /^:[a-zA-Z0-9_+-]+:$/;
 const KNOWN_KEYS = ["channel", "thread_ts", "session_id", "op_sender"] as const;
@@ -96,7 +96,7 @@ function validateSenderRefs(threads: DocThread[], fm: Frontmatter, opSender: boo
 }
 
 /** Frontmatter at the top of `lines`: `[frontmatter, index after it]`. */
-function leadingFrontmatter(lines: string[]): [Frontmatter, number] {
+export function leadingFrontmatter(lines: string[]): [Frontmatter, number] {
   if (lines.length && strip(lines[0]!) === "---") {
     let end = -1;
     for (let j = 1; j < lines.length; j++) {

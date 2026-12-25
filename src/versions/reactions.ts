@@ -15,6 +15,9 @@ function name(token: string): string {
   return t;
 }
 
+/** Whether `line` is a reactions line (`<!-- reactions: … -->`), whatever it lists. */
+export const isReactionsLine = (line: string): boolean => LINE.test(line);
+
 /** `(body, names)`: `content` without its trailing reactions line and the names it lists (`null` without one).
  * Throws on a name that isn't one. */
 export function splitReactions(content: string): [string, string[] | null] {
