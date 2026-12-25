@@ -1,4 +1,4 @@
-"""`slck watch` and the ready-state controls it reads (`specs/reactions.md` §3): 🟢 / 🔴 on a staged OP, `@thrds`
+"""`slck watch` and the ready-state controls it reads (`specs/done/reactions.md` §3): 🟢 / 🔴 on a staged OP, `@thrds`
 command replies, `slck retarget`, and how `pull` and `push` keep the controls out of the draft.
 
 Parsing is tested on raw Slack messages; the verbs run end to end against `FakeWorkspace` (a real `SlackClient` over

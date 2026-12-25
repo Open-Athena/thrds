@@ -2,13 +2,13 @@
 
 ## Why
 
-The first real use of `specs/done/self-dm-staging.md` and `specs/done/slack-rich-text-lists.md` hit two bugs that the unit tests and live probes had missed. The draft was a 4-message thread with a table and nested lists, staged in the author's self-DM and adopted with `adopt -s`. The viewer also blanks when you switch revisions (`specs/version-viewer-views.md`). The author doesn't want real drafts to be the test bed, and the real draft waits to be promoted until these checks pass. So iterate on throwaway threads until the whole flow is boring.
+The first real use of `specs/done/self-dm-staging.md` and `specs/done/slack-rich-text-lists.md` hit two bugs that the unit tests and live probes had missed. The draft was a 4-message thread with a table and nested lists, staged in the author's self-DM and adopted with `adopt -s`. The viewer also blanks when you switch revisions (`specs/done/version-viewer-views.md`). The author doesn't want real drafts to be the test bed, and the real draft waits to be promoted until these checks pass. So iterate on throwaway threads until the whole flow is boring.
 
 ## Status
 
 - The changes below are reviewed and committed (`eedc0be`, `ded5a71`); full suite 1975 passed.
 - **Done** (2026-12-21): every scenario passed live. 4 found two bugs and 7 was one; all three are fixed, with tests. Cleanup (8) is done.
-- The viewer crash is fixed (`specs/version-viewer-views.md`).
+- The viewer crash is fixed (`specs/done/version-viewer-views.md`).
 
 ## Committed on `py` (were uncommitted)
 
@@ -79,7 +79,7 @@ Use a fresh throwaway thread for each, in the self-DM (or a PEC for promote targ
 8. **Cleanup**: delete the earlier probes from the self-DM: 4 list probes and a 3-message probe thread.
    - **Done** (2026-12-21), with the author's OK: `archive -a -f -y` in each throwaway session deleted its threads (the probe thread, both copies of scenario 5's thread, and the author's hand-typed thread from 1 and 4; 12 messages), each previewed first; `probe.py clean` deleted the 4 list probes. The self-DM has nothing left from these runs.
 
-Once these pass by hand, `slck demo` (`specs/live-e2e-demo.md`) could script them.
+Once these pass by hand, `slck demo` (`specs/done/live-e2e-demo.md`) could script them.
 
 ## Scopes
 

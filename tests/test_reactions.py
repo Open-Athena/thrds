@@ -1,4 +1,4 @@
-"""Own reactions as desired state (`thrds.reactions`, `specs/reactions.md` §1): the trailing
+"""Own reactions as desired state (`thrds.reactions`, `specs/done/reactions.md` §1): the trailing
 ``<!-- reactions: … -->`` line, `core.sync`'s reactions pass, and Slack's push and read-back."""
 from __future__ import annotations
 

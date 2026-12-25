@@ -729,7 +729,7 @@ class SlackClient:
         self._bot_ids: tuple[str, str | None] | None = None
         self._user_cache: dict[str, dict] = {}
         # Every message's reactions as last read (ts → Slack's `reactions`), for `pull` to record others' (§2 of
-        # `specs/reactions.md`); reads fill it, nothing writes state from here.
+        # `specs/done/reactions.md`); reads fill it, nothing writes state from here.
         self.observed_reactions: dict[str, list[dict]] = {}
         # Each thread's own messages' ts, in order, as last read (root ts → ts list): `record_staging_msg_ts` copies
         # them into the staging pointers.

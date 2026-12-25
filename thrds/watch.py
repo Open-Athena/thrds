@@ -1,4 +1,4 @@
-"""Ready-state controls on a session's staging threads (``specs/reactions.md`` §3), as `slck watch` reads them.
+"""Ready-state controls on a session's staging threads (``specs/done/reactions.md`` §3), as `slck watch` reads them.
 
 Two controls, both on a thread's staged copy:
 

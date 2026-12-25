@@ -1,4 +1,4 @@
-"""Own reactions as desired state (``specs/reactions.md`` §1).
+"""Own reactions as desired state (``specs/done/reactions.md`` §1).
 
 A message's last line may list the reactions the session's identity should have on it, in order::
 

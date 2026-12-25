@@ -9,11 +9,11 @@ Sketch: `slck demo [--keep]` — creates `thrds/demo-<date>/`, no gist, runs the
 
 ## Status
 
-Item 1 is built as designed below (`thrds/demo.py`, `slck demo`; tests: `tests/test_demo.py`). Live runs go to a test workspace's `#thrds-e2e`, a private channel holding Ryan and the `thrds` bot, made for this. The first live run (2026-12-23, self-DM staging, bot bystanders) passed 6/6 and left the channel and self-DM as it found them, apart from the two DMs `promote` sends from the bot. Step 6 then gained the bot's reactions (`specs/reactions.md` §2), and the second live run the same day, after the workspace's thrds app got the bot scope `reactions:write`, passed 7/7, again leaving the channel as it found it.
+Item 1 is built as designed below (`thrds/demo.py`, `slck demo`; tests: `tests/test_demo.py`). Live runs go to a test workspace's `#thrds-e2e`, a private channel holding Ryan and the `thrds` bot, made for this. The first live run (2026-12-23, self-DM staging, bot bystanders) passed 6/6 and left the channel and self-DM as it found them, apart from the two DMs `promote` sends from the bot. Step 6 then gained the bot's reactions (`specs/done/reactions.md` §2), and the second live run the same day, after the workspace's thrds app got the bot scope `reactions:write`, passed 7/7, again leaving the channel as it found it.
 
 Differences from the design: the bystander check names what changed (`<ts> edited` / `<ts> deleted`). A test reintroduces the 2026-08-19 bug (promote without `only_ids`) and shows the demo catching it: promote plans `EDIT [0]` over your bystander reply.
 
-Item 2 (scheduled or on-demand runs in CI) is not built. It would need a user token and a bot token for a workspace as CI secrets, which is Ryan's call.
+Item 2 (scheduled or on-demand runs in CI) is not built. It would need a user token and a bot token for a workspace as CI secrets, which is Ryan's call. The spec was closed 2026-12-25 without it.
 
 ## Design
 

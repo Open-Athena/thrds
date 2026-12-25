@@ -1,9 +1,9 @@
-"""`slck demo`: a scripted, live end-to-end run against a scratch channel (`specs/live-e2e-demo.md`).
+"""`slck demo`: a scripted, live end-to-end run against a scratch channel (`specs/done/live-e2e-demo.md`).
 
 It replays the hand-driven check that validated the 2026-08-19 promote fix (`specs/done/promote-shared-thread-safety.md`):
 promote a session's thread as replies into a thread that already holds other people's messages and your own, re-promote
 an edit, and check that only the session's messages were posted and edited. With the app's bot token, the bot then
-reacts to the posted messages, and `pull` must record that in the session (`specs/reactions.md` §2). Each step runs
+reacts to the posted messages, and `pull` must record that in the session (`specs/done/reactions.md` §2). Each step runs
 the CLI's own verbs in-process, from the session dir, so the demo exercises exactly what users run; their output
 passes through, and is also captured to read the plans back.
 """

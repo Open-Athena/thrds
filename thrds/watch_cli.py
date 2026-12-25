@@ -1,4 +1,4 @@
-"""`slck watch` (`thrds slack watch`): act on a session's ready-state controls in Slack (``specs/reactions.md`` §3).
+"""`slck watch` (`thrds slack watch`): act on a session's ready-state controls in Slack (``specs/done/reactions.md`` §3).
 
 Polls each staged thread (one ``conversations.replies`` read each) and acts on what `thrds.watch` finds there:
 
@@ -189,7 +189,7 @@ class Watcher:
 @option('-i', '--interval', type=float, default=DEFAULT_INTERVAL, show_default=True, help=f'Seconds between polls; a rate limit doubles it, up to {MAX_INTERVAL:g}, until a poll gets through.')
 @option('-o', '--once', is_flag=True, help='Poll once, act on what is there, and exit.')
 def watch_cmd(interval: float, once: bool):
-    """Act on the ready-state controls in this session's staging threads (`specs/reactions.md` §3).
+    """Act on the ready-state controls in this session's staging threads (`specs/done/reactions.md` §3).
 
     🟢 on a thread's OP marks it ready and arms its promote: the plan is printed here and posting waits for a `y`
     (there's no `-y`: a tap in Slack never publishes by itself). 🔴 marks it a draft. A reply that starts by

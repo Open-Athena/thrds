@@ -172,7 +172,7 @@ def _make_slack_client() -> SlackClient:
 def _bot_user_id() -> str | None:
     """The Slack app's bot user (`U…`), from `auth.test` on ``THRDS_SLACK_BOT_TOKEN``; ``None`` without one.
 
-    Who a `slck watch` command mentions (`specs/reactions.md` §3). The session verbs run on a user token, which
+    Who a `slck watch` command mentions (`specs/done/reactions.md` §3). The session verbs run on a user token, which
     `auth.test` says nothing about the app for; the bot token *is* the app's identity, so this needs no scope and
     no name matching.
     """
@@ -1730,7 +1730,7 @@ def slack_pull(channel: str | None, mode: str | None, dry_run: bool, prod: bool,
 
 def _record_others_reactions(client, state: SessionState, remote: str) -> None:
     """Record others' reactions on our messages at ``remote``, as this pull read them, in each thread's pointer there
-    (`specs/reactions.md` §2): a record of who approved what, kept if the message is later deleted. Threads this
+    (`specs/done/reactions.md` §2): a record of who approved what, kept if the message is later deleted. Threads this
     pull didn't read keep what they had."""
     for entry in state.threads.values():
         p = entry.remotes.get(remote)
@@ -2110,7 +2110,7 @@ def slack_demo(keep: bool, staging: str, channel: str):
 
     Bystanders from someone else come from the app bot (`THRDS_SLACK_BOT_TOKEN`); without it, only yours. With the
     bot's `reactions:write` too, the bot reacts to the posted messages, and `pull` must record that. Prints a
-    scorecard; exits 1 if any check failed. See `specs/live-e2e-demo.md`.
+    scorecard; exits 1 if any check failed. See `specs/done/live-e2e-demo.md`.
     """
     from .demo import run
 
@@ -2829,7 +2829,7 @@ def slack_status():
     """List this session's threads: file, state, destination, posted permalink, others' reactions.
 
     Five tab-separated columns, always: the permalink is empty for anything not
-    posted, so `cut -f4` stays honest, and the reactions (`specs/reactions.md`
+    posted, so `cut -f4` stays honest, and the reactions (`specs/done/reactions.md`
     §2, as the last `pull` saw them on the posted messages) are empty without
     any.
     """

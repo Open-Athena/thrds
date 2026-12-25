@@ -20,6 +20,7 @@ Follows `specs/version-viewer.md` (Phase 1 done). Found while using the viewer o
 
 - **`slck versions -H/--host`** (default `127.0.0.1`) binds another address, e.g. the laptop's tailnet IP, so a phone on the tailnet can open the viewer. Test: `test_serve_binds_the_host_given`.
 - `versions_cli.err` is now a plain function. The old `partial(print, file=sys.stderr)` captured stderr at import, so CliRunner's `r.stderr` never saw it: the trap `cli.err`'s docstring describes.
+- **Closed** 2026-12-25, with two things not done: the channel view (left out on purpose, above), and a check from a second device over the tailnet (`-H`).
 
 ## Bug: selecting a revision blanks the page (fixed)
 

@@ -15,7 +15,7 @@ Once `state == posted`, render:
 
 ## Alternative/complement considered
 
-A ✅ *self-reaction* on the staged copy instead of a chrome glyph — visible at channel-scan level without reading the footer. Fine as an optional extra once [[reactions]] lands (see `specs/reactions.md`), but the chrome glyph should be primary: it survives in the gist mirror and in text-only renderings, reactions don't.
+A ✅ *self-reaction* on the staged copy instead of a chrome glyph — visible at channel-scan level without reading the footer. Fine as an optional extra once [[reactions]] lands (see `specs/done/reactions.md`), but the chrome glyph should be primary: it survives in the gist mirror and in text-only renderings, reactions don't.
 
 ## Outcome (implemented 2026-08-19)
 

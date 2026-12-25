@@ -183,10 +183,10 @@ class RemotePointer:
     that existed before the session took it on (`slck adopt --staging`), which
     `archive` leaves alone unless told otherwise. ``reactions`` is what others
     reacted to our messages there with, as ``pull`` last saw it (message ts →
-    emoji name → usernames): a record, never pushed (`specs/reactions.md` §2).
+    emoji name → usernames): a record, never pushed (`specs/done/reactions.md` §2).
 
     Two fields are `slck watch`'s bookmarks on a staging thread
-    (`specs/reactions.md` §3), so a restarted watcher doesn't act twice:
+    (`specs/done/reactions.md` §3), so a restarted watcher doesn't act twice:
     ``mark`` is the root's ready mark when it last acted on it (``ready`` for
     🟢, ``draft`` for 🔴), and ``watched`` the newest command reply it has
     handled there (replies up to it are never run again).
@@ -372,7 +372,7 @@ class SessionState:
     user-namespaced private channels).
 
     ``bot_user`` is the Slack app's bot user, as `slck watch` last resolved it
-    (`specs/reactions.md` §3). A staging reply typed in Slack that starts by
+    (`specs/done/reactions.md` §3). A staging reply typed in Slack that starts by
     mentioning it is an instruction to the watcher, so `pull` leaves it out of
     the thread's file and `push` leaves it in place.
 
