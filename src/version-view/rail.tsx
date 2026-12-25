@@ -9,6 +9,7 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import type { Changes, MessageChange, Snippet } from "../versions/changes.js";
 import { EMPTY_TREE, revLabel, WORKTREE, type Sync } from "../versions/session.js";
+import { Discard } from "./edit.js";
 import { msgLabel, Tip } from "./render.js";
 import type { Revision } from "./types.js";
 
@@ -306,6 +307,7 @@ export function Rail({
                     <span className={`tvv-ref tvv-ref-${x.ref.replace(/[^\w-]/g, "_")}`}>{x.label}</span>
                   </Tip>
                 ))}
+                {r.sha === WORKTREE && <Discard />}
               </div>
               <Tip
                 tip={

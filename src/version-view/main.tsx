@@ -405,21 +405,19 @@ function App(): ReactNode {
     retry: false,
   });
   const editFiles = api.edits?.files() ?? null;
+  const settled =
+    editAllowed.data === true && newest !== undefined && editFiles !== null && editFiles.sha === newest.sha && editFiles.stamp === newest.stamp;
   const live =
-    editAllowed.data === true &&
+    settled &&
     mode === "rendered" &&
     (view === "compact" || view === "slack") &&
     planTarget === null &&
     d !== undefined &&
-    newest !== undefined &&
     d.b === newest.sha &&
-    editFiles !== null &&
-    editFiles.sha === newest.sha &&
-    editFiles.stamp === newest.stamp &&
     !diff.isFetching &&
     !diff.isPlaceholderData &&
     (view === "compact" || (msgsB.data?.sha === d.b && !msgsB.isFetching));
-  const editor = useEditor(api.edits, editFiles, live, async () => {
+  const editor = useEditor(api.edits, editFiles, settled, live, async () => {
     await revs.refetch();
   });
 

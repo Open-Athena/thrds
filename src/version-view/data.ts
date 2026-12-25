@@ -23,6 +23,7 @@ import {
   planJson,
   revisionsJson,
   Session,
+  WORKTREE,
   type RawHistory,
   type RawPlan,
   type RawRevision,
@@ -59,6 +60,9 @@ export interface Api {
 export interface EditFile {
   text: string;
   base: string;
+  /** Its text in the newest commit, when the newest version is the working tree and this file was edited since; what
+   * discarding the local edits writes back. `null` otherwise, and for a file that commit doesn't have. */
+  committed: string | null;
 }
 
 /** The loaded history's newest version (`sha`, and `stamp` for the working tree): its thread files. */
@@ -89,8 +93,13 @@ export function editFiles(raw: Raw): EditFiles | null {
   const newest = raw.revisions[0];
   if (newest === undefined) return null;
   const tree = raw.trees[newest.sha] ?? {};
+  const head = newest.sha === WORKTREE && newest.parent !== null ? (raw.trees[newest.parent] ?? {}) : {};
   const files: Record<string, EditFile> = {};
-  for (const [name, id] of Object.entries(tree)) if (parseThreadFilename(name) !== null && raw.blobs[id] !== undefined) files[name] = { text: raw.blobs[id]!, base: id };
+  for (const [name, id] of Object.entries(tree)) {
+    if (parseThreadFilename(name) === null || raw.blobs[id] === undefined) continue;
+    const was = head[name];
+    files[name] = { text: raw.blobs[id]!, base: id, committed: was !== undefined && was !== id ? (raw.blobs[was] ?? null) : null };
+  }
   return { sha: newest.sha, stamp: newest.stamp, files };
 }
 

@@ -134,6 +134,9 @@ pre.tvx-src, pre.tvx-json { margin: 0; padding: 6px 8px; font: 12px/1.5 ui-monos
 .tve-bar button { font-size: 12px; padding: 1px 6px; border: 0; border-radius: 4px; background: none; color: var(--tpv-muted); cursor: pointer; }
 .tve-bar button:hover { color: var(--tpv-fg); background: color-mix(in srgb, var(--tpv-accent) 12%, transparent); }
 .tve-bar .tve-danger { color: var(--tpv-del-fg); font-weight: 600; }
+.tve-discard-at { margin-left: auto; }
+.tvv-rev-top .tve-discard { font-size: 12px; }
+.tvv-rev-top .tve-discard.tve-danger { color: var(--tpv-del-fg) !important; font-weight: 600; }
 .tve-editor { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--tpv-accent); border-radius: 8px; background: var(--tpv-panel); }
 .tve-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 12px; }
 .tve-editor textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--tpv-border); border-radius: 6px; background: var(--tpv-bg); color: var(--tpv-fg); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }

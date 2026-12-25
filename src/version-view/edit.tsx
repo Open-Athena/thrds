@@ -8,6 +8,9 @@
  * Each edit is the engine's (`applyEdit`) on the file as the page last read it, written only if the file is still that
  * on disk. If it changed (an editor, an agent, a `pull`), nothing is written: the page reloads the message and says so,
  * with the unsaved text to copy from.
+ *
+ * The rail's `local edits` entry can discard them: each edited thread file goes back to its text in the newest commit,
+ * written the same way (only if it's still what the page read).
  */
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { applyEdit, EditError, editOps, messageBodies, type EditOp, type MessageOps } from "../versions/index.js";
@@ -52,6 +55,11 @@ export interface EditCtl {
   dismiss(): void;
   /** Bumped when the open editor is reloaded from the file. */
   generation: number;
+  /** The thread files `discard` would put back as committed: none unless the newest version is the working tree, the
+   * page may write, and nothing else is in flight. */
+  discardable: string[];
+  /** Write each of `discardable` back as it is in the newest commit. */
+  discard(): Promise<void>;
 }
 
 export const EditContext = createContext<EditCtl | null>(null);
@@ -59,11 +67,18 @@ export const EditContext = createContext<EditCtl | null>(null);
 const bodyAt = (text: string, index: number): string => messageBodies(text)[index] ?? "";
 
 /**
- * The editing state, for `edits` (none: the hosted viewer). `files` is the newest version as drawn, `live` whether the
- * pane shows it, settled (`rendered` mode, an editable view, not catching up with a change). `refresh` reloads the
- * history, once a write lands or is refused.
+ * The editing state, for `edits` (none: the hosted viewer). `files` is the newest version as drawn; `settled` whether
+ * the page may write and `files` is the newest version loaded, `live` whether the pane also shows it, settled
+ * (`rendered` mode, an editable view, not catching up with a change). `refresh` reloads the history, once a write lands
+ * or is refused.
  */
-export function useEditor(edits: Edits | undefined, files: EditFiles | null, live: boolean, refresh: () => Promise<void>): EditCtl | null {
+export function useEditor(
+  edits: Edits | undefined,
+  files: EditFiles | null,
+  settled: boolean,
+  live: boolean,
+  refresh: () => Promise<void>,
+): EditCtl | null {
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -118,6 +133,17 @@ export function useEditor(edits: Edits | undefined, files: EditFiles | null, liv
       setBusy(false);
     }
   };
+  const discard = async () => {
+    setNotice(null);
+    setBusy(true);
+    try {
+      const kept = await discardEdits(edits);
+      await refresh();
+      if (kept !== null) setNotice(kept);
+    } finally {
+      setBusy(false);
+    }
+  };
   return {
     ops(file) {
       const f = file === undefined ? undefined : files?.files[file];
@@ -143,7 +169,67 @@ export function useEditor(edits: Edits | undefined, files: EditFiles | null, liv
     notice,
     dismiss: () => setNotice(null),
     generation,
+    discardable: settled && !busy && open === null ? discardable(files) : [],
+    discard,
   };
+}
+
+/** `files`' thread files that have local edits a discard would drop: those with a committed text to go back to. */
+export const discardable = (files: EditFiles | null): string[] =>
+  files === null ? [] : Object.keys(files.files).filter((name) => files.files[name]!.committed !== null).sort();
+
+/** Write each of `edits`' edited thread files back as committed, each only if it's still what the page read; what
+ * wasn't, as a notice (`null`: all were). */
+export async function discardEdits(edits: Edits): Promise<Notice | null> {
+  const files = edits.files();
+  const names = discardable(files);
+  const kept: string[] = [];
+  for (const name of names) {
+    const f = files!.files[name]!;
+    const out = await edits.write(name, f.base, f.committed!);
+    if (out.kind === "stale") kept.push(`${name} changed on disk since the page read it (an editor, an agent, or a pull), so its edits were kept`);
+    else if (out.kind === "failed") kept.push(`${name}: ${out.error}`);
+  }
+  return kept.length ? { file: names[0]!, text: `Not discarded: ${kept.join("; ")}.` } : null;
+}
+
+/** The rail's `local edits` entry's control: discard them (asks once more), where the thread files have any. */
+export function Discard(): ReactNode {
+  const ctl = useContext(EditContext);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirm]);
+  const files = ctl?.discardable ?? [];
+  if (!files.length) return null;
+  const which = files.length === 1 ? files[0]! : `${files.length} thread files`;
+  return (
+    <span className="tve-discard-at">
+      <Tip
+        tip={
+          confirm
+            ? `Put ${which} back as committed. The local edits are lost: git never had them.`
+            : `Put ${files.join(", ")} back as committed, dropping the local edits (asks once more)`
+        }
+      >
+        <button
+          type="button"
+          className={`tpv-link tve-discard${confirm ? " tve-danger" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (confirm) {
+              setConfirm(false);
+              void ctl!.discard();
+            } else setConfirm(true);
+          }}
+        >
+          {confirm ? "discard them?" : "discard"}
+        </button>
+      </Tip>
+    </span>
+  );
 }
 
 /** Clicks on these open what they are, not the editor. */
