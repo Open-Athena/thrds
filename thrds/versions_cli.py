@@ -65,7 +65,7 @@ def _rev(session: Session, rev: str) -> str:
 
 
 @click.group('versions', invoke_without_command=True)
-@click.option('-e', '--edit', is_flag=True, help="Let the page write (push to your self-DM staging) when serving another address than localhost, where it always may.")
+@click.option('-e', '--edit', is_flag=True, help="Let the page write (edit thread files, push to your self-DM staging) when serving another address than localhost, where it always may.")
 @click.option('-H', '--host', default='127.0.0.1', show_default=True, help='Address to listen on; a tailnet IP (or 0.0.0.0) serves other devices too.')
 @click.option('-O', '--no-open', is_flag=True, help='Print the URL; do not open a browser.')
 @click.option('-p', '--port', type=int, default=None, help='Port to serve on (default 3079; 0 picks a free one).')
@@ -80,8 +80,9 @@ def versions_cli(
     """Browse this session's history: every revision, rendered as Slack shows it, with what changed.
 
     Without a subcommand, serves the viewer, on localhost unless ``-H`` names another address. It follows new commits
-    as they land, so it can stay open while an agent iterates. On localhost (or with ``-e``), a Slack session staged in
-    your self-DM can be pushed there from the page, after reading its plan.
+    as they land, so it can stay open while an agent iterates. On localhost (or with ``-e``), the page can edit the
+    newest version's messages (writing the thread files, uncommitted), and push a Slack session staged in your self-DM
+    there, after reading its plan.
     """
     if ctx.invoked_subcommand is not None:
         return

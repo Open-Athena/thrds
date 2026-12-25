@@ -6,7 +6,7 @@ Proposed 2026-12-23, from another session, while the user revised a real Slack d
 
 - The trailing-whitespace fix: done.
 - Phase 1 (mentions by name): done 2026-12-24 (`ts` 4a8f3da), checked live (below).
-- Phase 2 (editing): not started.
+- Phase 2 (editing): done 2026-12-25 (`ts` 415c323), checked live (below).
 - Phase 3 (push to self-DM staging from the page): done 2026-12-24 (`ts` bc34ace), checked live (below).
 - Phase 4 (`thrds ui DIR`): approved 2026-12-24, not started.
 
@@ -48,6 +48,17 @@ Editing writes the session's thread files in the working tree, the same files a 
 - **Commits:** saves don't commit. Like editor edits, they accumulate in the working tree until `push` auto-commits (or the user commits). An explicit "checkpoint" button that commits the working tree as an `edit`-kind revision is optional; skip it if it complicates the rail.
 - **Who can edit:** binding to `127.0.0.1` (the default) allows edits. With `-H <other address>`, edits are off unless `-e/--edit` is passed, since anyone who can reach the port could then write the files.
 - **Tests:** `PUT` with a stale `base` returns 409 and leaves the file untouched; a split, a join and a move each produce the exact file text expected (golden strings); the `uncommitted` revision appears after a save.
+
+Built with these details:
+
+- **Where the edit happens:** in the page, on the file's text (`src/versions/edit.ts`, `applyEdit`), which then `PUT`s the whole file with its `base`. The ops are `set`, `split`, `join`, `insert`, `delete` and `move`; each keeps the file's spacing, frontmatter and delimiters as written, and refuses with a reason rather than write a file `parse_thread` would reject (an empty half, an only message deleted). A message's reactions line stays with it: on a split, with the first half; on a join, the first message's (the second's is dropped, as Slack has no way to merge them).
+- **Who may change what:** another person's reply (`+++ @author`) is read-only in the page, as `push` leaves it alone. The OP stays from the default sender (or `op_sender`): moving a reply into its place, or deleting it, is refused when that reply is from another sender profile (`+++ as <sender>`). A new reply is a bare `+++`.
+- **Server:** `GET /api/edit` says whether the page may write; `PUT /api/thread/<file>` takes `{content, base}`. Under a lock, it compares `base` with the file's blob id on disk, refusing with 409 and `{content, base}` (both `null` if the file is gone) when they differ. It then parses the content (`parse_thread`), and writes it atomically, keeping the file's mode, returning the new `base`. It refuses a name that isn't a thread file (`NN-slug.md`) and content that doesn't parse (400), and, as `POST /api/push` does, any write when writes are off, from another origin, or not JSON (403, 415).
+- **Keeping the page and the file in step:** the bar and click-to-edit appear only while the pane shows the files the page last read (the newest revision, settled, not catching up with a change), and only one editor is open at a time. A save first checks the message's text against what the editor opened on: if the page has since seen it change (a terminal, an agent, a `pull`), it saves nothing, says why, and reopens the editor on the new text. If the file changed in a way the page hasn't seen yet, the server's 409 does the same. Either way, the unsaved text stays in the notice. A change elsewhere in the file doesn't block the save: the edit applies to the new text.
+- **Previews:** in `compact`, the draft against the message as it is, marked as `compact` marks a change; in `slack`, as Slack would draw it (`messagePayload`, or why Slack would refuse it).
+- **Keys:** `e` edits the current change (`n` / `p`), ⌘↵ saves, esc cancels. No checkpoint button: a save shows as `local edits`, and `push` commits.
+- **Tests:** `tests/versions/edit.test.ts` in `ts` (each op's exact text, reactions and senders, the refusals, the ops each message offers), `tests/version-view-edit.test.tsx` (the bar per message, the editor in place and for a new reply, `editFiles`, `serverEdits`'s requests and its reading of 200 / 409 / other), `tests/test_viewer_edit.py` (a save written uncommitted, keeping the mode; a stale `base` refused with what's on disk; bad requests; writes off, another origin, not JSON).
+- **Checked live** 2026-12-25, in Chrome. On a demo session: edit, split at the cursor, join, and the `compact` preview. On a scratch session staged in the user's self-DM (`push -n` reads Slack, so it needs one): splitting a reply in the middle showed `local edits` as `[1] added, [2] edited` (the diff pairs the old reply with the longer half), and `push -n` printed `edit [1]`, `edit [2]`, `edit [3]`, `post [4]`. A write the page hadn't seen (a competing `PUT`) got the 409 path; a terminal edit of the open message, once the page had redrawn it, got the page's own refusal; a terminal edit of another message didn't block the save. Add a reply, move, and the two-step delete each wrote the file as expected.
 
 ### Phase 3: push to self-DM staging from the page
 

@@ -17,18 +17,25 @@ history this serves raw. Endpoints, all read-only but the last:
   CLI would refuse, 502 when Slack fails. A plan carries a ``digest`` of what it would send (`thrds.plans.plan_digest`),
   and the caps a ``send`` list: the remotes the page may push to (`thrds.plans.caps_json`).
 - ``POST /api/push`` ``{"remote", "digest"}``: push to the session's self-DM staging, from the page
-  (`specs/viewer-editing.md`, Phase 3). Only when the server allows writes (``send``), only from the page's own
-  origin, and only if a fresh plan's digest is the one the page showed; else 409 with the fresh plan. Then it runs
-  ``slck push -y -r REMOTE`` in the session (`run_push`), and returns its output's lines.
+  (`specs/viewer-editing.md`, Phase 3). Only if a fresh plan's digest is the one the page showed; else 409 with the
+  fresh plan. Then it runs ``slck push -y -r REMOTE`` in the session (`run_push`), and returns its output's lines.
+- ``GET /api/edit``: whether the page may write (``{"edit": bool}``).
+- ``PUT /api/thread/<file>`` ``{"content", "base"}``: write a thread file the page edited (`specs/viewer-editing.md`,
+  Phase 2), if it's still the one the page loaded: ``base`` is the blob id the page read it at. Else 409 with what's on
+  disk (``content``, and its ``base``; ``null`` for a file that's gone). Content that doesn't parse as a thread is a
+  400. The file is replaced atomically, keeping its mode; nothing is committed (``push`` commits, as after an editor).
 
-Bound to 127.0.0.1 unless the caller names another address; writes are allowed there, and elsewhere only when asked.
+Both writes need the server to allow them (``send``) and come from the page's own origin, as JSON. Bound to 127.0.0.1
+unless the caller names another address; writes are allowed there, and elsewhere only when asked.
 """
 from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import subprocess
 import sys
+import threading
 
 from click import ClickException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,12 +43,15 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from ..md import parse_thread
 from ..plans import PlansUnavailable, caps_json, default_client, plan_digest, plan_json
 from ..slack import SlackApiError, SlackClient
+from ..threadfile import THREAD_FILE_RE
 from ..versions import (
     WORKTREE,
     Session,
     VersionsError,
+    blob_id,
     has_commits,
     is_session_file,
     raw_etag,
@@ -89,7 +99,9 @@ def make_handler(
     push_runner: PushRunner = run_push,
 ) -> type[BaseHTTPRequestHandler]:
     """The server's handler; ``slack_client`` makes the client plans run on (raising `PlansUnavailable` without
-    one). ``send`` allows ``POST /api/push``, which runs ``push_runner``."""
+    one). ``send`` allows the writes: ``POST /api/push``, which runs ``push_runner``, and ``PUT /api/thread/<file>``."""
+    writing = threading.Lock()
+
     def _worktree_file(file: str) -> bytes:
         """``file`` on disk, if it's a session file or one ``HEAD`` tracks: the working tree's pseudo-revision has
         nothing else."""
@@ -123,6 +135,13 @@ def make_handler(
         def do_POST(self) -> None:
             path = urlsplit(self.path).path
             self._guarded(lambda: self._push() if path == "/api/push" else self._json(404, {"error": f"no endpoint {path}"}))
+
+        def do_PUT(self) -> None:
+            path = urlsplit(self.path).path
+            prefix = "/api/thread/"
+            self._guarded(
+                lambda: self._put_thread(unquote(path[len(prefix):])) if path.startswith(prefix) else self._json(404, {"error": f"no endpoint {path}"})
+            )
 
         def _guarded(self, handle: Callable[[], None]) -> None:
             try:
@@ -170,6 +189,8 @@ def make_handler(
                     self._send(200, _worktree_file(file), ctype)
                 else:
                     self._send(200, session.blob(resolve(repo, rev), file), ctype, _IMMUTABLE)
+            elif route == "edit":
+                self._json(200, {"edit": send})
             elif route == "plan":
                 client = slack_client()
                 if "remote" not in q:
@@ -191,19 +212,60 @@ def make_handler(
                 "digest": plan_digest(plan),
             }
 
-        def _push(self) -> None:
-            """``POST /api/push``: send exactly the plan the page showed, to the session's self-DM staging."""
+        def _refused(self, what: str, method: str) -> bool:
+            """Answer (and return true) for a write the page may not make: writes are off here (403), it's from
+            another origin (403), or it isn't JSON (415: a form any page could submit)."""
             if not send:
-                self._json(403, {"error": "pushing from the page is off: `slck versions` serves another address without `-e`"})
-                return
+                self._json(403, {"error": "writes from the page are off: `slck versions` serves another address without `-e`"})
+                return True
             origin = self.headers.get("Origin")
             if origin is not None and origin != f"http://{self.headers.get('Host')}":
-                self._json(403, {"error": f"a push from another origin ({origin})"})
-                return
+                self._json(403, {"error": f"{what} from another origin ({origin})"})
+                return True
             if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
-                self._json(415, {"error": "a push is a JSON POST"})
+                self._json(415, {"error": f"{what} is a JSON {method}"})
+                return True
+            return False
+
+        def _body(self) -> dict:
+            return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+
+        def _put_thread(self, file: str) -> None:
+            """``PUT /api/thread/<file>``: write the page's edit of a thread file, if the file is still what the page
+            read (``base``)."""
+            if self._refused("an edit", "PUT"):
                 return
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            m = THREAD_FILE_RE.match(file)
+            if m is None:
+                raise ValueError(f"not a thread file: {file!r}")
+            body = self._body()
+            content, base = body["content"], body["base"]
+            if not isinstance(content, str) or not isinstance(base, str):
+                raise ValueError("`content` and `base` are strings")
+            path = session.repo / file
+            with writing:
+                current = path.read_bytes() if path.is_file() else None
+                at = None if current is None else blob_id(current, session.git.oid_len)
+                if at != base:
+                    self._json(409, {
+                        "error": f"{file} changed on disk since the page read it",
+                        "content": None if current is None else current.decode("utf-8", errors="replace"),
+                        "base": at,
+                    })
+                    return
+                parse_thread(content, m.group(2))
+                data = content.encode()
+                tmp = path.with_name(f".{file}.{os.getpid()}.tmp")
+                tmp.write_bytes(data)
+                os.chmod(tmp, path.stat().st_mode & 0o7777)
+                os.replace(tmp, path)
+            self._json(200, {"base": blob_id(data, session.git.oid_len)})
+
+        def _push(self) -> None:
+            """``POST /api/push``: send exactly the plan the page showed, to the session's self-DM staging."""
+            if self._refused("a push", "POST"):
+                return
+            body = self._body()
             remote, digest = body["remote"], body["digest"]
             client = slack_client()
             if remote not in caps_json(session.repo, client)["send"]:

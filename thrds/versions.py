@@ -225,7 +225,7 @@ class Worktree:
     stamp: str
 
 
-def _blob_id(data: bytes, oid_len: int) -> str:
+def blob_id(data: bytes, oid_len: int) -> str:
     """``git hash-object``'s id for ``data`` (no filters: session repos have none)."""
     h = hashlib.sha256() if oid_len == 32 else hashlib.sha1()
     h.update(b'blob %d\0' % len(data))
@@ -265,7 +265,7 @@ def worktree(session: Session, head: str) -> Worktree | None:
             continue
         data = file.read_bytes()
         mtimes.append(file.stat().st_mtime)
-        oid = _blob_id(data, session.git.oid_len)
+        oid = blob_id(data, session.git.oid_len)
         tree[path] = oid
         files[oid] = data
     if tree == head_tree:
