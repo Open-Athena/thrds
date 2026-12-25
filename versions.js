@@ -243,8 +243,8 @@ function fallbackText(wire) {
     end++;
   }
   const head = chars.slice(0, end).join("");
-  const cut2 = head.lastIndexOf("\n");
-  return cut2 > 0 ? head.slice(0, cut2) + "\n\u2026" : head + "\u2026";
+  const cut3 = head.lastIndexOf("\n");
+  return cut3 > 0 ? head.slice(0, cut3) + "\n\u2026" : head + "\u2026";
 }
 var bustToken = () => String(floor(Date.now() / 1e3 / 60));
 function messagePayload(content, opts = {}) {
@@ -293,6 +293,7 @@ function name(token) {
   if (!NAME.test(t)) throw new Error(`reactions: ${JSON.stringify(token)} is not an emoji or a Slack emoji name`);
   return t;
 }
+var isReactionsLine = (line) => LINE.test(line);
 function splitReactions(content) {
   const lines = rstrip(content).split("\n");
   const m = LINE.exec(lines[lines.length - 1]);
@@ -406,18 +407,18 @@ var plainWith = (users) => (el) => {
 function cut(text) {
   const s = squash(text).trim();
   if (s.length <= SNIPPET_CHARS) return [s, false];
-  const at = s.lastIndexOf(" ", SNIPPET_CHARS);
-  return [s.slice(0, at > SNIPPET_CHARS / 2 ? at : SNIPPET_CHARS).trimEnd(), true];
+  const at2 = s.lastIndexOf(" ", SNIPPET_CHARS);
+  return [s.slice(0, at2 > SNIPPET_CHARS / 2 ? at2 : SNIPPET_CHARS).trimEnd(), true];
 }
 function context(text, end) {
   const s = squash(text);
   if (s.trim().length <= CONTEXT_CHARS) return end ? s.trimStart() : s.trimEnd();
   if (end) {
-    const at2 = s.indexOf(" ", s.length - CONTEXT_CHARS);
-    return "\u2026" + s.slice(at2 < 0 ? s.length - CONTEXT_CHARS : at2);
+    const at3 = s.indexOf(" ", s.length - CONTEXT_CHARS);
+    return "\u2026" + s.slice(at3 < 0 ? s.length - CONTEXT_CHARS : at3);
   }
-  const at = s.lastIndexOf(" ", CONTEXT_CHARS);
-  return s.slice(0, at < 0 ? CONTEXT_CHARS : at) + "\u2026";
+  const at2 = s.lastIndexOf(" ", CONTEXT_CHARS);
+  return s.slice(0, at2 < 0 ? CONTEXT_CHARS : at2) + "\u2026";
 }
 function snippet(op, text, more, before = "") {
   const [t, cutOff] = cut(text);
@@ -510,6 +511,317 @@ function changesOf(d, users = {}) {
   return out;
 }
 
+// src/versions/md.ts
+var emptyFrontmatter = (senders = {}) => ({
+  channel: null,
+  thread_ts: null,
+  session_id: null,
+  op_sender: null,
+  senders
+});
+var HEADER_RE = /^===(?:[ \t]+([a-zA-Z0-9_-]+))?[ \t]*$/;
+var REPLY_RE = /^\+\+\+(?:[ \t]+(?:@([a-zA-Z0-9._-]+)|as[ \t]+([a-zA-Z0-9_-]+)))?[ \t]*$/;
+var REPLY_DELIM_RE = /^\+\+\+([ \t][^\n]*)?$/;
+var SENDER_KEY_RE = /^sender\.([a-zA-Z0-9_-]+)\.(name|avatar)$/;
+var EMOJI_RE = /^:[a-zA-Z0-9_+-]+:$/;
+var KNOWN_KEYS = ["channel", "thread_ts", "session_id", "op_sender"];
+var header = (line) => {
+  const m = HEADER_RE.exec(line);
+  return m === null ? [false, null] : [true, m[1] ?? null];
+};
+function frontmatterBody(body) {
+  const scalars = {};
+  const senderFields = {};
+  body.split("\n").forEach((line, i) => {
+    const stripped = strip(line);
+    if (!stripped || stripped.startsWith("#")) return;
+    if (!stripped.includes(":")) throw new Error(`Malformed frontmatter line ${i}: ${repr(line)}`);
+    const at2 = stripped.indexOf(":");
+    const k = strip(stripped.slice(0, at2));
+    const v = strip(stripped.slice(at2 + 1));
+    const sm = SENDER_KEY_RE.exec(k);
+    if (sm) (senderFields[sm[1]] ??= {})[sm[2]] = v;
+    else scalars[k] = v;
+  });
+  const unknown = Object.keys(scalars).filter((k) => !KNOWN_KEYS.includes(k));
+  if (unknown.length) throw new Error(`Unknown frontmatter keys: ${reprList(unknown.sort())}`);
+  const senders = {};
+  for (const [name2, fields] of Object.entries(senderFields)) {
+    const avatar = fields.avatar;
+    senders[name2] = {
+      name: fields.name ?? null,
+      icon_url: avatar !== void 0 && !EMOJI_RE.test(avatar) ? avatar : null,
+      icon_emoji: avatar !== void 0 && EMOJI_RE.test(avatar) ? avatar : null
+    };
+  }
+  return { ...emptyFrontmatter(senders), ...scalars };
+}
+function validateSenderRefs(threads, fm, opSender) {
+  const refs = [];
+  if (opSender && fm.op_sender !== null) refs.push(fm.op_sender);
+  for (const t of threads) for (const m of t.messages) if (m.sender !== null) refs.push(m.sender);
+  const undefinedRefs = [...new Set(refs.filter((r) => !Object.hasOwn(fm.senders, r)))].sort();
+  if (undefinedRefs.length) {
+    throw new Error(
+      `Undefined sender ref(s): ${reprList(undefinedRefs)}; declare via \`sender.<name>.name\` / \`sender.<name>.avatar\` frontmatter keys`
+    );
+  }
+}
+function leadingFrontmatter(lines) {
+  if (lines.length && strip(lines[0]) === "---") {
+    let end = -1;
+    for (let j = 1; j < lines.length; j++) {
+      if (strip(lines[j]) === "---") {
+        end = j;
+        break;
+      }
+    }
+    if (end < 0) throw new Error("Frontmatter opened with `---` but no closing delimiter found");
+    return [frontmatterBody(lines.slice(1, end).join("\n")), end + 1];
+  }
+  return [emptyFrontmatter(), 0];
+}
+function splitMessages(lines, label) {
+  let current = [];
+  let author = null;
+  let sender = null;
+  const messages2 = [];
+  for (const line of lines) {
+    if (REPLY_DELIM_RE.test(line)) {
+      const m = REPLY_RE.exec(line);
+      if (m === null) {
+        throw new Error(
+          `Thread ${repr(label)}: malformed reply delimiter ${repr(line)} \u2014 use \`+++\`, \`+++ @author\` (foreign), or \`+++ as <sender>\` (custom sender)`
+        );
+      }
+      messages2.push({ content: strip(current.join("\n")), author, sender });
+      current = [];
+      author = m[1] ?? null;
+      sender = m[2] ?? null;
+      continue;
+    }
+    current.push(line);
+  }
+  messages2.push({ content: strip(current.join("\n")), author, sender });
+  if (!messages2[0].content) throw new Error(`Thread ${repr(label)}: OP (first message) is empty`);
+  messages2.slice(1).forEach((m, j) => {
+    if (!m.content) throw new Error(`Thread ${repr(label)}: reply ${j + 1} is empty`);
+  });
+  return messages2;
+}
+function parseDoc(text) {
+  const lines = text.split("\n");
+  const [frontmatter, start] = leadingFrontmatter(lines);
+  let i = start;
+  while (i < lines.length && !strip(lines[i])) i++;
+  const preambleLines = [];
+  while (i < lines.length && !header(lines[i])[0]) preambleLines.push(lines[i++]);
+  const preamble = strip(preambleLines.join("\n")) || null;
+  const threads = [];
+  const seen = /* @__PURE__ */ new Set();
+  while (i < lines.length) {
+    const [isHeader, slug] = header(lines[i]);
+    if (!isHeader) throw new Error(`Expected \`===\` thread header at line ${i}, got: ${repr(lines[i])}`);
+    if (slug !== null) {
+      if (seen.has(slug)) throw new Error(`Duplicate thread slug: ${repr(slug)}`);
+      seen.add(slug);
+    }
+    i++;
+    const from = i;
+    while (i < lines.length && !header(lines[i])[0]) i++;
+    threads.push({ messages: splitMessages(lines.slice(from, i), slug), slug });
+  }
+  if (frontmatter.op_sender !== null) {
+    throw new Error(
+      "`op_sender` is only supported in per-thread files, not multi-thread docs (which OP would it name?); annotate replies with `+++ as <sender>` instead"
+    );
+  }
+  validateSenderRefs(threads, frontmatter, false);
+  return { doc: { threads, preamble }, frontmatter };
+}
+function parseThread(text, slug = null) {
+  const lines = text.split("\n");
+  const [frontmatter, start] = leadingFrontmatter(lines);
+  let i = start;
+  while (i < lines.length && !strip(lines[i])) i++;
+  const body = lines.slice(i);
+  body.forEach((line, n) => {
+    if (header(line)[0]) {
+      throw new Error(
+        `Thread ${repr(slug)}: unexpected \`===\` at line ${i + n}: one file is one thread; \`===\` (multi-thread-per-file) was retired \u2014 split into \`NN-slug.md\` files via \`thrds slack migrate\``
+      );
+    }
+  });
+  const thread = { messages: splitMessages(body, slug), slug };
+  validateSenderRefs([thread], frontmatter, true);
+  return { thread, frontmatter };
+}
+function renderFrontmatter(fm) {
+  if (fm === null) return [];
+  const lines = KNOWN_KEYS.filter((k) => fm[k] !== null).map((k) => `${k}: ${fm[k]}`);
+  for (const name2 of Object.keys(fm.senders).sort()) {
+    const p = fm.senders[name2];
+    if (p.name !== null) lines.push(`sender.${name2}.name: ${p.name}`);
+    const avatar = p.icon_url !== null ? p.icon_url : p.icon_emoji;
+    if (avatar !== null) lines.push(`sender.${name2}.avatar: ${avatar}`);
+  }
+  return lines.length ? [`---
+${lines.join("\n")}
+---`] : [];
+}
+var replyDelim = (m) => m.author ? `+++ @${m.author}` : m.sender ? `+++ as ${m.sender}` : "+++";
+function serializeThread(thread, fm = null) {
+  const parts = renderFrontmatter(fm);
+  thread.messages.forEach((m, i) => {
+    if (i > 0) parts.push(replyDelim(m));
+    else if (m.author !== null || m.sender !== null) {
+      throw new Error(
+        `Thread ${repr(thread.slug)}: OP author/sender must be None (top-level = ours; OP sender lives in frontmatter \`op_sender\`), got author=${repr(m.author)} sender=${repr(m.sender)}`
+      );
+    }
+    parts.push(strip(m.content));
+  });
+  return parts.join("\n\n") + "\n";
+}
+
+// src/versions/edit.ts
+var EditError = class extends Error {
+};
+function cut2(text) {
+  const lines = text.split("\n");
+  const [fm, start] = leadingFrontmatter(lines);
+  const parts = [{ delim: null, lines: [] }];
+  for (const line of lines.slice(start)) {
+    if (REPLY_DELIM_RE.test(line)) parts.push({ delim: line, lines: [] });
+    else parts[parts.length - 1].lines.push(line);
+  }
+  return { head: lines.slice(0, start), parts, opSender: fm.op_sender };
+}
+var join = (c) => [...c.head, ...c.parts.flatMap((p) => p.delim === null ? p.lines : [p.delim, ...p.lines])].join("\n");
+var blank = (line) => strip(line) === "";
+function spans(p) {
+  let s = 0;
+  while (s < p.lines.length && blank(p.lines[s])) s++;
+  let e = p.lines.length;
+  while (e > s && blank(p.lines[e - 1])) e--;
+  return [p.lines.slice(0, s), p.lines.slice(s, e), p.lines.slice(e)];
+}
+var bodyOf = (p) => strip(p.lines.join("\n"));
+function bodyLines(body, what) {
+  const b = strip(body);
+  if (!b) throw new EditError(`${what} would be empty`);
+  return b.split("\n");
+}
+function popReactions(lines) {
+  const last = lines[lines.length - 1];
+  if (last === void 0 || !isReactionsLine(last)) return [lines, null];
+  let end = lines.length - 1;
+  while (end > 0 && blank(lines[end - 1])) end--;
+  return [lines.slice(0, end), last];
+}
+function who(delim) {
+  const m = REPLY_RE.exec(delim);
+  if (m === null) throw new EditError(`malformed reply delimiter ${JSON.stringify(delim)}`);
+  return [m[1] ?? null, m[2] ?? null];
+}
+var foreign = (p) => p.delim !== null && who(p.delim)[0] !== null;
+var opDelim = (c) => c.opSender === null ? "+++" : `+++ as ${c.opSender}`;
+function canLead(c, p) {
+  if (p.delim === null) return true;
+  const [author, sender] = who(p.delim);
+  return author === null && sender === c.opSender;
+}
+function at(c, i) {
+  const p = c.parts[i];
+  if (p === void 0) throw new EditError(`no message [${i}]`);
+  return p;
+}
+function own(p, i) {
+  if (foreign(p)) throw new EditError(`[${i}] is ${who(p.delim)[0]}'s reply, not yours to change`);
+  return p;
+}
+function withCore(p, core, trail) {
+  const [lead, , after] = spans(p);
+  return { delim: p.delim, lines: [...lead, ...core, ...trail ?? after] };
+}
+function insertAfter(c, i, delim, core) {
+  const p = c.parts[i];
+  const [, pCore, trail] = spans(p);
+  c.parts.splice(i, 1, withCore(p, pCore, [""]), { delim, lines: ["", ...core, ...trail] });
+}
+function swap(c, i, j) {
+  const [p, q] = [c.parts[i], c.parts[j]];
+  if (i === 0 && !canLead(c, q)) throw new EditError(`[${j}] can't be the OP: the OP is from ${c.opSender ?? "your default sender"}`);
+  const [, pCore] = spans(p);
+  const [, qCore] = spans(q);
+  c.parts[i] = { ...withCore(p, qCore), delim: i === 0 ? null : q.delim };
+  c.parts[j] = { ...withCore(q, pCore), delim: i === 0 ? opDelim(c) : p.delim };
+}
+function applyEdit(text, e) {
+  const c = cut2(text);
+  const i = e.index;
+  const p = at(c, i);
+  switch (e.op) {
+    case "set":
+      c.parts[i] = withCore(own(p, i), bodyLines(e.body, `[${i}]`));
+      break;
+    case "split": {
+      own(p, i);
+      const head = bodyLines(e.body.slice(0, e.at), "the part before the cursor");
+      const [rest, reactions] = popReactions(strip(e.body.slice(e.at)).split("\n"));
+      if (!strip(rest.join("\n"))) throw new EditError("the part after the cursor would be empty");
+      c.parts[i] = withCore(p, reactions === null ? head : [...head, "", reactions]);
+      insertAfter(c, i, i === 0 ? opDelim(c) : p.delim, rest);
+      break;
+    }
+    case "join": {
+      const q = own(at(c, i + 1), i + 1);
+      own(p, i);
+      const [pCore, reactions] = popReactions(spans(p)[1]);
+      const [qCore] = popReactions(spans(q)[1]);
+      c.parts.splice(i, 2, withCore(p, [...pCore, "", ...qCore, ...reactions === null ? [] : ["", reactions]], spans(q)[2]));
+      break;
+    }
+    case "insert":
+      insertAfter(c, i, "+++", bodyLines(e.body, "a new reply"));
+      break;
+    case "delete":
+      own(p, i);
+      if (c.parts.length === 1) throw new EditError("a thread's only message can't be deleted");
+      if (i === 0) {
+        const q = c.parts[1];
+        if (!canLead(c, q)) throw new EditError(`deleting the OP makes [1] the OP, but it's from another sender`);
+        c.parts.splice(0, 2, { delim: null, lines: [...spans(p)[0], ...spans(q)[1], ...spans(q)[2]] });
+      } else {
+        const prev = c.parts[i - 1];
+        c.parts.splice(i - 1, 2, i === c.parts.length - 1 ? withCore(prev, spans(prev)[1], spans(p)[2]) : prev);
+      }
+      break;
+    case "move": {
+      const j = i + e.by;
+      own(p, i);
+      own(at(c, j), j);
+      swap(c, Math.min(i, j), Math.max(i, j));
+      break;
+    }
+  }
+  return join(c);
+}
+var messageBodies = (text) => cut2(text).parts.map(bodyOf);
+function editOps(text) {
+  const c = cut2(text);
+  const n = c.parts.length;
+  const mine = c.parts.map((p) => !foreign(p));
+  const lead = c.parts.map((p) => canLead(c, p));
+  return c.parts.map((_, i) => ({
+    edit: mine[i],
+    join: i + 1 < n && mine[i] && mine[i + 1],
+    delete: mine[i] && n > 1 && (i > 0 || lead[1]),
+    up: i > 0 && mine[i] && mine[i - 1] && (i > 1 || lead[i]),
+    down: i + 1 < n && mine[i] && mine[i + 1] && (i > 0 || lead[1])
+  }));
+}
+
 // src/versions/renames.ts
 var MAX_SCORE = 6e4;
 var MIN_SCORE = 3e4;
@@ -519,7 +831,7 @@ var enc2 = new TextEncoder();
 function isBinary(text) {
   return enc2.encode(text.slice(0, 8e3)).subarray(0, 8e3).includes(0);
 }
-function spans(bytes, text) {
+function spans2(bytes, text) {
   const out = /* @__PURE__ */ new Map();
   let n = 0;
   let a1 = 0;
@@ -547,8 +859,8 @@ function score(src, dst) {
   const max2 = Math.max(src.bytes.length, dst.bytes.length);
   const min2 = Math.min(src.bytes.length, dst.bytes.length);
   if (max2 * (MAX_SCORE - MIN_SCORE) < (max2 - min2) * MAX_SCORE) return 0;
-  src.spans ??= spans(src.bytes, !src.binary);
-  dst.spans ??= spans(dst.bytes, !dst.binary);
+  src.spans ??= spans2(src.bytes, !src.binary);
+  dst.spans ??= spans2(dst.bytes, !dst.binary);
   let copied = 0;
   for (const [h, n] of src.spans) copied += Math.min(n, dst.spans.get(h) ?? 0);
   return dst.bytes.length ? Math.floor(copied * MAX_SCORE / max2) : 0;
@@ -787,9 +1099,9 @@ function getIndent(rec) {
   }
   return -1;
 }
-function measureSplit(f, at) {
-  const m = { endOfFile: at >= f.n, indent: at >= f.n ? -1 : getIndent(f.recs[at]), preBlank: 0, preIndent: -1, postBlank: 0, postIndent: -1 };
-  for (let i = at - 1; i >= 0; i--) {
+function measureSplit(f, at2) {
+  const m = { endOfFile: at2 >= f.n, indent: at2 >= f.n ? -1 : getIndent(f.recs[at2]), preBlank: 0, preIndent: -1, postBlank: 0, postIndent: -1 };
+  for (let i = at2 - 1; i >= 0; i--) {
     m.preIndent = getIndent(f.recs[i]);
     if (m.preIndent !== -1) break;
     if (++m.preBlank === MAX_BLANKS) {
@@ -797,7 +1109,7 @@ function measureSplit(f, at) {
       break;
     }
   }
-  for (let i = at + 1; i < f.n; i++) {
+  for (let i = at2 + 1; i < f.n; i++) {
     m.postIndent = getIndent(f.recs[i]);
     if (m.postIndent !== -1) break;
     if (++m.postBlank === MAX_BLANKS) {
@@ -1023,181 +1335,6 @@ ${body}` : head });
 
 // src/versions/session.ts
 import YAML from "yaml";
-
-// src/versions/md.ts
-var emptyFrontmatter = (senders = {}) => ({
-  channel: null,
-  thread_ts: null,
-  session_id: null,
-  op_sender: null,
-  senders
-});
-var HEADER_RE = /^===(?:[ \t]+([a-zA-Z0-9_-]+))?[ \t]*$/;
-var REPLY_RE = /^\+\+\+(?:[ \t]+(?:@([a-zA-Z0-9._-]+)|as[ \t]+([a-zA-Z0-9_-]+)))?[ \t]*$/;
-var REPLY_DELIM_RE = /^\+\+\+([ \t][^\n]*)?$/;
-var SENDER_KEY_RE = /^sender\.([a-zA-Z0-9_-]+)\.(name|avatar)$/;
-var EMOJI_RE = /^:[a-zA-Z0-9_+-]+:$/;
-var KNOWN_KEYS = ["channel", "thread_ts", "session_id", "op_sender"];
-var header = (line) => {
-  const m = HEADER_RE.exec(line);
-  return m === null ? [false, null] : [true, m[1] ?? null];
-};
-function frontmatterBody(body) {
-  const scalars = {};
-  const senderFields = {};
-  body.split("\n").forEach((line, i) => {
-    const stripped = strip(line);
-    if (!stripped || stripped.startsWith("#")) return;
-    if (!stripped.includes(":")) throw new Error(`Malformed frontmatter line ${i}: ${repr(line)}`);
-    const at = stripped.indexOf(":");
-    const k = strip(stripped.slice(0, at));
-    const v = strip(stripped.slice(at + 1));
-    const sm = SENDER_KEY_RE.exec(k);
-    if (sm) (senderFields[sm[1]] ??= {})[sm[2]] = v;
-    else scalars[k] = v;
-  });
-  const unknown = Object.keys(scalars).filter((k) => !KNOWN_KEYS.includes(k));
-  if (unknown.length) throw new Error(`Unknown frontmatter keys: ${reprList(unknown.sort())}`);
-  const senders = {};
-  for (const [name2, fields] of Object.entries(senderFields)) {
-    const avatar = fields.avatar;
-    senders[name2] = {
-      name: fields.name ?? null,
-      icon_url: avatar !== void 0 && !EMOJI_RE.test(avatar) ? avatar : null,
-      icon_emoji: avatar !== void 0 && EMOJI_RE.test(avatar) ? avatar : null
-    };
-  }
-  return { ...emptyFrontmatter(senders), ...scalars };
-}
-function validateSenderRefs(threads, fm, opSender) {
-  const refs = [];
-  if (opSender && fm.op_sender !== null) refs.push(fm.op_sender);
-  for (const t of threads) for (const m of t.messages) if (m.sender !== null) refs.push(m.sender);
-  const undefinedRefs = [...new Set(refs.filter((r) => !Object.hasOwn(fm.senders, r)))].sort();
-  if (undefinedRefs.length) {
-    throw new Error(
-      `Undefined sender ref(s): ${reprList(undefinedRefs)}; declare via \`sender.<name>.name\` / \`sender.<name>.avatar\` frontmatter keys`
-    );
-  }
-}
-function leadingFrontmatter(lines) {
-  if (lines.length && strip(lines[0]) === "---") {
-    let end = -1;
-    for (let j = 1; j < lines.length; j++) {
-      if (strip(lines[j]) === "---") {
-        end = j;
-        break;
-      }
-    }
-    if (end < 0) throw new Error("Frontmatter opened with `---` but no closing delimiter found");
-    return [frontmatterBody(lines.slice(1, end).join("\n")), end + 1];
-  }
-  return [emptyFrontmatter(), 0];
-}
-function splitMessages(lines, label) {
-  let current = [];
-  let author = null;
-  let sender = null;
-  const messages2 = [];
-  for (const line of lines) {
-    if (REPLY_DELIM_RE.test(line)) {
-      const m = REPLY_RE.exec(line);
-      if (m === null) {
-        throw new Error(
-          `Thread ${repr(label)}: malformed reply delimiter ${repr(line)} \u2014 use \`+++\`, \`+++ @author\` (foreign), or \`+++ as <sender>\` (custom sender)`
-        );
-      }
-      messages2.push({ content: strip(current.join("\n")), author, sender });
-      current = [];
-      author = m[1] ?? null;
-      sender = m[2] ?? null;
-      continue;
-    }
-    current.push(line);
-  }
-  messages2.push({ content: strip(current.join("\n")), author, sender });
-  if (!messages2[0].content) throw new Error(`Thread ${repr(label)}: OP (first message) is empty`);
-  messages2.slice(1).forEach((m, j) => {
-    if (!m.content) throw new Error(`Thread ${repr(label)}: reply ${j + 1} is empty`);
-  });
-  return messages2;
-}
-function parseDoc(text) {
-  const lines = text.split("\n");
-  const [frontmatter, start] = leadingFrontmatter(lines);
-  let i = start;
-  while (i < lines.length && !strip(lines[i])) i++;
-  const preambleLines = [];
-  while (i < lines.length && !header(lines[i])[0]) preambleLines.push(lines[i++]);
-  const preamble = strip(preambleLines.join("\n")) || null;
-  const threads = [];
-  const seen = /* @__PURE__ */ new Set();
-  while (i < lines.length) {
-    const [isHeader, slug] = header(lines[i]);
-    if (!isHeader) throw new Error(`Expected \`===\` thread header at line ${i}, got: ${repr(lines[i])}`);
-    if (slug !== null) {
-      if (seen.has(slug)) throw new Error(`Duplicate thread slug: ${repr(slug)}`);
-      seen.add(slug);
-    }
-    i++;
-    const from = i;
-    while (i < lines.length && !header(lines[i])[0]) i++;
-    threads.push({ messages: splitMessages(lines.slice(from, i), slug), slug });
-  }
-  if (frontmatter.op_sender !== null) {
-    throw new Error(
-      "`op_sender` is only supported in per-thread files, not multi-thread docs (which OP would it name?); annotate replies with `+++ as <sender>` instead"
-    );
-  }
-  validateSenderRefs(threads, frontmatter, false);
-  return { doc: { threads, preamble }, frontmatter };
-}
-function parseThread(text, slug = null) {
-  const lines = text.split("\n");
-  const [frontmatter, start] = leadingFrontmatter(lines);
-  let i = start;
-  while (i < lines.length && !strip(lines[i])) i++;
-  const body = lines.slice(i);
-  body.forEach((line, n) => {
-    if (header(line)[0]) {
-      throw new Error(
-        `Thread ${repr(slug)}: unexpected \`===\` at line ${i + n}: one file is one thread; \`===\` (multi-thread-per-file) was retired \u2014 split into \`NN-slug.md\` files via \`thrds slack migrate\``
-      );
-    }
-  });
-  const thread = { messages: splitMessages(body, slug), slug };
-  validateSenderRefs([thread], frontmatter, true);
-  return { thread, frontmatter };
-}
-function renderFrontmatter(fm) {
-  if (fm === null) return [];
-  const lines = KNOWN_KEYS.filter((k) => fm[k] !== null).map((k) => `${k}: ${fm[k]}`);
-  for (const name2 of Object.keys(fm.senders).sort()) {
-    const p = fm.senders[name2];
-    if (p.name !== null) lines.push(`sender.${name2}.name: ${p.name}`);
-    const avatar = p.icon_url !== null ? p.icon_url : p.icon_emoji;
-    if (avatar !== null) lines.push(`sender.${name2}.avatar: ${avatar}`);
-  }
-  return lines.length ? [`---
-${lines.join("\n")}
----`] : [];
-}
-var replyDelim = (m) => m.author ? `+++ @${m.author}` : m.sender ? `+++ as ${m.sender}` : "+++";
-function serializeThread(thread, fm = null) {
-  const parts = renderFrontmatter(fm);
-  thread.messages.forEach((m, i) => {
-    if (i > 0) parts.push(replyDelim(m));
-    else if (m.author !== null || m.sender !== null) {
-      throw new Error(
-        `Thread ${repr(thread.slug)}: OP author/sender must be None (top-level = ours; OP sender lives in frontmatter \`op_sender\`), got author=${repr(m.author)} sender=${repr(m.sender)}`
-      );
-    }
-    parts.push(strip(m.content));
-  });
-  return parts.join("\n\n") + "\n";
-}
-
-// src/versions/session.ts
 var EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 var TOOL_VERBS = [
   "init",
@@ -1562,8 +1699,8 @@ var Session = class {
       for (let r = revs.find((x) => x.sha !== WORKTREE); r !== void 0; r = r.parent === null ? void 0 : this.bySha.get(r.parent)) line.push(r);
       const ref = revs.flatMap((r) => r.refs).find(mine) ?? Object.keys(remotes).find(mine);
       if (ref !== void 0) {
-        const at = line.findIndex((r) => r.refs.includes(ref) || r.sha === remotes[ref]?.sha);
-        gist = { ref, behind: at >= 0 ? at : null };
+        const at2 = line.findIndex((r) => r.refs.includes(ref) || r.sha === remotes[ref]?.sha);
+        gist = { ref, behind: at2 >= 0 ? at2 : null };
       }
     }
     const out = [];
@@ -1753,8 +1890,8 @@ function renderText(d, full = false) {
       const n = m.b ?? m.a;
       const what = LABELS[m.op] + (m.moved ? ", moved" : "");
       const sender = m.sender;
-      const who = Array.isArray(sender) ? ` as ${str(sender[0])} \u2192 ${str(sender[1])}` : sender ? ` as ${sender}` : "";
-      out.push(`-- message ${n + 1}${who}: ${what}`);
+      const who2 = Array.isArray(sender) ? ` as ${str(sender[0])} \u2192 ${str(sender[1])}` : sender ? ` as ${sender}` : "";
+      out.push(`-- message ${n + 1}${who2}: ${what}`);
       let elided = false;
       for (const blk of m.blocks) {
         if (blk.op === "same" && m.op === "edit" && !full) {
@@ -1793,19 +1930,24 @@ export {
   DEFAULTS,
   Differ,
   EMPTY_TREE,
+  EditError,
   SNIPPET_CHARS,
   Session,
   WORKTREE,
+  applyEdit,
   changesOf,
   commitKind,
   detectRenames,
   diffJson,
+  editOps,
   hunks,
   linesJson,
   memorySource,
+  messageBodies,
   messagePayload,
   messagesJson,
   parseBlocks,
+  parseThreadFilename,
   planJson,
   renderText,
   revLabel,

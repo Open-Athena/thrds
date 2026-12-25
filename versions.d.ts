@@ -215,6 +215,8 @@ interface Sync {
 /** `commit_kind(subject)`: `init`, `push`, … for a `thrds: <verb>` subject; `thrds` for another `thrds:` one; else
  * `edit`. */
 declare function commitKind(subject: string): string;
+/** `parse_thread_filename(name)`: `NN-slug.md` → `[index, slug]`, else `null`. */
+declare function parseThreadFilename(name: string): [number, string] | null;
 type State = Record<string, unknown>;
 interface SessionOptions extends Partial<Thresholds> {
     /** The doc a session whose `thrds.yml` isn't tracked (capture) keeps its threads in. */
@@ -354,6 +356,60 @@ declare const linesJson: (session: Session, a: string | null, b: string) => {
     files: FilePatch[];
 };
 
+type EditOp = 
+/** Replace message `index`'s body. */
+{
+    op: "set";
+    index: number;
+    body: string;
+}
+/** Message `index` becomes `body` up to `at`, and the rest of `body` a new message after it. */
+ | {
+    op: "split";
+    index: number;
+    body: string;
+    at: number;
+}
+/** Message `index` and the next become one. */
+ | {
+    op: "join";
+    index: number;
+}
+/** A new reply after message `index`, from the session's default sender. */
+ | {
+    op: "insert";
+    index: number;
+    body: string;
+} | {
+    op: "delete";
+    index: number;
+}
+/** Swap message `index` with the one before (`by: -1`) or after (`by: 1`). */
+ | {
+    op: "move";
+    index: number;
+    by: -1 | 1;
+};
+/** An edit this file doesn't allow (an empty message, someone else's reply, a sender that can't be the OP's). */
+declare class EditError extends Error {
+}
+/** What can be done to one message (`editOps`). */
+interface MessageOps {
+    /** Set its body, or split it. */
+    edit: boolean;
+    /** Join it with the next. */
+    join: boolean;
+    delete: boolean;
+    up: boolean;
+    down: boolean;
+}
+/** `text` with `e` applied. Throws `EditError` for an edit the file doesn't allow. */
+declare function applyEdit(text: string, e: EditOp): string;
+/** Each message's body, as the editor starts from it (what `parseThread` reads). */
+declare const messageBodies: (text: string) => string[];
+/** What can be done to each message of `text`. */
+declare function editOps(text: string): MessageOps[];
+
 interface ImageRef {
     alt: string;
     url: string;
@@ -423,4 +479,4 @@ interface RawHistory {
 }
 declare function memorySource({ revisions, trees, blobs, remotes }: RawHistory): Source;
 
-export { type Changes, DEFAULTS, type Diff, Differ, EMPTY_TREE, type FilePatch, type Message, type MessageChange, type MessagesOptions, type PayloadOptions, type RawHistory, type RawPlan, type RawPlanAction, type RawRevision, type RemoteRef, type RemoteSync, type Rename, type Revision, SNIPPET_CHARS, Session, type SessionOptions, type SnapThread, type Snapshot, type Snippet, type Source, type Sync, type Thresholds, WORKTREE, changesOf, commitKind, detectRenames, diffJson, hunks, linesJson, memorySource, messagePayload, messagesJson, parseBlocks, planJson, renderText, revLabel, revisionsJson, segsText, summary, treeDiff };
+export { type Changes, DEFAULTS, type Diff, Differ, EMPTY_TREE, EditError, type EditOp, type FilePatch, type Message, type MessageChange, type MessageOps, type MessagesOptions, type PayloadOptions, type RawHistory, type RawPlan, type RawPlanAction, type RawRevision, type RemoteRef, type RemoteSync, type Rename, type Revision, SNIPPET_CHARS, Session, type SessionOptions, type SnapThread, type Snapshot, type Snippet, type Source, type Sync, type Thresholds, WORKTREE, applyEdit, changesOf, commitKind, detectRenames, diffJson, editOps, hunks, linesJson, memorySource, messageBodies, messagePayload, messagesJson, parseBlocks, parseThreadFilename, planJson, renderText, revLabel, revisionsJson, segsText, summary, treeDiff };
