@@ -9,6 +9,8 @@ export const VERSION_VIEW_CSS =
 .tvv-rail { border-right: 1px solid var(--tpv-border); display: flex; flex-direction: column; min-height: 0; background: var(--tpv-panel); }
 .tvv-rail-head { padding: 10px 12px 8px; border-bottom: 1px solid var(--tpv-border); display: flex; flex-direction: column; gap: 6px; }
 .tvv-session { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.tvv-home { font-size: 12px; color: var(--tpv-accent); text-decoration: none; align-self: flex-start; }
+.tvv-home:hover { text-decoration: underline; }
 .tvv-revs { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 .tvv-rev { padding: 7px 12px; border-bottom: 1px solid var(--tpv-border); cursor: pointer; display: flex; flex-direction: column; gap: 2px; border-left: 3px solid transparent; }
 .tvv-rev:hover { background: color-mix(in srgb, var(--tpv-accent) 6%, transparent); }

@@ -151,6 +151,10 @@ export const serverPlans = (base = ""): PlanSource => ({
   },
 });
 
+/** The API base of a page served at `pathname`: its directory. `""` at `/` (`slck versions`); `/s/<path>` for a session
+ * `thrds ui` serves under it. */
+export const pageBase = (pathname: string): string => pathname.replace(/\/[^/]*$/, "");
+
 /** A server's `/api/blob/<sha>/<file>`. */
 export const serverBlobs =
   (base = "") =>
@@ -257,7 +261,7 @@ export function engineApi(
   };
 }
 
-async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
   const body = (await r.json()) as (T & { error?: undefined }) | { error?: string } | null;
   if (!r.ok) throw new Error(body?.error ?? `${r.status} ${r.statusText}`);

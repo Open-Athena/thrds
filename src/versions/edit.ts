@@ -1,5 +1,5 @@
 /**
- * Edits to one thread file's text (`NN-slug.md`), as the version viewer makes them (`specs/viewer-editing.md`, Phase 2):
+ * Edits to one thread file's text (`NN-slug.md`), as the version viewer makes them (`specs/done/viewer-editing.md`, Phase 2):
  * set a message's body, split one at a point, join one with the next, add a reply, delete one, or move one. Each
  * changes only the messages it names: the frontmatter, every other message, and the blank lines around them stay as
  * written. A boundary an edit makes is written as `serializeThread` writes one: a blank line, `+++`, a blank line.

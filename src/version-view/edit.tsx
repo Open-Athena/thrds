@@ -1,5 +1,5 @@
 /**
- * Editing the newest version in the page (`specs/viewer-editing.md`, Phase 2). In `rendered` mode, the `compact` and
+ * Editing the newest version in the page (`specs/done/viewer-editing.md`, Phase 2). In `rendered` mode, the `compact` and
  * `slack` views give each of the newest version's messages a bar (edit, move up or down, join with the next, add a
  * reply after, delete), and a click on a message (or `e` on the current change) opens it in an editor: its Markdown in
  * a textarea, a preview under it drawn as the pane draws messages, and "split at cursor". Saving writes the thread file

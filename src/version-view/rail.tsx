@@ -202,6 +202,7 @@ export function syncItems(sync: Sync): { label: string; tip: string; differs: bo
 export function Rail({
   revisions,
   session,
+  home,
   b,
   base,
   gist,
@@ -216,6 +217,8 @@ export function Rail({
 }: {
   revisions: Revision[];
   session: string;
+  /** The list of sessions this is one of (`thrds ui`), to link back to. */
+  home?: string;
   b: string | undefined;
   base: string | undefined;
   /** The gist mirror's git remote (`Revisions.gist`). */
@@ -239,6 +242,11 @@ export function Rail({
   return (
     <nav className="tvv-rail">
       <div className="tvv-rail-head">
+        {home !== undefined && (
+          <a className="tvv-home" href={home}>
+            ← sessions
+          </a>
+        )}
         <div className="tvv-session">{session}</div>
         <input
           ref={filterRef}

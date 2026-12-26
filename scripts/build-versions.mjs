@@ -1,5 +1,5 @@
 // Bundles the version viewer (`src/version-view/main.tsx`, React and its other deps included) into `dist/versions/`,
-// with its HTML shell, and the engine's command (`src/versions/cli.ts`, for `node`) as `engine.mjs` beside it. The
+// with its HTML shells (a session's viewer, and `thrds ui`'s list of sessions), and the engine's command (`src/versions/cli.ts`, for `node`) as `engine.mjs` beside it. The
 // Python package vendors that directory for `slck versions` (`thrds/versions_view/`). Not part of `build`: it isn't an
 // npm export.
 import { copyFile, mkdir } from "node:fs/promises";
@@ -19,6 +19,7 @@ await build({
   legalComments: "none",
 });
 await copyFile("src/version-view/index.html", `${out}/index.html`);
+await copyFile("src/version-view/sessions.html", `${out}/sessions.html`);
 await build({
   entryPoints: ["src/versions/cli.ts"],
   bundle: true,

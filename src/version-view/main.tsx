@@ -59,6 +59,8 @@ const PARAMS = {
 
 /** Set once, by `mount`. */
 let api: Api;
+/** Set once, by `mount`. */
+let homeHref: string | undefined;
 
 const THRESHOLDS_KEY = "thrds-versions-thresholds";
 
@@ -536,6 +538,7 @@ function App(): ReactNode {
           <Rail
             revisions={shown}
             session={session}
+            home={homeHref}
             b={bSha}
             base={d?.a}
             gist={revs.data?.gist}
@@ -704,9 +707,11 @@ function App(): ReactNode {
   );
 }
 
-/** Render the viewer into `el`, reading through `source`. */
-export function mount(source: Api, el: HTMLElement = document.getElementById("root")!): void {
+/** Render the viewer into `el`, reading through `source`; `home`: the list of sessions it's one of (`thrds ui`), for
+ * the rail to link back to. */
+export function mount(source: Api, el: HTMLElement = document.getElementById("root")!, home?: string): void {
   api = source;
+  homeHref = home;
   const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
   createRoot(el).render(
     <StrictMode>

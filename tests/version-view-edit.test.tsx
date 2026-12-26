@@ -1,5 +1,5 @@
 /**
- * Editing from the version viewer (`specs/viewer-editing.md`, Phase 2): the data layer's writes (`serverEdits`, and
+ * Editing from the version viewer (`specs/done/viewer-editing.md`, Phase 2): the data layer's writes (`serverEdits`, and
  * the files an edit applies to, `editFiles`), what a message draws with the editing controls (its bar, or the editor),
  * and discarding the local edits. The edits themselves are `tests/versions/edit.test.ts`'s; clicking through them is
  * checked in a browser.

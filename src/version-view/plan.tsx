@@ -6,7 +6,7 @@
  * bulk rewrite's. Unchanged messages (SKIP) are folded. A plan is a snapshot of Slack and of the files at its revision:
  * `stale` says the files have moved since, and only `onRefresh` asks again (each plan costs Slack calls).
  *
- * A push to the session's self-DM staging can be sent from here (`send`; `specs/viewer-editing.md`, Phase 3): the
+ * A push to the session's self-DM staging can be sent from here (`send`; `specs/done/viewer-editing.md`, Phase 3): the
  * button asks once, then the server sends exactly this plan, or refuses if it has changed since.
  */
 import { useState, type ReactNode } from "react";
