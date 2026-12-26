@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from . import remotes
@@ -24,12 +25,14 @@ class PlansUnavailable(RuntimeError):
     """No Slack token where the viewer's server runs, so no plans."""
 
 
-def default_client() -> SlackClient:
-    """The CLI's client (`_make_slack_client`), or `PlansUnavailable` without a token."""
+def default_client(env: Mapping[str, str] | None = None) -> SlackClient:
+    """The CLI's client (`_make_slack_client`), from ``env``'s token (default: this process's environment), or
+    `PlansUnavailable` without one."""
     from .cli import SLACK_TOKEN_ENV, SLACK_TOKEN_ENV_DEPRECATED, _make_slack_client
-    if not (os.environ.get(SLACK_TOKEN_ENV) or os.environ.get(SLACK_TOKEN_ENV_DEPRECATED)):
-        raise PlansUnavailable(f'no Slack token: plans need {SLACK_TOKEN_ENV} where `slck versions` runs')
-    return _make_slack_client()
+    env = os.environ if env is None else env
+    if not (env.get(SLACK_TOKEN_ENV) or env.get(SLACK_TOKEN_ENV_DEPRECATED)):
+        raise PlansUnavailable(f'no Slack token: plans need {SLACK_TOKEN_ENV} where the viewer runs')
+    return _make_slack_client(env)
 
 
 def _state(session_dir: Path):
@@ -53,7 +56,7 @@ def caps_json(session_dir: Path, client: SlackClient | None = None) -> dict:
 
 def sends_to_self_dm(state, client: SlackClient) -> bool:
     """Whether the session's default staging is ``client``'s own self-DM: the one place the page may push to
-    (`specs/viewer-editing.md`, Phase 3), since only its owner sees it. A DM with someone else, adopted as staging,
+    (`specs/done/viewer-editing.md`, Phase 3), since only its owner sees it. A DM with someone else, adopted as staging,
     is not."""
     if state.staging_kind != 'dm' or state.staging_channel is None:
         return False

@@ -85,7 +85,7 @@ import subprocess
 import sys
 import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
@@ -135,9 +135,10 @@ SLACK_BOT_TOKEN_ENV = 'THRDS_SLACK_BOT_TOKEN'
 _deprecated_env_warned = False
 
 
-def _make_slack_client() -> SlackClient:
+def _make_slack_client(env: Mapping[str, str] | None = None) -> SlackClient:
     """Instantiate a `SlackClient` from ``THRDS_SLACK_TOKEN`` (or the
-    deprecated ``SLACK_THRDS_USER_TOKEN`` alias, with a one-time warning).
+    deprecated ``SLACK_THRDS_USER_TOKEN`` alias, with a one-time warning), in
+    ``env`` (default: this process's environment).
 
     Either a user token (``xoxp-…``) or a bot token (``xoxb-…``) works;
     the session verbs require a user token because they edit human-typed
@@ -151,9 +152,10 @@ def _make_slack_client() -> SlackClient:
     operation, so the init value doesn't matter.
     """
     global _deprecated_env_warned
-    token = os.environ.get(SLACK_TOKEN_ENV)
+    env = os.environ if env is None else env
+    token = env.get(SLACK_TOKEN_ENV)
     if not token:
-        token = os.environ.get(SLACK_TOKEN_ENV_DEPRECATED)
+        token = env.get(SLACK_TOKEN_ENV_DEPRECATED)
         if token and not _deprecated_env_warned:
             err(
                 f"warning: {SLACK_TOKEN_ENV_DEPRECATED} is deprecated; "
@@ -4093,6 +4095,10 @@ from .versions_cli import versions_cli  # noqa: E402
 # Every session kind has a git history, so every platform group gets the viewer.
 for _group in (slack_cli, capture_cli, discord_cli, bsky_cli, mastodon_cli):
     _group.add_command(versions_cli)
+
+from .ui import ui_cmd  # noqa: E402
+
+cli.add_command(ui_cmd)
 
 
 def main():

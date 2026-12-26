@@ -17,9 +17,8 @@ from datetime import datetime
 from pathlib import Path
 
 import click
-import yaml
 
-from .versions import Session, VersionsError, engine, has_commits, raw_json
+from .versions import Session, VersionsError, engine, has_commits, open_session, raw_json
 
 
 def err(*msg) -> None:
@@ -36,21 +35,14 @@ def _engine(session: Session, name: str, *args: str) -> str:
 
 
 def _session() -> tuple[Session, str]:
-    """The session repo at (or above) the working directory, and its name. A session whose ``thrds.yml`` isn't
-    tracked (capture) names its doc there."""
+    """The session repo at (or above) the working directory, and its name."""
     r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
     if r.returncode != 0:
         raise click.ClickException('not in a session repo (no git repo here)')
     root = Path(r.stdout.strip())
     if not has_commits(root):
         raise click.ClickException(f'{root} has no commits yet')
-    doc_hint = None
-    state = root / 'thrds.yml'
-    if state.exists():
-        data = yaml.safe_load(state.read_text())
-        if isinstance(data, dict):
-            doc_hint = data.get('doc_path')
-    return Session(root, doc_hint=doc_hint), root.name
+    return open_session(root), root.name
 
 
 def _rev(session: Session, rev: str) -> str:

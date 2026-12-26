@@ -2,13 +2,13 @@
 
 ## Status
 
-Proposed 2026-12-23, from another session, while the user revised a real Slack draft (staged in a self-DM). It builds on `specs/done/viewer-pending-changes.md` (the working tree as an `uncommitted` revision, and the pending plans in the page).
+Done 2026-12-25 (all four phases, and the trailing-whitespace fix). Proposed 2026-12-23, from another session, while the user revised a real Slack draft (staged in a self-DM). It builds on `specs/done/viewer-pending-changes.md` (the working tree as an `uncommitted` revision, and the pending plans in the page).
 
 - The trailing-whitespace fix: done.
 - Phase 1 (mentions by name): done 2026-12-24 (`ts` 4a8f3da), checked live (below).
 - Phase 2 (editing): done 2026-12-25 (`ts` 415c323; discarding the local edits, `ts` 5268c92), checked live (below).
 - Phase 3 (push to self-DM staging from the page): done 2026-12-24 (`ts` bc34ace), checked live (below).
-- Phase 4 (`thrds ui DIR`): approved 2026-12-24, not started.
+- Phase 4 (`thrds ui DIR`): done 2026-12-25 (`ts` 4670613), checked live (below).
 
 ## Context
 
@@ -85,6 +85,16 @@ Built with these details:
 A viewer for every session under `DIR` (default: cwd), found by `thrds.yml`, each listed with its kind, its threads and their states (draft, staged, posted), and opening one in the version viewer.
 
 It's `thrds ui`, not `slck ui`: the viewer already serves every session kind (`versions` is registered under each platform group: `slack`, `discord`, `bsky`, `mastodon`, `capture`), so the list spans platforms. The Slack-only parts (the plan menu, the push button, mentions by name) appear only for Slack sessions.
+
+Built as specified, with these details:
+
+- **Finding sessions** (`thrds/ui.py`'s `find_sessions`): a directory with a `thrds.yml` (or a legacy `thrds.json`) is a session; the walk doesn't enter dot-dirs, `node_modules`, `__pycache__`, or a session's own subdirectories. One that can't open is still listed, with why: not a git repo (no history to show), no commits yet, or a `thrds.yml` that doesn't parse. Walking `~/c` takes ~5 s warm and ~13 s cold, so the server walks in the background at startup and the list fills in as it goes (the page polls while `scanning`); `rescan` (`GET /api/sessions?rescan=1`) walks again.
+- **The list** (`GET /api/sessions`, `summary`): each session's path under `DIR`, kind (`platform`), its newest commit (`time`) and newest uncommitted session file (`edited`: the viewer's `local edits`), and either its threads or its one doc. A Slack session's threads come in file order, then any the state has without a file (a dropped one); each has its lifecycle state, the staging-role remotes it's posted to (`staged`), and its link once posted. A one-doc session (capture, Discord, Bluesky, Mastodon, and a Slack session still on the legacy layout) shows its doc, and whether it's posted where the state records that (Discord, Mastodon). Sorted by most recent activity (the later of the two times). The page (`src/version-view/sessions.tsx`, served as `sessions.html`) filters by words matched against path, kind, doc and thread slugs (`/` focuses it).
+- **Serving each session**: one server, one `Site` per session opened (`thrds.versions_view`: the endpoints `slck versions` serves at `/`, refactored out of its single-session handler), under `/s/<path>/`. A request finds its session by the longest known path prefix, decoding each segment, so paths with spaces or `#` work; `/s/<path>` redirects to `/s/<path>/`. The page reads its API at its own directory (`pageBase`: `""` at `/`, `/s/<path>` here), so the one bundle serves both, and the rail gets a `← sessions` link under `thrds ui`.
+- **Tokens:** a session's plans and pushes run in its own environment (`session_env`: `direnv export json` in its directory, applied to the server's), so one server reaches each session's workspace, as `slck` run there would. Without direnv, or with an `.envrc` it refuses, the server's environment (and the reason on stderr). Edits need no token.
+- **Writes** follow `slck versions`: allowed on localhost, else only with `-e`. Default port 3080 (`slck versions`' 3079, plus one).
+- Tests: `tests/test_ui.py` (what the walk finds and skips; a Slack session's summary, with a posted, a staged, a new and a dropped thread and an uncommitted file; one-doc kinds and the sessions that can't open; the list, a session's page, its redirect, its raw history and an edit under `/s/<path>/`, and a plan reading the session's own environment; a rescan; `session_env`'s direnv cases), `tests/version-view-sessions.test.tsx` (`pageBase`, `sessionHref`, the filter, each kind of row's markup).
+- Checked live 2026-12-25: `thrds ui ~/c` found 31 sessions (27 Slack, 3 capture, 1 Discord; one listed as not a git repo), walking in ~11 s and summarizing in 0.3 s. In Chrome on a server over the project's scratch sessions (`thrds ui -e -H <tailnet ip> tmp`): the list, opening a session by its row (its viewer, with `local edits` and `discard`), images under `/s/`, `rescan`, and `← sessions` back; phone width (Playwright, Pixel 7, dark) and desktop screenshots. With no token in the server's environment, a session under an org dir got its plan caps through its `.envrc`; the scratch sessions, whose `.envrc` has none, answered 503 and showed no plan menu. `slck versions` on another session was unchanged (no back link).
 
 ### Small fix found on the way: trailing whitespace round-trip (done)
 

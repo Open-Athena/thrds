@@ -21,6 +21,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 from .threadfile import THREAD_FILE_RE
 
 # The engine's command, built with the viewer (`scripts/sync-versions-bundle`).
@@ -186,6 +188,17 @@ class Session:
         return self.git.blob(f'{sha}:{path}')
 
 
+def open_session(root: Path) -> Session:
+    """The session repo at ``root``. A session whose ``thrds.yml`` isn't tracked (capture) names its doc there."""
+    doc_hint = None
+    state = root / 'thrds.yml'
+    if state.exists():
+        data = yaml.safe_load(state.read_text())
+        if isinstance(data, dict):
+            doc_hint = data.get('doc_path')
+    return Session(root, doc_hint=doc_hint)
+
+
 def _git_user(repo: Path) -> str | None:
     r = subprocess.run(['git', 'config', 'user.name'], cwd=repo, capture_output=True, text=True)
     return r.stdout.strip() or None
@@ -233,15 +246,10 @@ def blob_id(data: bytes, oid_len: int) -> str:
     return h.hexdigest()
 
 
-def worktree(session: Session, head: str) -> Worktree | None:
-    """The working tree when its files differ from commit ``head``'s (``HEAD``), else ``None``.
-
-    Files come from ``git status``: tracked ones changed or deleted (staged or not: the pseudo-revision is the working
-    tree, not the index), plus untracked session files (`is_session_file`). Only the repo's root counts (session repos
-    are flat). ``--no-optional-locks``: the viewer polls this while ``slck`` commits, so it mustn't take the index
-    lock to refresh stat info.
-    """
-    repo = session.repo
+def worktree_paths(repo: Path) -> list[str]:
+    """The files `worktree` reads: from ``git status``, tracked ones changed or deleted (staged or not), plus untracked
+    session files (`is_session_file`), at the repo's root only (session repos are flat). ``--no-optional-locks``: the
+    viewer polls this while ``slck`` commits, so it mustn't take the index lock to refresh stat info."""
     status = _git(repo, '--no-optional-locks', 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=normal')
     paths = []
     for entry in status.split('\0'):
@@ -251,6 +259,16 @@ def worktree(session: Session, head: str) -> Worktree | None:
         if '/' in path or (xy == '??' and not is_session_file(path)):
             continue
         paths.append(path)
+    return paths
+
+
+def worktree(session: Session, head: str) -> Worktree | None:
+    """The working tree when its files differ from commit ``head``'s (``HEAD``), else ``None``.
+
+    Files come from `worktree_paths`: the pseudo-revision is the working tree, not the index.
+    """
+    repo = session.repo
+    paths = worktree_paths(repo)
     if not paths:
         return None
     head_tree = session.git.tree(head)

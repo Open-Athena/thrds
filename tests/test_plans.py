@@ -186,7 +186,7 @@ def test_no_plans_without_a_slack_token(drafted, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     with _serving(Path.cwd(), default_client) as base:
         got = [_get(f'{base}/api/plan{q}') for q in ('', '?remote=staging')]
-    error = {'error': f'no Slack token: plans need {SLACK_TOKEN_ENV} where `slck versions` runs'}
+    error = {'error': f'no Slack token: plans need {SLACK_TOKEN_ENV} where the viewer runs'}
     assert got == [(503, error), (503, error)]
 
 
@@ -240,7 +240,7 @@ def test_no_push_from_the_page_where_it_may_not(drafted, ws):
         state.save()
         others = (_get(f'{base}/api/plan')[1]['send'], _push(base, body))
     assert [off, foreign, form, others] == [
-        ([], (403, {'error': 'writes from the page are off: `slck versions` serves another address without `-e`'})),
+        ([], (403, {'error': 'writes from the page are off: the server listens on another address than localhost, without `-e`'})),
         (403, {'error': 'a push from another origin (https://example.com)'}),
         (415, {'error': 'a push is a JSON POST'}),
         ([], (403, {'error': "the page pushes only to your self-DM staging, not 'staging'"})),

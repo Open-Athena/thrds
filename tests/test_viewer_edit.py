@@ -1,4 +1,4 @@
-"""Editing a draft from the viewer (`specs/viewer-editing.md`, Phase 2): ``PUT /api/thread/<file>`` writes a thread file
+"""Editing a draft from the viewer (`specs/done/viewer-editing.md`, Phase 2): ``PUT /api/thread/<file>`` writes a thread file
 the page edited, if it's still the one the page read; ``GET /api/edit`` says whether the page may.
 
 The edits themselves (set, split, join, insert, delete, move: the file text each writes) are the TS engine's, tested in
@@ -124,7 +124,7 @@ def test_no_edit_from_the_page_where_it_may_not(tmp_path):
         foreign = _put(base, '01-launch.md', body, {'Origin': 'https://example.com'})
         form = _put(base, '01-launch.md', body, {'Content-Type': 'text/plain'})
     assert [off, on, foreign, form] == [
-        ((200, {'edit': False}), (403, {'error': 'writes from the page are off: `slck versions` serves another address without `-e`'})),
+        ((200, {'edit': False}), (403, {'error': 'writes from the page are off: the server listens on another address than localhost, without `-e`'})),
         (200, {'edit': True}),
         (403, {'error': 'an edit from another origin (https://example.com)'}),
         (415, {'error': 'an edit is a JSON PUT'}),
