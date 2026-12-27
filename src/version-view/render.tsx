@@ -225,10 +225,37 @@ export function stackedLines(block: BlockDiff, side: Side): [Side, Seg[], "del" 
   }
 }
 
+/**
+ * A block that moved between messages (`movedTo` on its removed side, `movedFrom` on its added one) draws once, where
+ * it went, under a note saying where from, unchanged but for the words it changed on the way (`words`); where it was,
+ * a note says where it went (and, on the old side of `split`, the block too).
+ */
+function MovedBlock(props: RenderProps & { block: BlockDiff }): ReactNode {
+  const { block, side } = props;
+  const out = block.op === "del";
+  const other = msgLabel((out ? block.movedTo : block.movedFrom)!);
+  const note = (
+    <div className={`tvv-moved-note tvv-moved-${out ? "out" : "in"}`} data-change>
+      {out ? `moved to ${other} ↴` : `↳ moved from ${other}`}
+    </div>
+  );
+  if (out && side === "both") return note;
+  const segs = block.words ?? (block.segs ?? []).map((x) => ({ ...x, op: "eq" as const }));
+  return (
+    <>
+      {note}
+      <BlockBody {...props} block={{ ...block, op: block.words ? "edit" : "same", segs }} extra=" tvv-moved" />
+    </>
+  );
+}
+
 export function BlockDiffView(props: RenderProps & { block: BlockDiff }): ReactNode {
   const mergeAt = useContext(MergeAt);
   const { block, side } = props;
   if (!itemShows(block.op, side)) return null;
+  if ((block.op === "del" && block.movedTo !== undefined) || (block.op === "ins" && block.movedFrom !== undefined)) {
+    return <MovedBlock {...props} />;
+  }
   const merged = block.op === "edit" && side === "both" && (block.sim ?? 1) >= mergeAt;
   if (block.op !== "same" && PROSE_KINDS.has(block.kind) && !merged) {
     return (
@@ -309,6 +336,15 @@ function senderOn(sender: MessageDiff["sender"], side: Side): ReactNode {
 
 const OP_LABEL: Record<ItemOp, string> = { same: "", edit: "edited", ins: "added", del: "removed" };
 
+/** A message added whole from another, unchanged (a split: `split off [n]`), or removed whole into one (a merge:
+ * `merged into [n]`), as the change list says it; else `null`. */
+export function movedWhole(m: MessageDiff): string | null {
+  const key = m.op === "ins" ? "movedFrom" : m.op === "del" ? "movedTo" : null;
+  if (key === null || !m.blocks.length || m.blocks.some((b) => b[key] === undefined || b.words !== undefined)) return null;
+  const others = new Set(m.blocks.map((b) => b[key]!));
+  return others.size === 1 ? `${m.op === "ins" ? "split off" : "merged into"} ${msgLabel([...others][0]!)}` : null;
+}
+
 export function MessageView({
   m,
   label,
@@ -318,7 +354,8 @@ export function MessageView({
   onHistory,
 }: RenderProps & { m: MessageDiff & { moved?: boolean }; label: string; onHistory?: () => void }): ReactNode {
   const sender = senderOn(m.sender, side);
-  const badge = side === "both" ? [OP_LABEL[m.op], m.moved ? "moved" : ""].filter(Boolean).join(", ") : "";
+  const badge = side === "both" ? [movedWhole(m) ?? OP_LABEL[m.op], m.moved ? "moved" : ""].filter(Boolean).join(", ") : "";
+  const badgeOp = movedWhole(m) === null ? m.op : "moved";
   const icon = m.icon;
   return (
     <div className={`tpv-message tvv-message tvv-msg-${m.op}`} data-change={m.op !== "same" || m.moved || undefined}>
@@ -327,7 +364,7 @@ export function MessageView({
           (/^https?:\/\//.test(icon) ? <img className="tpv-avatar" src={icon} alt="" /> : <Emoji name={icon.replace(/^:|:$/g, "")} emoji={emoji} />)}
         {sender !== null && <b className="tvv-sender">{sender}</b>}
         <span className="tvv-msg-label">{label}</span>
-        {badge && <span className={`tvv-badge tvv-op-badge-${m.op}`}>{badge}</span>}
+        {badge && <span className={`tvv-badge tvv-op-badge-${badgeOp}`}>{badge}</span>}
         {onHistory && (
           <button type="button" className="tpv-link tvv-history-btn" onClick={onHistory}>
             history

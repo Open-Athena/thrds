@@ -24,6 +24,11 @@ export interface Thresholds {
 
 export const DEFAULTS: Thresholds = { merge: 0.5, containment: 0.7, minContained: 5, pair: 0.2, scores: false };
 
+/** A block removed from one message and added to another, not identical, counts as moved (and edited) at this word
+ * ratio (`Differ.crossMoves`): higher than `merge`, since two short lines in different messages often share half
+ * their words ("Training ran 900 GPU-h." and "Sweeps ran 61 GPU-h.") without one being the other. */
+export const MOVE_SIMILARITY = 0.8;
+
 export interface Message {
   md: string;
   blocks: Block[];
@@ -376,6 +381,11 @@ export class Differ {
 
   /** `message_diff(a, b, ws)`. */
   messageDiff(a: Message | null, b: Message | null, ws = false): Record<string, unknown> {
+    return this.messageParts(a, b, ws).out;
+  }
+
+  /** A message diff, and the blocks each of its block diffs is of (`null` on a side it isn't on). */
+  private messageParts(a: Message | null, b: Message | null, ws: boolean): { out: Record<string, unknown>; sides: [Block | null, Block | null][] } {
     if (a === null && b === null) throw new Error("message_diff needs at least one side");
     const ab = a ? a.blocks : [];
     const bb = b ? b.blocks : [];
@@ -384,7 +394,8 @@ export class Differ {
       bb.map((x) => blockKey(x, ws)),
       (i, j) => (ab[i]!.kind === bb[j]!.kind ? this.similarity(blockPlain(ab[i]!), blockPlain(bb[j]!)) : null),
     );
-    const blocks = pairs.map((p) => this.blockDiff(p.a !== null ? ab[p.a]! : null, p.b !== null ? bb[p.b]! : null, ws));
+    const sides = pairs.map((p): [Block | null, Block | null] => [p.a !== null ? ab[p.a]! : null, p.b !== null ? bb[p.b]! : null]);
+    const blocks = sides.map(([x, y]) => this.blockDiff(x, y, ws));
     this.attachWords(pairs, ab, bb, blocks, ws);
     const op = a === null ? "ins" : b === null ? "del" : messageKey(a, ws) === messageKey(b, ws) ? "same" : "edit";
     const out: Record<string, unknown> = { op, blocks };
@@ -392,7 +403,59 @@ export class Differ {
     const m = (b ?? a)!;
     out.icon = m.icon;
     out.ids = [...m.ids];
-    return out;
+    return { out, sides };
+  }
+
+  /**
+   * Blocks that moved between a thread's messages (a reply split off, two merged, a paragraph moved to another reply):
+   * a block removed from one message and added to another (not the one removed and added at its place, a rewrite),
+   * neither already paired for word highlights in its own.
+   * Each such pair's removed block gets `movedTo` and its added one `movedFrom`, the other message's index (`b ??
+   * a`, as the viewer labels it); when the two differ, both get `words`, the added one's diff against the removed one.
+   * Identical blocks pair first, then the most similar (`similarity`, at least `MOVE_SIMILARITY`), each block in one
+   * pair at most; a rewritten message's blocks only when identical (its own new version is what replaced them).
+   */
+  private crossMoves(messages: Record<string, unknown>[], sides: [Block | null, Block | null][][], ws: boolean): void {
+    type Loose = { k: number; i: number; block: Block; diff: Record<string, unknown> };
+    const dels: Loose[] = [];
+    const inss: Loose[] = [];
+    sides.forEach((ss, k) =>
+      ss.forEach(([x, y], i) => {
+        const diff = (messages[k]!.blocks as Record<string, unknown>[])[i]!;
+        if (diff.words !== undefined) return;
+        if (y === null) dels.push({ k, i, block: x!, diff });
+        else if (x === null) inss.push({ k, i, block: y, diff });
+      }),
+    );
+    if (!dels.length || !inss.length) return;
+    const at = (k: number) => (messages[k]!.b ?? messages[k]!.a) as number;
+    const apart = (d: Loose, s: Loose) => d.k !== s.k && at(d.k) !== at(s.k);
+    const used = new Set<Loose>();
+    const pair = (d: Loose, s: Loose, same: boolean) => {
+      used.add(d).add(s);
+      d.diff.movedTo = at(s.k);
+      s.diff.movedFrom = at(d.k);
+      if (!same) d.diff.words = s.diff.words = inlineDiff(tokens(d.block.els, d.block.prefix, ws), tokens(s.block.els, s.block.prefix, ws));
+    };
+    for (const d of dels) {
+      const s = inss.find((s) => !used.has(s) && apart(d, s) && blockKey(s.block, ws) === blockKey(d.block, ws));
+      if (s !== undefined) pair(d, s, true);
+    }
+    const labels = (op: string) => new Set(messages.filter((m) => m.op === op).map((m) => (m.b ?? m.a) as number));
+    const removedAt = labels("del");
+    const addedAt = labels("ins");
+    const rewritten = (x: Loose) => removedAt.has(at(x.k)) && addedAt.has(at(x.k));
+    const similar: [number, Loose, Loose][] = [];
+    for (const d of dels) {
+      if (used.has(d) || rewritten(d) || !PROSE_KINDS.has(d.block.kind)) continue;
+      for (const s of inss) {
+        if (used.has(s) || rewritten(s) || !apart(d, s) || s.block.kind !== d.block.kind) continue;
+        const r = this.similarity(blockPlain(d.block), blockPlain(s.block));
+        if (r !== null && r >= MOVE_SIMILARITY) similar.push([r, d, s]);
+      }
+    }
+    similar.sort((x, y) => y[0] - x[0]);
+    for (const [, d, s] of similar) if (!used.has(d) && !used.has(s)) pair(d, s, false);
   }
 
   /** `thread_diff(a, b, ws)`. */
@@ -406,12 +469,9 @@ export class Differ {
       am.map((m) => m.ids),
       bm.map((m) => m.ids),
     );
-    const messages = pairs.map((p): Record<string, unknown> => ({
-      ...this.messageDiff(p.a !== null ? am[p.a]! : null, p.b !== null ? bm[p.b]! : null, ws),
-      a: p.a,
-      b: p.b,
-      moved: p.moved,
-    }));
+    const parts = pairs.map((p) => this.messageParts(p.a !== null ? am[p.a]! : null, p.b !== null ? bm[p.b]! : null, ws));
+    const messages = pairs.map((p, k): Record<string, unknown> => ({ ...parts[k]!.out, a: p.a, b: p.b, moved: p.moved }));
+    this.crossMoves(messages, parts.map((x) => x.sides), ws);
     const events: Record<string, unknown>[] = [];
     if (a && b) {
       if (a.slug !== b.slug) events.push({ type: "rename", from: a.slug, to: b.slug });

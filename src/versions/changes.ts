@@ -1,6 +1,7 @@
 /**
  * What a diff changed, as a list a reader can scan: each message edited, added, removed or moved (by thread and
- * position), whole threads added or removed, renames and reorders, and the first change's words. The viewer's rail
+ * position; one added or removed whole by moving blocks, as a split or a merge), whole threads added or removed,
+ * renames and reorders, and the first change's words. The viewer's rail
  * titles each revision with it (`specs/done/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
  * those (state or target only, a layout change, or nothing).
  */
@@ -11,8 +12,10 @@ export interface MessageChange {
   slug: string;
   /** The message's position, on its newer side (its older for a removal), as the viewer labels it: `[0]` the root. */
   index: number;
-  /** `rewrite`: removed and added at one place (too changed to pair as an edit). */
-  op: "edit" | "rewrite" | "ins" | "del" | "moved";
+  /** `rewrite`: removed and added at one place (too changed to pair as an edit). `split`: added, all of it moved out
+   * of message `other`; `merged`: removed, all of it moved into message `other` (`Differ.crossMoves`). */
+  op: "edit" | "rewrite" | "ins" | "del" | "moved" | "split" | "merged";
+  other?: number;
 }
 
 /** The first change's words, plain: added (`ins`) or, when a change only removes, removed (`del`). `before` and
@@ -184,17 +187,36 @@ export function changesOf(d: Pick<Diff, "threads">, users: Record<string, string
       if (e.type === "rename") out.renamed.push({ from: e.from, to: e.to });
       else if (e.type === "renumber") out.reordered.push(t.slug);
     }
+    // Messages added whole from another, unchanged (a split), or removed whole into one (a merge): the other, by index.
+    const wholly = new Map<Obj, { op: "split" | "merged"; other: number }>();
+    for (const m of ms) {
+      const key = m.op === "ins" ? "movedFrom" : m.op === "del" ? "movedTo" : null;
+      const moved = key !== null && m.blocks.every((b: Obj) => b[key] !== undefined && b.words === undefined);
+      const others = moved ? [...new Set(m.blocks.map((b: Obj) => b[key!] as number))] : [];
+      if (others.length === 1) wholly.set(m, { op: m.op === "ins" ? "split" : "merged", other: others[0] as number });
+    }
+    const partners = new Set([...wholly.values()].map((w) => w.other));
+    // An edit that only moved blocks to or from such a message is said by that message's entry.
+    const onlyMoves = (m: Obj, index: number) =>
+      m.op === "edit" &&
+      !Array.isArray(m.sender) &&
+      partners.has(index) &&
+      m.blocks.every((b: Obj) => b.op === "same" || ((b.movedTo ?? b.movedFrom) !== undefined && b.words === undefined));
     const changed: (MessageChange & { m: Obj })[] = [];
     for (const m of ms) {
+      const index = (m.b ?? m.a) as number;
       const op = m.op === "same" ? (m.moved ? "moved" : null) : (m.op as MessageChange["op"]);
-      if (op !== null) changed.push({ slug: t.slug, index: (m.b ?? m.a) as number, op, m });
+      if (op === null || onlyMoves(m, index)) continue;
+      const w = wholly.get(m);
+      changed.push(w === undefined ? { slug: t.slug, index, op, m } : { slug: t.slug, index, op: w.op, other: w.other, m });
     }
     for (const [i, c] of changed.entries()) {
       // A removal and an addition at one place read as one rewrite, its snippet the added words.
       const pair = changed.find((o, j) => j !== i && o.index === c.index && ((c.op === "del" && o.op === "ins") || (c.op === "ins" && o.op === "del")));
       if (pair !== undefined && c.op === "del") continue;
-      out.messages.push({ slug: c.slug, index: c.index, op: pair === undefined ? c.op : "rewrite" });
-      if (c.op !== "moved") first(c.m);
+      out.messages.push({ slug: c.slug, index: c.index, op: pair === undefined ? c.op : "rewrite", ...(c.other === undefined ? {} : { other: c.other }) });
+      // A split or merge moved words; it added none.
+      if (c.op !== "moved" && c.op !== "split" && c.op !== "merged") first(c.m);
     }
   }
   out.bookkeeping = !out.messages.length && !out.added.length && !out.removed.length && !out.renamed.length && !out.reordered.length;

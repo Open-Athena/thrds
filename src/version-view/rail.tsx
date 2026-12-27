@@ -85,7 +85,17 @@ export function kindInfo(r: Pick<Revision, "sha" | "kind" | "message">): KindInf
   }
 }
 
-const OPS: Record<MessageChange["op"], string> = { edit: "edited", rewrite: "rewritten", ins: "added", del: "removed", moved: "moved" };
+const OPS: Record<MessageChange["op"], string> = {
+  edit: "edited",
+  rewrite: "rewritten",
+  ins: "added",
+  del: "removed",
+  moved: "moved",
+  split: "split off",
+  merged: "merged into",
+};
+
+const opText = (m: MessageChange): string => (m.other === undefined ? OPS[m.op] : `${OPS[m.op]} ${msgLabel(m.other)}`);
 /** A title lists this many changes, then counts the rest. */
 const MAX_PARTS = 3;
 
@@ -100,7 +110,7 @@ export function changeList(c: Changes): string {
   const slugs = new Set([...c.messages.map((m) => m.slug), ...c.added.map((a) => a.slug), ...c.removed, ...c.renamed.map((x) => x.to), ...c.reordered]);
   const multi = slugs.size > 1;
   const parts = [
-    ...c.messages.map((m) => `${multi ? `${m.slug} ` : ""}${msgLabel(m.index)} ${OPS[m.op]}`),
+    ...c.messages.map((m) => `${multi ? `${m.slug} ` : ""}${msgLabel(m.index)} ${opText(m)}`),
     ...c.added.map((a) => `new thread ${a.slug} (${plural(a.messages, "message")})`),
     ...c.removed.map((slug) => `thread ${slug} removed`),
     ...c.renamed.map((x) => `${x.from} renamed to ${x.to}`),

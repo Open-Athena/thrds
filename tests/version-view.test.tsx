@@ -15,6 +15,9 @@ import { MentionNames } from "../src/plan-view/slack";
 import type { Plan, View } from "../src/version-view/types";
 import { EMPTY_TREE, memorySource, planJson, revisionsJson, Session, WORKTREE, type Changes, type RawHistory, type RawPlan, type Sync } from "../src/versions/index";
 import { draftSession, shaOf } from "./versions/history";
+import { parseBlocks } from "../src/versions/blocks";
+import { Differ } from "../src/versions/diff";
+import { msgIndex, msgLabel } from "../src/version-view/render";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/versions-diff.json", import.meta.url), "utf8")) as {
   diff: SnapshotDiff;
@@ -460,15 +463,17 @@ describe("the rail", () => {
     ]);
   });
 
-  it("lists changes across threads by thread, and counts past three", () => {
+  it("lists changes across threads by thread, and counts past three; a split or merge names the other message", () => {
     const none: Changes = { messages: [], added: [], removed: [], renamed: [], reordered: [], snippet: null, bookkeeping: false };
     const m = (slug: string, index: number, op: "edit" | "ins" | "del") => ({ slug, index, op });
     expect([
+      changeList({ ...none, messages: [{ slug: "a", index: 2, op: "split", other: 1 }, { slug: "a", index: 4, op: "merged", other: 3 }] }),
       changeList({ ...none, messages: [m("alpha", 0, "edit"), m("beta", 1, "ins")] }),
       changeList({ ...none, messages: [m("a", 1, "edit"), m("a", 2, "edit"), m("a", 3, "del"), m("a", 4, "ins"), m("a", 5, "ins")] }),
       changeList({ ...none, added: [{ slug: "a", messages: 2 }, { slug: "b", messages: 1 }] }),
       changeList({ ...none, messages: [m("a", 1, "edit")], added: [{ slug: "b", messages: 1 }], removed: ["c"], renamed: [{ from: "d", to: "e" }] }),
     ]).toEqual([
+      "[2] split off [1], [4] merged into [3]",
       "alpha [0] edited, beta [1] added",
       "[1] edited, [2] edited, [3] removed, +2 more",
       "2 threads, 3 messages",
@@ -724,5 +729,40 @@ describe("`serverPlans().push`", () => {
       { kind: "failed", error: "`slck push` exited 1", lines: ["Error: no"] },
       { kind: "failed", error: "a push from another origin (https://example.com)", lines: [] },
     ]);
+  });
+});
+
+describe("blocks moved between messages", () => {
+  const msg = (md: string) => ({ md, blocks: parseBlocks(md), sender: null, icon: null, ids: [] });
+  const th = (...mds: string[]) => ({ slug: "t", index: 1, file: "01-t.md", messages: mds.map(msg), state: "draft", target: null, error: null });
+  const op = "Intro paragraph that stays put.";
+  const note = "I sent you an invite, so the bus factor is now above one.";
+  const draw = (b: string, side: Side) => {
+    const t = new Differ().threadDiff(th(`${op}\n\n${note}`, "Next reply."), th(op, b, "Next reply.")) as unknown as ThreadDiff;
+    return t.messages
+      .filter((m) => itemShows(m.op, side))
+      .map((m) => renderToStaticMarkup(<MessageView m={m} label={msgLabel(msgIndex(m))} side={side} emoji={{}} src={src} />))
+      .map((h) => h.replace(/<(div|span|del|ins)[^>]*class="([^"]*)"[^>]*>/g, "<$2>").replace(/<\/(div|span|del|ins)>/g, "|").replace(/\|+/g, "|"));
+  };
+
+  it("a split draws the moved paragraph once, where it went, with notes either way; on the old side of `split`, where it was", () => {
+    expect([draw(note, "both"), draw(note, "a")]).toEqual([
+      [
+        "<tpv-message tvv-message tvv-msg-edit><tvv-msg-head><tvv-msg-label>[0]|<tvv-badge tvv-op-badge-edit>edited|<tvv-block tvv-para tvv-op-same>Intro paragraph that stays put.|<tvv-moved-note tvv-moved-out>moved to [1] ↴|",
+        "<tpv-message tvv-message tvv-msg-ins><tvv-msg-head><tvv-msg-label>[1]|<tvv-badge tvv-op-badge-moved>split off [0]|<tvv-moved-note tvv-moved-in>↳ moved from [0]|<tvv-block tvv-para tvv-op-same tvv-moved>I sent you an invite, so the bus factor is now above one.|",
+        "<tpv-message tvv-message tvv-msg-same><tvv-msg-head><tvv-msg-label>[2]|<tvv-block tvv-para tvv-op-same>Next reply.|",
+      ],
+      [
+        "<tpv-message tvv-message tvv-msg-edit><tvv-msg-head><tvv-msg-label>[0]|<tvv-block tvv-para tvv-op-same>Intro paragraph that stays put.|<tvv-moved-note tvv-moved-out>moved to [1] ↴|<tvv-block tvv-para tvv-op-same tvv-moved>I sent you an invite, so the bus factor is now above one.|",
+        "<tpv-message tvv-message tvv-msg-same><tvv-msg-head><tvv-msg-label>[2]|<tvv-block tvv-para tvv-op-same>Next reply.|",
+      ],
+    ]);
+  });
+
+  it("a paragraph that changed on the way draws its changed words where it went", () => {
+    expect(draw("I sent you an invite, so the [bus factor](https://example.com/bf) is now above one.", "both")[1]).toEqual(
+      "<tpv-message tvv-message tvv-msg-ins><tvv-msg-head><tvv-msg-label>[1]|<tvv-badge tvv-op-badge-ins>added|<tvv-moved-note tvv-moved-in>↳ moved from [0]|" +
+        '<tvv-block tvv-para tvv-op-edit tvv-moved>I sent you an invite, so the <tvv-del>bus factor |<tvv-ins><span><a href="https://example.com/bf" target="_blank" rel="noreferrer">bus factor</a>|<tvv-ins> |is now above one.|',
+    );
   });
 });

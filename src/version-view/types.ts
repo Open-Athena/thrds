@@ -70,6 +70,11 @@ export interface BlockDiff {
   words?: Seg[];
   /** The word ratio of an edited block's two sides, or of a removed/added pair with `words` (the engine's `scores`). */
   sim?: number;
+  /** A removed block that moved to another message of the thread, by its index (`Differ.crossMoves`); its `words`,
+   * when it changed on the way. */
+  movedTo?: number;
+  /** An added block that moved here from another message, by its index. */
+  movedFrom?: number;
   level?: number | [number, number];
   lang?: string;
   lines?: { op: Op; text: string }[];
