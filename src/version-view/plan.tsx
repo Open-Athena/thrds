@@ -7,7 +7,8 @@
  * `stale` says the files have moved since, and only `onRefresh` asks again (each plan costs Slack calls).
  *
  * A push to the session's self-DM staging can be sent from here (`send`; `specs/done/viewer-editing.md`, Phase 3): the
- * button asks once, then the server sends exactly this plan, or refuses if it has changed since.
+ * button asks once, then the server sends exactly this plan, or refuses if it has changed since. With nothing to send
+ * to Slack, it still pushes when the gist mirror is behind (`gistBehind`): `slck push` updates the gist either way.
  */
 import { useState, type ReactNode } from "react";
 import { revLabel } from "../versions/index.js";
@@ -136,6 +137,7 @@ export function PlanPane({
   onRefresh,
   onClose,
   send,
+  gistBehind = 0,
 }: {
   plan: Plan;
   view: View;
@@ -146,11 +148,17 @@ export function PlanPane({
   onRefresh: () => void;
   onClose: () => void;
   send?: Send;
+  /** How many versions the gist mirror is behind (`Sync.gist`): a push with nothing to send to Slack still updates
+   * it, as `slck push` always pushes the gist. */
+  gistBehind?: number;
 }): ReactNode {
   const what = plan.kind === "push" ? `push → ${plan.remote}` : `promote ${plan.threads[0]?.slug ?? ""} → ${plan.remote}`;
   const [confirming, setConfirming] = useState(false);
   const changes = changeCount(plan);
-  const blocked = stale ? "the files changed since this plan: refresh first" : changes === 0 ? "nothing to send" : null;
+  const gistOnly = changes === 0 && plan.kind === "push" && gistBehind > 0;
+  const gistLag = `${gistBehind} version${gistBehind === 1 ? "" : "s"} behind`;
+  const blocked = stale ? "the files changed since this plan: refresh first" : changes === 0 && !gistOnly ? "nothing to send" : null;
+  const tip = blocked ?? (gistOnly ? `Nothing to send to Slack, but the gist mirror is ${gistLag}: push updates it.` : "Send this plan to your self-DM, as `slck push` would (it asks first).");
   return (
     <div className="tvp-plan">
       <div className="tvp-head">
@@ -162,7 +170,7 @@ export function PlanPane({
         {stale && <span className="tvp-stale">stale: the files changed since</span>}
         <span className="tpv-spacer" />
         {send && (
-          <Tip tip={blocked ?? "Send this plan to your self-DM, as `slck push` would (it asks first)."}>
+          <Tip tip={tip}>
             <button type="button" className="tpv-btn tvp-send" disabled={blocked !== null || fetching || send.sending} onClick={() => setConfirming(true)}>
               {send.sending ? "pushing…" : "push"}
             </button>
@@ -177,9 +185,13 @@ export function PlanPane({
       </div>
       {send && confirming && blocked === null && !send.sending && (
         <div className="tvp-confirm">
-          <span>
-            Send {changes} change{changes === 1 ? "" : "s"} to your self-DM (<code>{plan.channel}</code>)?
-          </span>
+          {gistOnly ? (
+            <span>Nothing to send to your self-DM: update the gist mirror ({gistLag})?</span>
+          ) : (
+            <span>
+              Send {changes} change{changes === 1 ? "" : "s"} to your self-DM (<code>{plan.channel}</code>)?
+            </span>
+          )}
           <button
             type="button"
             className="tpv-btn tvp-send"

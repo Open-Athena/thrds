@@ -663,6 +663,7 @@ function App(): ReactNode {
                     void plan.refetch();
                   }}
                   onClose={() => choosePlan("")}
+                  gistBehind={revs.data?.sync?.gist?.behind ?? 0}
                   send={
                     canSend && plan.data.digest !== undefined
                       ? { onSend: () => push.mutate({ target: planTarget, digest: plan.data!.digest! }), sending: push.isPending, outcome: pushOutcome }

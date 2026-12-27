@@ -631,6 +631,13 @@ describe("a plan", () => {
       expect(changeCount(plan)).toBe(3);
     });
 
+    it("with nothing to send to Slack, pushes only to bring a gist mirror that's behind up to date", () => {
+      const nothing: Plan = { ...plan, threads: plan.threads.map((t) => ({ ...t, actions: t.actions.filter((a) => a.type === "skip") })), deleted: [] };
+      const at = (gistBehind: number) =>
+        renderToStaticMarkup(<PlanPane plan={nothing} view="compact" stale={false} fetching={false} blob={blob} src={src} onRefresh={() => {}} onClose={() => {}} send={idle} gistBehind={gistBehind} />);
+      expect([changeCount(nothing), button(at(0)), button(at(2))]).toEqual([0, [true, "push"], [false, "push"]]);
+    });
+
     it("shows what `slck push` printed, or why it didn't send", () => {
       const sent = pane({ ...idle, outcome: { kind: "sent", lines: ["pushed to staging: channel=D0SELF", "  beta: 1.0", "    edit [1]"] } });
       const failed = pane({ ...idle, outcome: { kind: "failed", error: "`slck push` exited 1", lines: ["Error: staging changed since the last pull"] } });
