@@ -1,20 +1,33 @@
 /**
  * `thrds ui`'s list page (`specs/done/viewer-editing.md`, Phase 4): every session under the directory it serves, from
- * `/api/sessions`, most recently active first, each with its kind, its threads and their states (or its one doc), and
- * opening in the version viewer at `/s/<path>/`. The server walks the directory in the background, so the list fills
- * in while it does; `rescan` walks it again.
+ * `/api/sessions`, most recently active first, each opening in the version viewer at `/s/<path>/`. A session shows its
+ * platform's logo (linking to its thread there, or the channel its threads share), when it was last edited and pushed,
+ * and its threads: each one's state and the places it's in (staging, prod), linked to its message there (or its one
+ * doc). The server walks the directory in the background, so the list fills in while it does; `rescan` walks it again.
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJson } from "./data.js";
 import { ago, when } from "./rail.js";
+import { LOGOS } from "./logos.js";
 import { Tip } from "./render.js";
 import { VERSION_VIEW_CSS } from "./style.js";
 
-const { max } = Math;
-
 export type ThreadState = "draft" | "ready" | "posted" | "dropped";
+
+/** A remote a thread is in (`thrds.ui._threads`). */
+export interface Place {
+  /** The remote's name (`staging`, `prod`, or a declared one), and its role. */
+  remote: string;
+  role: "staging" | "prod";
+  /** Where it is: `self-DM` (the token owner's), `#name`, or a channel id thrds has no name for. */
+  where: string;
+  /** Its message there; `null` when thrds doesn't know the workspace's address. */
+  url: string | null;
+  /** When the remote last got a push (a promoted thread's: its promote), if thrds recorded one. */
+  pushed: number | null;
+}
 
 /** A Slack session's thread, as the list shows it. */
 export interface SessionThread {
@@ -22,10 +35,17 @@ export interface SessionThread {
   file: string | null;
   slug: string;
   state: ThreadState;
-  /** The staging-role remotes it's posted to, for review. */
-  staged: string[];
-  /** Where it was posted, once it was. */
-  url: string | null;
+  /** Its file's newest commit. */
+  changed: number | null;
+  /** When its file changed since that commit, if it did. */
+  edited: number | null;
+  places: Place[];
+}
+
+/** Where a session's logo links, and what that is ("the thread in your self-DM"). */
+export interface SessionLink {
+  url: string;
+  what: string;
 }
 
 /** One session (`thrds.ui.summary`). */
@@ -37,8 +57,13 @@ export interface SessionSummary {
   kind: string | null;
   /** Its newest commit. */
   time: number | null;
+  /** Its newest commit to a thread file (or its doc). */
+  changed: number | null;
   /** Its newest uncommitted session file, if any: the viewer's `local edits`. */
   edited: number | null;
+  /** When each remote last got a push (`staging`, `prod`; a capture session's `gist`). */
+  pushed: Record<string, number>;
+  link: SessionLink | null;
   threads: SessionThread[];
   /** A one-doc session's doc (every kind but a Slack session's per-thread layout). */
   doc: string | null;
@@ -60,14 +85,14 @@ export interface SessionList {
 /** Where a session's viewer is. */
 export const sessionHref = (path: string): string => `/s/${path.split("/").map(encodeURIComponent).join("/")}/`;
 
-const activity = (s: SessionSummary): number | null => (s.time === null && s.edited === null ? null : max(s.time ?? 0, s.edited ?? 0));
-
-/** The sessions `filter` matches: each of its words in the session's path, kind, doc or a thread's slug (any case). */
+/** The sessions `filter` matches: each of its words in the session's path, kind, doc, or a thread's slug or places
+ * (any case). */
 export function filterSessions(sessions: SessionSummary[], filter: string): SessionSummary[] {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return sessions;
   return sessions.filter((s) => {
-    const hay = [s.path, s.kind ?? "", s.doc ?? "", ...s.threads.map((t) => t.slug)].join(" ").toLowerCase();
+    const threads = s.threads.flatMap((t) => [t.slug, ...t.places.map((p) => p.where)]);
+    const hay = [s.path, s.kind ?? "", s.doc ?? "", ...threads].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
@@ -79,35 +104,129 @@ const STATE_TIPS: Record<ThreadState, string> = {
   dropped: "Dropped without posting.",
 };
 
+const KIND_NAMES: Record<string, string> = { slack: "Slack", discord: "Discord", bsky: "Bluesky", mastodon: "Mastodon", capture: "A capture (gist only)" };
+
+const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
+
+/** A session kind's logo (its name, for a kind without one). */
+export function Logo({ kind }: { kind: string }): ReactNode {
+  const logo = LOGOS[kind];
+  if (logo === undefined) return <span className="tus-kind">{kind}</span>;
+  return (
+    <svg className={`tus-logo tus-logo-${kind}`} viewBox={logo.viewBox} role="img" aria-label={KIND_NAMES[kind] ?? kind}>
+      <path d={logo.d} fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A remote's name as a sentence starts it: the default ones', capitalized. */
+const remoteName = (remote: string) => (remote === "staging" ? "Staging" : remote === "prod" ? "Prod" : remote);
+
+const placeName = (where: string) => (where === "self-DM" ? "your self-DM" : where);
+
+/** What a place's tip says: which remote, where, when it last got a push, and (without a link) why not. */
+export function placeTip(p: Place): string {
+  const pushed = p.pushed === null ? "" : ` Pushed ${ago(p.pushed)} (${when(p.pushed)}).`;
+  const link = p.url === null ? " (No link: thrds doesn't know the workspace's address.)" : "";
+  return `${remoteName(p.remote)}: ${placeName(p.where)}.${pushed}${link}`;
+}
+
+function PlaceLink({ p }: { p: Place }): ReactNode {
+  const label = `${p.where}${p.url === null ? "" : " ↗"}`;
+  return (
+    <Tip tip={placeTip(p)}>
+      {p.url === null ? (
+        <span className={`tus-place tus-place-${p.role}`}>{label}</span>
+      ) : (
+        <a className={`tus-place tus-place-${p.role}`} href={p.url} target="_blank" rel="noreferrer" onClick={stop}>
+          {label}
+        </a>
+      )}
+    </Tip>
+  );
+}
+
+/** What a thread's slug's tip says: when its file last changed. */
+export function threadTip(t: SessionThread): string {
+  if (t.edited !== null) return `Edited ${ago(t.edited)} (${when(t.edited)}), not committed yet.`;
+  if (t.changed !== null) return `Last changed ${ago(t.changed)} (${when(t.changed)}).`;
+  return t.file === null ? "No file: dropped." : "Not committed yet.";
+}
+
 function Thread({ t }: { t: SessionThread }): ReactNode {
   return (
     <li className={`tus-thread tus-${t.state}`}>
-      <span className="tus-slug">{t.slug}</span>
+      <Tip tip={threadTip(t)}>
+        <span className={`tus-slug${t.edited === null ? "" : " tus-slug-edited"}`}>{t.slug}</span>
+      </Tip>
       <Tip tip={STATE_TIPS[t.state]}>
         <span className="tus-state">{t.state}</span>
       </Tip>
-      {t.staged.length > 0 && (
-        <Tip tip={`In staging (${t.staged.join(", ")}): the draft is in Slack, to review.`}>
-          <span className="tus-staged">staged</span>
-        </Tip>
-      )}
-      {t.url !== null && (
-        <Tip tip="Open it where it was posted">
-          <a className="tus-out" href={t.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-            ↗
-          </a>
-        </Tip>
-      )}
+      {t.places.map((p) => (
+        <PlaceLink key={p.remote} p={p} />
+      ))}
     </li>
   );
 }
 
-/** One session: its name (opening its viewer), kind, whether it has local edits, when it last changed, and its threads
- * (or doc), or why it can't open. */
+/** The session's logo, linking where `link` says (its tip says what's there). */
+function KindLogo({ s }: { s: SessionSummary }): ReactNode {
+  if (s.kind === null) return null;
+  const name = KIND_NAMES[s.kind] ?? s.kind;
+  if (s.link === null) {
+    return (
+      <Tip tip={`${name} session`}>
+        <span className="tus-logo-box">
+          <Logo kind={s.kind} />
+        </span>
+      </Tip>
+    );
+  }
+  return (
+    <Tip tip={`${name}: open ${s.link.what}`}>
+      <a className="tus-logo-box" href={s.link.url} target="_blank" rel="noreferrer" onClick={stop}>
+        <Logo kind={s.kind} />
+      </a>
+    </Tip>
+  );
+}
+
+/** The newest of `times`, and which key it is. */
+function newest(times: Record<string, number>): [string, number] | null {
+  const entries = Object.entries(times);
+  return entries.length === 0 ? null : entries.reduce((a, b) => (b[1] > a[1] ? b : a));
+}
+
+/** When the session was last edited (uncommitted, else its newest commit to a thread file or doc) and last pushed
+ * (any remote; each one's in the tip). */
+function Times({ s }: { s: SessionSummary }): ReactNode {
+  const edited = s.edited ?? s.changed;
+  const pushed = newest(s.pushed);
+  const pushTip = Object.entries(s.pushed)
+    .sort((a, b) => b[1] - a[1])
+    .map(([remote, t]) => `${remoteName(remote)}: ${ago(t)} (${when(t)})`)
+    .join("; ");
+  return (
+    <span className="tus-times">
+      {edited !== null && (
+        <Tip tip={s.edited !== null ? `Edited ${when(s.edited)}, not committed yet.` : `Its threads last changed ${when(edited)}.`}>
+          <span className="tus-when">edited {ago(edited)}</span>
+        </Tip>
+      )}
+      {pushed !== null && (
+        <Tip tip={`Last pushed: ${pushTip}.`}>
+          <span className="tus-when">pushed {ago(pushed[1])}</span>
+        </Tip>
+      )}
+    </span>
+  );
+}
+
+/** One session: its name (opening its viewer), logo, whether it has local edits, when it was last edited and pushed,
+ * and its threads (or doc), or why it can't open. */
 export function SessionRow({ s }: { s: SessionSummary }): ReactNode {
   const href = sessionHref(s.path);
   const dir = s.path.includes("/") ? s.path.slice(0, s.path.lastIndexOf("/") + 1) : null;
-  const at = activity(s);
   return (
     <li
       className={`tus-row${s.error === null ? "" : " tus-broken"}`}
@@ -116,24 +235,20 @@ export function SessionRow({ s }: { s: SessionSummary }): ReactNode {
       <div className="tus-top">
         {dir !== null && <span className="tus-dir">{dir}</span>}
         {s.error === null ? (
-          <a className="tus-name" href={href} onClick={(e) => e.stopPropagation()}>
+          <a className="tus-name" href={href} onClick={stop}>
             {s.name}
           </a>
         ) : (
           <span className="tus-name">{s.name}</span>
         )}
-        {s.kind !== null && <span className={`tus-kind tus-kind-${s.kind}`}>{s.kind}</span>}
+        <KindLogo s={s} />
         {s.edited !== null && (
           <Tip tip="Session files changed since the last commit: the viewer's `local edits`, for `push` to send (and commit).">
             <span className="tus-dirty">local edits</span>
           </Tip>
         )}
         <span className="tpv-spacer" />
-        {at !== null && (
-          <Tip tip={when(at)}>
-            <span className="tus-when">{ago(at)}</span>
-          </Tip>
-        )}
+        <Times s={s} />
       </div>
       {s.error !== null ? (
         <div className="tus-error">{s.error}</div>
@@ -257,9 +372,15 @@ const SESSIONS_CSS = `
 .tus-name { font-weight: 700; color: var(--tpv-fg); text-decoration: none; overflow-wrap: anywhere; }
 a.tus-name:hover { text-decoration: underline; }
 .tus-kind { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; color: var(--tpv-muted); }
-.tus-kind-slack { color: var(--tpv-repost); }
-.tus-kind-discord { color: var(--tpv-accent); }
-.tus-kind-capture { color: var(--tpv-skip); }
+.tus-logo-box { display: inline-flex; align-self: center; color: var(--tpv-muted); text-decoration: none; }
+a.tus-logo-box:hover .tus-logo { opacity: 0.75; }
+.tus-logo { height: 15px; width: auto; display: block; }
+.tus-logo-slack { color: var(--tpv-repost); }
+.tus-logo-discord { color: #5865f2; }
+.tus-logo-bsky { color: #1185fe; }
+.tus-logo-mastodon { color: #6364ff; }
+.tus-logo-capture { color: var(--tpv-fg); }
+.tus-times { display: inline-flex; gap: 10px; }
 .tus-dirty { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--tvx-edit); color: #ffffff; }
 .tus-when { font-size: 12px; color: var(--tpv-muted); white-space: nowrap; }
 .tus-error { font-size: 12px; color: var(--tpv-del-fg); }
@@ -271,8 +392,11 @@ a.tus-name:hover { text-decoration: underline; }
 .tus-ready .tus-state { color: var(--tpv-post); font-weight: 600; }
 .tus-posted .tus-state, .tus-state.tus-posted { color: var(--tpv-accent); font-weight: 600; }
 .tus-dropped .tus-slug { text-decoration: line-through; color: var(--tpv-muted); }
-.tus-staged { font-size: 11px; color: var(--tpv-repost); font-weight: 600; }
-.tus-out { text-decoration: none; color: var(--tpv-accent); }
+.tus-slug-edited { color: var(--tvx-edit); }
+.tus-place { font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.tus-place:hover { text-decoration: underline; }
+.tus-place-staging { color: var(--tpv-repost); }
+.tus-place-prod { color: var(--tpv-accent); }
 @media (max-width: 640px) {
   .tus-app { padding: 8px 10px 24px; }
   .tus-tools { flex: 1 1 100%; }
