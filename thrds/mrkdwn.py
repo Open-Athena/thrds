@@ -66,6 +66,12 @@ _MD_ITALIC = re.compile(
 _MD_STRIKE = re.compile(r'~~([^~\s](?:[^~\n]*[^~\s])?)~~')
 
 
+def emoji_names(text: str) -> str:
+    """Each emoji image the pull step wrote (``![:name:](emoji-name.png)``) as ``:name:``, as `to_slack` sends it and
+    Slack reads it back."""
+    return _MD_EMOJI_IMG.sub(r':\1:', text)
+
+
 def to_slack(text: str) -> str:
     """Convert local markdown formatting to Slack mrkdwn.
 
@@ -81,7 +87,7 @@ def to_slack(text: str) -> str:
        Doing italic first, using ``(?<!\\*)`` guards, keeps the two disjoint.
     4. Bold, then strikethrough (``~~x~~`` → ``~x~``; independent of the asterisks).
     """
-    text = _MD_EMOJI_IMG.sub(r':\1:', text)
+    text = emoji_names(text)
     text = _MD_LINK.sub(r'<\2|\1>', text)
     text = _MD_ITALIC.sub(r'_\1_', text)
     text = _MD_BOLD.sub(r'*\1*', text)

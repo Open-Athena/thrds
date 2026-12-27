@@ -52,6 +52,7 @@ from .linked import (
 )
 from .mrkdwn import (
     decode_entities as _decode_entities,
+    emoji_names,
     find_custom_shortcodes,
     slack_canonical_links,
     substitute_custom_emoji,
@@ -1109,8 +1110,10 @@ class SlackClient:
     def canonical(self, content: str) -> str:
         """``content`` as read-back would spell it after a post, for `core.sync`'s comparison: its tables in canonical
         form (`thrds.tableblock.canonical`), and links Slack would have made itself as their text
-        (`thrds.mrkdwn.slack_canonical_links`); everything else as is. A doc table padded for alignment, or a link
-        spelled ``[x.io](http://x.io)``, would otherwise never match read-back, and be re-edited every sync. A body with
+        (`thrds.mrkdwn.slack_canonical_links`), and the emoji images `pull` wrote as their ``:name:``
+        (`thrds.mrkdwn.emoji_names`); everything else as is. A doc table padded for alignment, a link spelled
+        ``[x.io](http://x.io)``, or a pulled ``![:org:](emoji-org.png)``, would otherwise never match read-back, and be
+        re-edited every sync. A body with
         a list (`rich_lists`) is the round trip through its blocks: prose through `thrds.richblocks.canonical`, tables
         through `thrds.tableblock.canonical_table`. Identity for a raw client, which lifts no tables or lists."""
         if self.raw:
@@ -1123,7 +1126,7 @@ class SlackClient:
                 for seg in segments
             ]
             return "\n\n".join(p for p in parts if p) + content[len(body):]
-        return slack_canonical_links(canonical_tables(body, wrap=self.table_wrap)) + content[len(body):]
+        return slack_canonical_links(canonical_tables(emoji_names(body), wrap=self.table_wrap)) + content[len(body):]
 
     def _stale_list(self, msg: dict, content: str) -> bool:
         """Whether ``msg`` reads back as ``content``, which `post` / `edit` would now send with real lists, but holds

@@ -297,6 +297,28 @@ def test_canonical_links():
     assert client.canonical('See [x.io](http://x.io).') == 'See x.io.'
 
 
+PULLED_EMOJI = [
+    '![:org:](emoji-org.png) Title 🧵',
+    'A reply (![:github:](emoji-github.png) [repo](https://github.com/a/b)).',
+    '- item ![:org:](emoji-org.png)',
+]
+
+
+def test_sync_converges_on_a_pulled_custom_emoji():
+    """`pull` writes a workspace emoji as an image (``![:name:](emoji-name.png)``, `substitute_custom_emoji`), which goes
+    out as ``:name:`` and reads back so: a message holding one is unchanged, not re-edited every sync."""
+    client = _FakeSlackClient()
+    assert [client.canonical(c) for c in PULLED_EMOJI] == [
+        ':org: Title 🧵',
+        'A reply (:github: [repo](https://github.com/a/b)).',
+        '- item :org:',
+    ]
+    op = sync(client, Thread(messages=PULLED_EMOJI)).message_ids[0]
+    assert [m.content for m in client.list_messages(op)] == [client.canonical(c) for c in PULLED_EMOJI]
+    again = sync(client, Thread(messages=PULLED_EMOJI), thread_id=op)
+    assert [a.type for a in again.actions] == [ActionType.SKIP, ActionType.SKIP, ActionType.SKIP]
+
+
 def test_post_reads_back_canonical():
     client = _FakeSlackClient()
     msg = client.post(PADDED)
