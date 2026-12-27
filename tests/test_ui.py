@@ -26,13 +26,25 @@ def _state(**over) -> dict:
     return {'session_id': 'sess', 'platform': 'slack', **over}
 
 
-def _repo(d: Path, files: dict, when: int, monkeypatch) -> Repo:
-    d.mkdir(parents=True, exist_ok=True)
+def _at(when: int, monkeypatch) -> None:
+    """Commits from here on are made at ``when``."""
     monkeypatch.setenv('GIT_COMMITTER_DATE', f'{when} +0000')
     monkeypatch.setenv('GIT_AUTHOR_DATE', f'{when} +0000')
+
+
+def _repo(d: Path, files: dict, when: int, monkeypatch) -> Repo:
+    d.mkdir(parents=True, exist_ok=True)
+    _at(when, monkeypatch)
     r = Repo(d)
     r.commit('draft', files)
     return r
+
+
+def _staging_place(ts: str, pushed: int, base: str = 'https://example.slack.com') -> dict:
+    return {
+        'remote': 'staging', 'role': 'staging', 'where': 'self-DM',
+        'url': f'{base}/archives/D0000000001/p{ts.replace(".", "")}', 'pushed': pushed,
+    }
 
 
 def test_find_sessions_skips_dot_dirs_vendored_dirs_and_a_sessions_own_subdirs(tmp_path):
@@ -49,39 +61,144 @@ def test_find_sessions_skips_dot_dirs_vendored_dirs_and_a_sessions_own_subdirs(t
 
 
 def test_a_slack_sessions_summary(tmp_path, monkeypatch):
-    """Threads in file order, then the state's without a file; each one's lifecycle state, where it's staged, and its
-    link once posted. ``edited``: the newest uncommitted session file."""
+    """Threads in file order, then the state's without a file; each one's lifecycle state, when its file last changed
+    (``changed``: committed; ``edited``: uncommitted), and its places: each remote it's in, named and linked (its stored
+    permalink, else one made from the workspace's address, here read off that permalink), with when that remote last
+    got a push (a promoted thread's, its promote). The session's logo links to the self-DM its threads are staged in."""
     d = tmp_path / 'slck' / 'launch'
-    state = _state(staging_channel='D0000000001', threads={
-        'alpha': {'state': 'posted', 'remotes': {
-            'staging': {'ts': '1798000000.000050'},
-            'prod': {'channel': 'C0000000001', 'ts': '1798000000.000100', 'url': POSTED},
-        }},
+    staged = _state(staging_channel='D0000000001', staging_kind='dm', channel_names={'C0000000001': 'general'}, threads={
+        'alpha': {'state': 'ready', 'remotes': {'staging': {'ts': '1798000000.000050'}}},
         'beta': {'state': 'ready', 'remotes': {'staging': {'ts': '1798000000.000200'}}},
         'delta': {'state': 'dropped', 'remotes': {}},
     })
-    _repo(d, {'thrds.yml': state, '01-alpha.md': 'A.\n', '02-beta.md': 'B.\n'}, T0, monkeypatch)
-    (d / '03-gamma.md').write_text('New.\n')
-    os.utime(d / '03-gamma.md', (T0 + 500, T0 + 500))
+    posted = {**staged, 'threads': {**staged['threads'], 'alpha': {'state': 'posted', 'remotes': {
+        'staging': {'ts': '1798000000.000050'},
+        'prod': {'channel': 'C0000000001', 'ts': '1798000000.000100', 'url': POSTED},
+    }}}}
+    r = _repo(d, {'thrds.yml': _state(), '01-alpha.md': 'A.\n', '02-beta.md': 'B.\n'}, T0, monkeypatch)
+    _at(T0 + 100, monkeypatch)
+    r.commit('thrds: push staging', {'thrds.yml': staged})
+    _at(T0 + 200, monkeypatch)
+    r.commit('thrds: promote alpha → C0000000001', {'thrds.yml': posted})
+    _at(T0 + 300, monkeypatch)
+    r.commit('Fix a typo', {'02-beta.md': 'B, fixed.\n'})
+    for name, text, when in [('01-alpha.md', 'A, edited.\n', T0 + 400), ('03-gamma.md', 'New.\n', T0 + 500)]:
+        (d / name).write_text(text)
+        os.utime(d / name, (when, when))
     assert summary(tmp_path, d) == {
-        'path': 'slck/launch', 'name': 'launch', 'kind': 'slack', 'time': T0, 'edited': T0 + 500,
+        'path': 'slck/launch', 'name': 'launch', 'kind': 'slack', 'time': T0 + 300, 'changed': T0 + 300, 'edited': T0 + 500,
+        'pushed': {'staging': T0 + 100, 'prod': T0 + 200},
+        'link': {'url': 'https://example.slack.com/archives/D0000000001', 'what': 'your self-DM, where its threads are staged'},
         'threads': [
-            {'file': '01-alpha.md', 'slug': 'alpha', 'state': 'posted', 'staged': ['staging'], 'url': POSTED},
-            {'file': '02-beta.md', 'slug': 'beta', 'state': 'ready', 'staged': ['staging'], 'url': None},
-            {'file': '03-gamma.md', 'slug': 'gamma', 'state': 'draft', 'staged': [], 'url': None},
-            {'file': None, 'slug': 'delta', 'state': 'dropped', 'staged': [], 'url': None},
+            {'file': '01-alpha.md', 'slug': 'alpha', 'state': 'posted', 'changed': T0, 'edited': T0 + 400, 'places': [
+                _staging_place('1798000000.000050', T0 + 100),
+                {'remote': 'prod', 'role': 'prod', 'where': '#general', 'url': POSTED, 'pushed': T0 + 200},
+            ]},
+            {'file': '02-beta.md', 'slug': 'beta', 'state': 'ready', 'changed': T0 + 300, 'edited': None, 'places': [
+                _staging_place('1798000000.000200', T0 + 100),
+            ]},
+            {'file': '03-gamma.md', 'slug': 'gamma', 'state': 'draft', 'changed': None, 'edited': T0 + 500, 'places': []},
+            {'file': None, 'slug': 'delta', 'state': 'dropped', 'changed': None, 'edited': None, 'places': []},
         ],
         'doc': None, 'posted': None, 'error': None,
     }
 
 
+def test_what_the_list_asks_slack(tmp_path, monkeypatch):
+    """With no permalink stored to read the workspace's address off, and a channel the state has no name for, a thread's
+    places link and name it once the index asks Slack (`slack_lookup`): once per token, and per channel. A session's
+    one thread is where its logo goes: where it's posted, over where it's staged."""
+    staged = _state(staging_channel='D0000000001', staging_kind='dm', threads={
+        'solo': {'state': 'draft', 'remotes': {'staging': {'ts': '1798000000.000300'}}},
+    })
+    posted = {**staged, 'threads': {'solo': {'state': 'posted', 'remotes': {
+        'staging': {'ts': '1798000000.000300'},
+        'prod': {'channel': 'C0000000002', 'ts': '1798000000.000400'},
+    }}}}
+    for name, state in [('one', posted), ('two', posted), ('other', staged)]:
+        r = _repo(tmp_path / name, {'thrds.yml': _state(), '01-solo.md': 'S.\n'}, T0, monkeypatch)
+        r.commit('thrds: push staging', {'thrds.yml': state})
+    calls = []
+
+    def lookup(env, channels):
+        calls.append((env['THRDS_SLACK_TOKEN'], channels))
+        url = {'xoxp-a': 'https://acme.slack.com', 'xoxp-b': 'https://beta.slack.com'}[env['THRDS_SLACK_TOKEN']]
+        return url, {'C0000000002': 'launches'}
+
+    tokens = {'one': 'xoxp-a', 'two': 'xoxp-a', 'other': 'xoxp-b'}
+    index = SessionIndex(tmp_path, send=False, env=lambda d: {'THRDS_SLACK_TOKEN': tokens[d.name]}, lookup=lookup)
+    index.scan(background=False)
+    listed = {s['path']: (s['link'], s['threads'][0]['places']) for s in index.listing()['sessions']}
+    alone = summary(tmp_path, tmp_path / 'one')
+
+    def prod(base: str | None, where: str) -> dict:
+        url = None if base is None else f'{base}/archives/C0000000002/p1798000000000400'
+        return {'remote': 'prod', 'role': 'prod', 'where': where, 'url': url, 'pushed': None}
+
+    acme = 'https://acme.slack.com'
+    beta = _staging_place('1798000000.000300', T0, 'https://beta.slack.com')
+    assert (
+        sorted(calls),
+        (alone['link'], alone['threads'][0]['places'][1]),
+        listed,
+    ) == (
+        [('xoxp-a', ['C0000000002']), ('xoxp-b', [])],
+        (None, prod(None, 'C0000000002')),
+        {
+            name: (
+                {'url': f'{acme}/archives/C0000000002/p1798000000000400', 'what': 'the thread in #launches'},
+                [_staging_place('1798000000.000300', T0, acme), prod(acme, '#launches')],
+            )
+            for name in ('one', 'two')
+        } | {'other': ({'url': beta['url'], 'what': 'the thread in your self-DM'}, [beta])},
+    )
+
+
+def test_a_session_whose_threads_are_all_posted_in_one_channel_links_there(tmp_path, monkeypatch):
+    """Several threads, all posted in one channel: the logo opens that channel (over the staging DM)."""
+    threads = {
+        slug: {'state': 'posted', 'remotes': {
+            'staging': {'ts': f'1798000000.00010{i}'},
+            'prod': {'channel': 'C0000000001', 'ts': f'1798000000.00020{i}', 'url': f'{POSTED}{i}'},
+        }}
+        for i, slug in enumerate(['one', 'two'])
+    }
+    state = _state(staging_channel='D0000000001', staging_kind='dm', channel_names={'C0000000001': 'general'}, threads=threads)
+    _repo(tmp_path / 's', {'thrds.yml': state, '01-one.md': '1.\n', '02-two.md': '2.\n'}, T0, monkeypatch)
+    assert summary(tmp_path, tmp_path / 's')['link'] == {
+        'url': 'https://example.slack.com/archives/C0000000001', 'what': '#general, where its threads are posted',
+    }
+
+
+@pytest.mark.parametrize('over, expected', [
+    ({'staging_channel': 'D0000000009'}, ['self-DM', 'DM']),
+    ({'staging_channel': 'C0000000005', 'session_slug': 'launch', 'channel_prefix': 'tst-'}, ['#tst-launch', 'C0000000008']),
+    ({'staging_channel': 'C0000000005', 'channel_names': {'C0000000005': 'review', 'C0000000008': 'general'}}, ['#review', '#general']),
+    ({'staging_channel': 'C0000000005'}, ['C0000000005', 'C0000000008']),
+])
+def test_how_a_place_is_named(tmp_path, monkeypatch, over, expected):
+    """The session's staging DM is ``self-DM`` (whatever ``staging_kind`` says), another DM ``DM``; a channel by its
+    cached name, else (a staging channel thrds made) the name thrds gave it, else (with nothing to name it after) its
+    id."""
+    prod = 'D0000000008' if over['staging_channel'].startswith('D') else 'C0000000008'
+    state = _state(**over, threads={'solo': {'state': 'posted', 'remotes': {
+        'staging': {'ts': '1798000000.000300'},
+        'prod': {'channel': prod, 'ts': '1798000000.000400'},
+    }}})
+    _repo(tmp_path / 's', {'thrds.yml': state, '01-solo.md': 'S.\n'}, T0, monkeypatch)
+    got = summary(tmp_path, tmp_path / 's')
+    assert (got['error'], [p['where'] for p in got['threads'][0]['places']]) == (None, expected)
+
+
 def test_other_kinds_and_sessions_that_cant_open(tmp_path, monkeypatch):
-    """A one-doc session shows its doc (and whether it's posted, where its state says); a session without history,
-    or whose state doesn't parse, says why."""
-    _repo(tmp_path / 'cap', {'talk.md': 'Hi.\n'}, T0, monkeypatch)
-    (tmp_path / 'cap' / 'thrds.yml').write_text(json.dumps(_state(platform='capture', doc_path='talk.md')))
+    """A one-doc session shows its doc (and whether it's posted, where its state says), and its logo links to its post,
+    else its gist; a capture session's gist gets each of its commits. A session without history, or whose state
+    doesn't parse, says why."""
+    _repo(tmp_path / 'cap', {'talk.md': 'Hi.\n'}, T0, monkeypatch).commit('thrds: capture update', {'talk.md': 'Hi again.\n'})
+    (tmp_path / 'cap' / 'thrds.yml').write_text(json.dumps(_state(platform='capture', doc_path='talk.md', gist_id='abc')))
     (tmp_path / 'cap' / '.git' / 'info' / 'exclude').write_text('thrds.yml\n')  # as `thrds capture init` leaves it
-    _repo(tmp_path / 'dsc', {'thrds.yml': _state(platform='discord', doc_path='post.md', discord_op_id='42'), 'post.md': 'P.\n'}, T0 + 1, monkeypatch)
+    dsc = _state(platform='discord', doc_path='post.md', discord_guild_id='7', discord_channel_id='8', discord_op_id='42')
+    _repo(tmp_path / 'dsc', {'thrds.yml': dsc, 'post.md': 'P.\n'}, T0 + 1, monkeypatch)
     (tmp_path / 'bare').mkdir()
     (tmp_path / 'bare' / 'thrds.yml').write_text(json.dumps(_state()))
     (tmp_path / 'empty').mkdir()
@@ -89,11 +206,20 @@ def test_other_kinds_and_sessions_that_cant_open(tmp_path, monkeypatch):
     (tmp_path / 'empty' / 'thrds.yml').write_text(json.dumps(_state()))
     (tmp_path / 'bad').mkdir()
     (tmp_path / 'bad' / 'thrds.yml').write_text(json.dumps(_state(platform='myspace')))
-    base = {'kind': None, 'time': None, 'edited': None, 'threads': [], 'doc': None, 'posted': None, 'error': None}
+    base = {
+        'kind': None, 'time': None, 'changed': None, 'edited': None, 'pushed': {}, 'link': None,
+        'threads': [], 'doc': None, 'posted': None, 'error': None,
+    }
     got = {d: summary(tmp_path, tmp_path / d) for d in ('cap', 'dsc', 'bare', 'empty', 'bad')}
     assert got == {
-        'cap': {**base, 'path': 'cap', 'name': 'cap', 'kind': 'capture', 'time': T0, 'doc': 'talk.md'},
-        'dsc': {**base, 'path': 'dsc', 'name': 'dsc', 'kind': 'discord', 'time': T0 + 1, 'doc': 'post.md', 'posted': True},
+        'cap': {
+            **base, 'path': 'cap', 'name': 'cap', 'kind': 'capture', 'time': T0, 'changed': T0, 'pushed': {'gist': T0},
+            'link': {'url': 'https://gist.github.com/abc', 'what': 'the gist'}, 'doc': 'talk.md',
+        },
+        'dsc': {
+            **base, 'path': 'dsc', 'name': 'dsc', 'kind': 'discord', 'time': T0 + 1, 'changed': T0 + 1,
+            'link': {'url': 'https://discord.com/channels/7/8/42', 'what': 'the post'}, 'doc': 'post.md', 'posted': True,
+        },
         'bare': {**base, 'path': 'bare', 'name': 'bare', 'kind': 'slack', 'error': 'not a git repo: no history to show'},
         'empty': {**base, 'path': 'empty', 'name': 'empty', 'kind': 'slack', 'error': 'no commits yet'},
         'bad': {
