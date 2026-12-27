@@ -3779,10 +3779,25 @@ function stackedLines(block, side) {
       return [];
   }
 }
+function MovedBlock(props) {
+  const { block, side } = props;
+  const out = block.op === "del";
+  const other = msgLabel(out ? block.movedTo : block.movedFrom);
+  const note = /* @__PURE__ */ jsx3("div", { className: `tvv-moved-note tvv-moved-${out ? "out" : "in"}`, "data-change": true, children: out ? `moved to ${other} \u21B4` : `\u21B3 moved from ${other}` });
+  if (out && side === "both") return note;
+  const segs = block.words ?? (block.segs ?? []).map((x) => ({ ...x, op: "eq" }));
+  return /* @__PURE__ */ jsxs3(Fragment3, { children: [
+    note,
+    /* @__PURE__ */ jsx3(BlockBody, { ...props, block: { ...block, op: block.words ? "edit" : "same", segs }, extra: " tvv-moved" })
+  ] });
+}
 function BlockDiffView(props) {
   const mergeAt2 = useContext3(MergeAt);
   const { block, side } = props;
   if (!itemShows(block.op, side)) return null;
+  if (block.op === "del" && block.movedTo !== void 0 || block.op === "ins" && block.movedFrom !== void 0) {
+    return /* @__PURE__ */ jsx3(MovedBlock, { ...props });
+  }
   const merged = block.op === "edit" && side === "both" && (block.sim ?? 1) >= mergeAt2;
   if (block.op !== "same" && PROSE_KINDS.has(block.kind) && !merged) {
     return /* @__PURE__ */ jsx3(Fragment3, { children: stackedLines(block, side).map(([s, segs, op], i) => /* @__PURE__ */ jsx3(BlockBody, { ...props, block: { ...block, segs, op }, side: s, extra: ` tvv-stacked tvv-stacked-${op}` }, i)) });
@@ -3825,6 +3840,12 @@ function senderOn(sender, side) {
   ] });
 }
 var OP_LABEL = { same: "", edit: "edited", ins: "added", del: "removed" };
+function movedWhole(m) {
+  const key = m.op === "ins" ? "movedFrom" : m.op === "del" ? "movedTo" : null;
+  if (key === null || !m.blocks.length || m.blocks.some((b) => b[key] === void 0 || b.words !== void 0)) return null;
+  const others = new Set(m.blocks.map((b) => b[key]));
+  return others.size === 1 ? `${m.op === "ins" ? "split off" : "merged into"} ${msgLabel([...others][0])}` : null;
+}
 function MessageView({
   m,
   label,
@@ -3834,14 +3855,15 @@ function MessageView({
   onHistory
 }) {
   const sender = senderOn(m.sender, side);
-  const badge = side === "both" ? [OP_LABEL[m.op], m.moved ? "moved" : ""].filter(Boolean).join(", ") : "";
+  const badge = side === "both" ? [movedWhole(m) ?? OP_LABEL[m.op], m.moved ? "moved" : ""].filter(Boolean).join(", ") : "";
+  const badgeOp = movedWhole(m) === null ? m.op : "moved";
   const icon = m.icon;
   return /* @__PURE__ */ jsxs3("div", { className: `tpv-message tvv-message tvv-msg-${m.op}`, "data-change": m.op !== "same" || m.moved || void 0, children: [
     /* @__PURE__ */ jsxs3("div", { className: "tvv-msg-head", children: [
       icon !== null && (/^https?:\/\//.test(icon) ? /* @__PURE__ */ jsx3("img", { className: "tpv-avatar", src: icon, alt: "" }) : /* @__PURE__ */ jsx3(Emoji, { name: icon.replace(/^:|:$/g, ""), emoji })),
       sender !== null && /* @__PURE__ */ jsx3("b", { className: "tvv-sender", children: sender }),
       /* @__PURE__ */ jsx3("span", { className: "tvv-msg-label", children: label }),
-      badge && /* @__PURE__ */ jsx3("span", { className: `tvv-badge tvv-op-badge-${m.op}`, children: badge }),
+      badge && /* @__PURE__ */ jsx3("span", { className: `tvv-badge tvv-op-badge-${badgeOp}`, children: badge }),
       onHistory && /* @__PURE__ */ jsx3("button", { type: "button", className: "tpv-link tvv-history-btn", onClick: onHistory, children: "history" })
     ] }),
     /* @__PURE__ */ jsx3(DiffBlocks, { m, side, emoji, src })
@@ -3850,6 +3872,7 @@ function MessageView({
 function DiffBlocks({ m, side, emoji, src }) {
   return /* @__PURE__ */ jsx3(Fragment3, { children: m.blocks.map((b, i) => /* @__PURE__ */ jsx3(BlockDiffView, { block: b, side, emoji, src }, i)) });
 }
+var msgLabel = (i) => `[${i}]`;
 
 // src/plan-view/diff.tsx
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
@@ -3893,4 +3916,4 @@ tabbable/dist/index.esm.js:
   * @license MIT, https://github.com/focus-trap/tabbable/blob/master/LICENSE
   *)
 */
-//# sourceMappingURL=chunk-B5D6IAOI.js.map
+//# sourceMappingURL=chunk-RDRNN3LW.js.map

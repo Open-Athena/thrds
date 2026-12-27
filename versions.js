@@ -26,7 +26,7 @@ import {
   tableMarkdown,
   tableToBlock,
   truthy
-} from "./chunk-IXPGJDJP.js";
+} from "./chunk-RXCV5JIM.js";
 
 // src/versions/payload.ts
 var { floor } = Math;
@@ -495,16 +495,28 @@ function changesOf(d, users = {}) {
       if (e.type === "rename") out.renamed.push({ from: e.from, to: e.to });
       else if (e.type === "renumber") out.reordered.push(t.slug);
     }
+    const wholly = /* @__PURE__ */ new Map();
+    for (const m of ms) {
+      const key = m.op === "ins" ? "movedFrom" : m.op === "del" ? "movedTo" : null;
+      const moved = key !== null && m.blocks.every((b) => b[key] !== void 0 && b.words === void 0);
+      const others = moved ? [...new Set(m.blocks.map((b) => b[key]))] : [];
+      if (others.length === 1) wholly.set(m, { op: m.op === "ins" ? "split" : "merged", other: others[0] });
+    }
+    const partners = new Set([...wholly.values()].map((w) => w.other));
+    const onlyMoves = (m, index) => m.op === "edit" && !Array.isArray(m.sender) && partners.has(index) && m.blocks.every((b) => b.op === "same" || (b.movedTo ?? b.movedFrom) !== void 0 && b.words === void 0);
     const changed2 = [];
     for (const m of ms) {
+      const index = m.b ?? m.a;
       const op = m.op === "same" ? m.moved ? "moved" : null : m.op;
-      if (op !== null) changed2.push({ slug: t.slug, index: m.b ?? m.a, op, m });
+      if (op === null || onlyMoves(m, index)) continue;
+      const w = wholly.get(m);
+      changed2.push(w === void 0 ? { slug: t.slug, index, op, m } : { slug: t.slug, index, op: w.op, other: w.other, m });
     }
     for (const [i, c] of changed2.entries()) {
       const pair = changed2.find((o, j) => j !== i && o.index === c.index && (c.op === "del" && o.op === "ins" || c.op === "ins" && o.op === "del"));
       if (pair !== void 0 && c.op === "del") continue;
-      out.messages.push({ slug: c.slug, index: c.index, op: pair === void 0 ? c.op : "rewrite" });
-      if (c.op !== "moved") first(c.m);
+      out.messages.push({ slug: c.slug, index: c.index, op: pair === void 0 ? c.op : "rewrite", ...c.other === void 0 ? {} : { other: c.other } });
+      if (c.op !== "moved" && c.op !== "split" && c.op !== "merged") first(c.m);
     }
   }
   out.bookkeeping = !out.messages.length && !out.added.length && !out.removed.length && !out.renamed.length && !out.reordered.length;

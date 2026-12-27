@@ -786,6 +786,7 @@ var SequenceMatcher = class {
 
 // src/versions/diff.ts
 var DEFAULTS = { merge: 0.5, containment: 0.7, minContained: 5, pair: 0.2, scores: false };
+var MOVE_SIMILARITY = 0.8;
 var msgKeys = /* @__PURE__ */ new WeakMap();
 function messageKey(m, ws = false) {
   let cached = msgKeys.get(m);
@@ -1081,6 +1082,10 @@ var Differ = class {
   }
   /** `message_diff(a, b, ws)`. */
   messageDiff(a, b, ws = false) {
+    return this.messageParts(a, b, ws).out;
+  }
+  /** A message diff, and the blocks each of its block diffs is of (`null` on a side it isn't on). */
+  messageParts(a, b, ws) {
     if (a === null && b === null) throw new Error("message_diff needs at least one side");
     const ab = a ? a.blocks : [];
     const bb = b ? b.blocks : [];
@@ -1089,7 +1094,8 @@ var Differ = class {
       bb.map((x) => blockKey(x, ws)),
       (i, j) => ab[i].kind === bb[j].kind ? this.similarity(blockPlain(ab[i]), blockPlain(bb[j])) : null
     );
-    const blocks = pairs.map((p) => this.blockDiff(p.a !== null ? ab[p.a] : null, p.b !== null ? bb[p.b] : null, ws));
+    const sides2 = pairs.map((p) => [p.a !== null ? ab[p.a] : null, p.b !== null ? bb[p.b] : null]);
+    const blocks = sides2.map(([x, y]) => this.blockDiff(x, y, ws));
     this.attachWords(pairs, ab, bb, blocks, ws);
     const op = a === null ? "ins" : b === null ? "del" : messageKey(a, ws) === messageKey(b, ws) ? "same" : "edit";
     const out = { op, blocks };
@@ -1097,7 +1103,57 @@ var Differ = class {
     const m = b ?? a;
     out.icon = m.icon;
     out.ids = [...m.ids];
-    return out;
+    return { out, sides: sides2 };
+  }
+  /**
+   * Blocks that moved between a thread's messages (a reply split off, two merged, a paragraph moved to another reply):
+   * a block removed from one message and added to another (not the one removed and added at its place, a rewrite),
+   * neither already paired for word highlights in its own.
+   * Each such pair's removed block gets `movedTo` and its added one `movedFrom`, the other message's index (`b ??
+   * a`, as the viewer labels it); when the two differ, both get `words`, the added one's diff against the removed one.
+   * Identical blocks pair first, then the most similar (`similarity`, at least `MOVE_SIMILARITY`), each block in one
+   * pair at most; a rewritten message's blocks only when identical (its own new version is what replaced them).
+   */
+  crossMoves(messages, sides2, ws) {
+    const dels = [];
+    const inss = [];
+    sides2.forEach(
+      (ss, k) => ss.forEach(([x, y], i) => {
+        const diff = messages[k].blocks[i];
+        if (diff.words !== void 0) return;
+        if (y === null) dels.push({ k, i, block: x, diff });
+        else if (x === null) inss.push({ k, i, block: y, diff });
+      })
+    );
+    if (!dels.length || !inss.length) return;
+    const at = (k) => messages[k].b ?? messages[k].a;
+    const apart = (d, s2) => d.k !== s2.k && at(d.k) !== at(s2.k);
+    const used = /* @__PURE__ */ new Set();
+    const pair = (d, s2, same) => {
+      used.add(d).add(s2);
+      d.diff.movedTo = at(s2.k);
+      s2.diff.movedFrom = at(d.k);
+      if (!same) d.diff.words = s2.diff.words = inlineDiff(tokens(d.block.els, d.block.prefix, ws), tokens(s2.block.els, s2.block.prefix, ws));
+    };
+    for (const d of dels) {
+      const s2 = inss.find((s3) => !used.has(s3) && apart(d, s3) && blockKey(s3.block, ws) === blockKey(d.block, ws));
+      if (s2 !== void 0) pair(d, s2, true);
+    }
+    const labels = (op) => new Set(messages.filter((m) => m.op === op).map((m) => m.b ?? m.a));
+    const removedAt = labels("del");
+    const addedAt = labels("ins");
+    const rewritten = (x) => removedAt.has(at(x.k)) && addedAt.has(at(x.k));
+    const similar = [];
+    for (const d of dels) {
+      if (used.has(d) || rewritten(d) || !PROSE_KINDS.has(d.block.kind)) continue;
+      for (const s2 of inss) {
+        if (used.has(s2) || rewritten(s2) || !apart(d, s2) || s2.block.kind !== d.block.kind) continue;
+        const r = this.similarity(blockPlain(d.block), blockPlain(s2.block));
+        if (r !== null && r >= MOVE_SIMILARITY) similar.push([r, d, s2]);
+      }
+    }
+    similar.sort((x, y) => y[0] - x[0]);
+    for (const [, d, s2] of similar) if (!used.has(d) && !used.has(s2)) pair(d, s2, false);
   }
   /** `thread_diff(a, b, ws)`. */
   threadDiff(a, b, ws = false) {
@@ -1110,12 +1166,9 @@ var Differ = class {
       am.map((m) => m.ids),
       bm.map((m) => m.ids)
     );
-    const messages = pairs.map((p) => ({
-      ...this.messageDiff(p.a !== null ? am[p.a] : null, p.b !== null ? bm[p.b] : null, ws),
-      a: p.a,
-      b: p.b,
-      moved: p.moved
-    }));
+    const parts = pairs.map((p) => this.messageParts(p.a !== null ? am[p.a] : null, p.b !== null ? bm[p.b] : null, ws));
+    const messages = pairs.map((p, k) => ({ ...parts[k].out, a: p.a, b: p.b, moved: p.moved }));
+    this.crossMoves(messages, parts.map((x) => x.sides), ws);
     const events = [];
     if (a && b) {
       if (a.slug !== b.slug) events.push({ type: "rename", from: a.slug, to: b.slug });
@@ -1316,4 +1369,4 @@ export {
   Differ,
   summary
 };
-//# sourceMappingURL=chunk-IXPGJDJP.js.map
+//# sourceMappingURL=chunk-RXCV5JIM.js.map

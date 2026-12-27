@@ -18,7 +18,7 @@ import {
   inline,
   mergeAt,
   pct
-} from "./chunk-B5D6IAOI.js";
+} from "./chunk-RDRNN3LW.js";
 import {
   REWRITE_KINDS,
   applyOrder,
@@ -35,7 +35,7 @@ import { Suspense as Suspense2, useMemo, useState as useState2 } from "react";
 
 // src/plan-view/lazy-diff.ts
 import { lazy } from "react";
-var RewriteDiff = lazy(() => import("./rewrite-diff-GQXHTWA4.js"));
+var RewriteDiff = lazy(() => import("./rewrite-diff-G5AV4Y5L.js"));
 
 // src/plan-view/order.ts
 var TS = /^(\d+)\.(\d+)$/;
@@ -224,7 +224,7 @@ img.tpv-emoji { width: 1.3em; height: 1.3em; vertical-align: -0.3em; }
 .tvv-op-badge-edit { color: var(--tpv-edit); }
 .tvv-op-badge-ins { color: var(--tpv-add-fg); }
 .tvv-op-badge-del { color: var(--tpv-del-fg); }
-.tvv-op-badge-same { color: var(--tpv-repost); }
+.tvv-op-badge-same, .tvv-op-badge-moved { color: var(--tpv-repost); }
 .tvv-message { padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--tpv-border) 60%, transparent); white-space: normal; }
 .tvv-message:last-child { border-bottom: none; }
 .tvv-msg-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; margin-bottom: 2px; }
@@ -244,6 +244,9 @@ del.tvv-del { background: var(--tpv-del-bg); color: var(--tpv-del-fg); border-ra
 .tvv-op-ins:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-add-fg); padding-left: 6px; }
 .tvv-op-del:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-del-fg); padding-left: 6px; }
 .tvv-op-edit:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-edit); padding-left: 6px; }
+.tvv-moved-note { font-size: 12px; color: var(--tpv-repost); margin: 2px 0; }
+.tvv-moved-note[data-change="true"] { scroll-margin-top: 80px; }
+.tvv-moved:not(.tvv-message) { box-shadow: -3px 0 0 var(--tpv-repost); padding-left: 6px; }
 .tvv-stacked { border-radius: 3px; }
 .tvv-stacked-del { background: var(--tpv-del-bg); }
 .tvv-stacked-ins { background: var(--tpv-add-bg); }

@@ -76,6 +76,18 @@ declare class Differ {
     private attachWords;
     /** `message_diff(a, b, ws)`. */
     messageDiff(a: Message | null, b: Message | null, ws?: boolean): Record<string, unknown>;
+    /** A message diff, and the blocks each of its block diffs is of (`null` on a side it isn't on). */
+    private messageParts;
+    /**
+     * Blocks that moved between a thread's messages (a reply split off, two merged, a paragraph moved to another reply):
+     * a block removed from one message and added to another (not the one removed and added at its place, a rewrite),
+     * neither already paired for word highlights in its own.
+     * Each such pair's removed block gets `movedTo` and its added one `movedFrom`, the other message's index (`b ??
+     * a`, as the viewer labels it); when the two differ, both get `words`, the added one's diff against the removed one.
+     * Identical blocks pair first, then the most similar (`similarity`, at least `MOVE_SIMILARITY`), each block in one
+     * pair at most; a rewritten message's blocks only when identical (its own new version is what replaced them).
+     */
+    private crossMoves;
     /** `thread_diff(a, b, ws)`. */
     threadDiff(a: SnapThread | null, b: SnapThread | null, ws?: boolean): Record<string, unknown>;
     /** `diff(a, b, renamed, ws)`: snapshot `a` → `b`. */
@@ -97,7 +109,8 @@ declare function summary(d: Pick<Diff, "threads" | "layout">): string;
 
 /**
  * What a diff changed, as a list a reader can scan: each message edited, added, removed or moved (by thread and
- * position), whole threads added or removed, renames and reorders, and the first change's words. The viewer's rail
+ * position; one added or removed whole by moving blocks, as a split or a merge), whole threads added or removed,
+ * renames and reorders, and the first change's words. The viewer's rail
  * titles each revision with it (`specs/done/viewer-rail-legibility.md`); `bookkeeping` marks a diff that changed none of
  * those (state or target only, a layout change, or nothing).
  */
@@ -106,8 +119,10 @@ interface MessageChange {
     slug: string;
     /** The message's position, on its newer side (its older for a removal), as the viewer labels it: `[0]` the root. */
     index: number;
-    /** `rewrite`: removed and added at one place (too changed to pair as an edit). */
-    op: "edit" | "rewrite" | "ins" | "del" | "moved";
+    /** `rewrite`: removed and added at one place (too changed to pair as an edit). `split`: added, all of it moved out
+     * of message `other`; `merged`: removed, all of it moved into message `other` (`Differ.crossMoves`). */
+    op: "edit" | "rewrite" | "ins" | "del" | "moved" | "split" | "merged";
+    other?: number;
 }
 /** The first change's words, plain: added (`ins`) or, when a change only removes, removed (`del`). `before` and
  * `after` are the unchanged words either side, a few, "…" where there's more of the message. */
