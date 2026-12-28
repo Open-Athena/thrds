@@ -110,6 +110,24 @@ describe("upload", () => {
     ]).toEqual(["F101", 2, [bytes("A"), bytes("A")], ["upload_url: http_503", 1]]);
   });
 
+  it("an error the stream function throws (its source failed) is rethrown as-is, without a retry", async () => {
+    const { client, calls } = fakeChannel();
+    const waits: number[] = [];
+    const gone = new Error("source: 404");
+    let opened = 0;
+    const e = await client
+      .with({ sleep: async (ms) => void waits.push(ms) })
+      .upload("a.mp4", {
+        stream: async () => {
+          opened++;
+          throw gone;
+        },
+        length: 1,
+      })
+      .catch((x) => x);
+    expect([e === gone, opened, calls.map((c) => c.method), waits]).toEqual([true, 1, ["files.getUploadURLExternal"], []]);
+  });
+
   it("over Node's fetch, a stream reaches the upload URL with a Content-Length, not chunked", async () => {
     const seen: unknown[] = [];
     const server = http.createServer((req, res) => {

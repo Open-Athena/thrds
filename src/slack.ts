@@ -376,7 +376,8 @@ export type UploadData = Uint8Array | ArrayBuffer | Blob | string;
  * Worker has 128 MB): e.g. a download's `response.body` and its `Content-Length`. Slack takes the length up front
  * (`files.getUploadURLExternal`), and the bytes go out with that `Content-Length`; a stream that yields a different
  * number of bytes fails the upload (`UploadLengthError`). A stream can be read only once, so a failed POST of one isn't
- * retried. Pass a function that returns a fresh stream (re-fetching the source) to keep `upload`'s retries.
+ * retried. Pass a function that returns a fresh stream (re-fetching the source) to keep `upload`'s retries. An error the
+ * function throws is rethrown as-is, without a retry: retry inside it if its source is flaky.
  */
 export interface UploadStream {
   stream: ReadableStream<Uint8Array> | (() => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>);
@@ -1148,13 +1149,14 @@ export class SlackClient implements ThreadClient {
       let waitMs = 1000 * 2 ** attempt;
       let reason: RetryInfo["reason"];
       let mismatch: UploadLengthError | undefined;
+      let body: RequestInit;
+      if (upload instanceof Uint8Array) body = { body: upload as Uint8Array<ArrayBuffer> };
+      else {
+        // Outside the retried part: the caller's function failing (its source) is its own error, not Slack's.
+        const stream = typeof upload.stream === "function" ? await upload.stream() : upload.stream;
+        body = fixedLengthBody(stream.pipeThrough(exactLength(upload.length, (e) => (mismatch = e))), upload.length);
+      }
       try {
-        let body: RequestInit;
-        if (upload instanceof Uint8Array) body = { body: upload as Uint8Array<ArrayBuffer> };
-        else {
-          const stream = typeof upload.stream === "function" ? await upload.stream() : upload.stream;
-          body = fixedLengthBody(stream.pipeThrough(exactLength(upload.length, (e) => (mismatch = e))), upload.length);
-        }
         const response = await fetchImpl(url, {
           method: "POST",
           ...body,
