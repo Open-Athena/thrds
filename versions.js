@@ -1400,7 +1400,7 @@ function channelLabel(state, channel, threadTs) {
   const names = truthy(state.channel_names) ? state.channel_names : {};
   const name2 = typeof channel === "string" ? get(names, channel) : null;
   const label = truthy(name2) ? `#${str(name2)}` : channel;
-  return truthy(threadTs) ? `${str(label)} (reply)` : label;
+  return truthy(threadTs) ? `${str(label)} (reply to ${str(threadTs)})` : label;
 }
 function threadMeta(state, slug) {
   const threads = truthy(state.threads) ? state.threads : {};
