@@ -202,7 +202,7 @@ What Slack does (tested by disky in a DM, 2026-11; [spec][file-replace]):
 - **`file_ids`:** the list is a full, ordered replacement. `[P]` → `[P, Q]` → `[Q]` each read back exactly so, so multiple files work and any one can be added or removed. `chat.update` accepted 11 (Slack's UI stops at 10); a higher limit is untested. Deleting a replaced file afterwards leaves the new one showing. An edit without `file_ids` keeps the files; `file_ids: []` detaches them, and the file survives.
 - **What viewers see:**
   - An edit triggers no new notification.
-  - Every `chat.update` sets a new `edited.ts`, even one that only changes files. The `(edited)` badge is a client rendering detail: it shows after a plain-text / `rich_text` body, but not under section blocks.
+  - Every `chat.update` sets a new `edited.ts`, even one that only changes files. The `(edited)` badge is a client rendering detail: it shows after a plain-text / `rich_text` body, but not under section blocks, and never on a message with a `bot_id`, so a bot token's edits to its own posts stay unlabeled ([`chat.update`][chat-update], [Modifying messages][modifying-messages]).
   - Image blocks offer no Download on Android, whether they point at a URL or at a Slack file (`slack_file: {id}` or `{url}`).
   - Several attached files show on the phone under an "N attachments" line as one horizontal row you swipe through, in list order. Wide images are about 60% of the screen wide, so one plus the edge of the next is visible; 11 square tiles show about 2.5 at a time. It's not a grid, and there's no "show more" (Ryan's iPhone screenshots, experiments 6–7).
 - **No files on a sender override:** a message posted with `username`, or with only `icon_emoji` / `icon_url`, has subtype `bot_message` (via `chat:write.customize`), and never shows attached files.
@@ -477,3 +477,5 @@ CI on tag `ts-vX.Y.Z` publishes to npm via [OIDC trusted publishing][npm-tp], so
 [npm-tp]: https://docs.npmjs.com/trusted-publishers
 [ts-dist]: https://github.com/Open-Athena/thrds/tree/ts-dist
 [file-replace]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/slack-file-replace.md
+[chat-update]: https://docs.slack.dev/reference/methods/chat.update
+[modifying-messages]: https://docs.slack.dev/messaging/modifying-messages
