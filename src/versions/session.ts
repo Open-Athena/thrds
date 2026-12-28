@@ -133,7 +133,7 @@ function channelLabel(state: State, channel: unknown, threadTs: unknown): unknow
   const names = truthy(state.channel_names) ? state.channel_names : {};
   const name = typeof channel === "string" ? get(names, channel) : null;
   const label = truthy(name) ? `#${str(name)}` : channel;
-  return truthy(threadTs) ? `${str(label)} (reply)` : label;
+  return truthy(threadTs) ? `${str(label)} (reply to ${str(threadTs)})` : label;
 }
 
 /** `_thread_meta(state, slug)`: `[state, target label, {remote: message ids}]`. */

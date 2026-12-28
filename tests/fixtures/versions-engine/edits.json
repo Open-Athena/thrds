@@ -162,7 +162,7 @@
     "message": "state changes",
     "refs": [],
     "kind": "edit",
-    "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events",
+    "summary": "main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events",
     "changes": {
      "messages": [],
      "added": [],
@@ -462,13 +462,13 @@
        "index": 1,
        "file": "01-main.md",
        "state": "posted",
-       "target": "#events (reply)"
+       "target": "#events (reply to 9.0)"
       },
       "after": {
        "index": 1,
        "file": "01-main.md",
        "state": "posted",
-       "target": "#events (reply)"
+       "target": "#events (reply to 9.0)"
       }
      },
      {
@@ -766,13 +766,13 @@
        "index": 1,
        "file": "01-main.md",
        "state": "posted",
-       "target": "#events (reply)"
+       "target": "#events (reply to 9.0)"
       },
       "after": {
        "index": 1,
        "file": "01-main.md",
        "state": "posted",
-       "target": "#events (reply)"
+       "target": "#events (reply to 9.0)"
       }
      },
      {
@@ -2357,7 +2357,7 @@
       "slug": "main",
       "file": "01-main.md",
       "state": "posted",
-      "target": "#events (reply)",
+      "target": "#events (reply to 9.0)",
       "messages": [
        {
         "md": "Kickoff:  the budget nets out a bit higher than last month.",
@@ -2546,7 +2546,7 @@
       "slug": "main",
       "file": "01-main.md",
       "state": "posted",
-      "target": "#events (reply)",
+      "target": "#events (reply to 9.0)",
       "messages": [
        {
         "md": "Kickoff:  the budget nets out a bit higher than last month.",
@@ -3702,13 +3702,13 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        },
        "after": {
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -4024,13 +4024,13 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        },
        "after": {
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -4242,7 +4242,7 @@
         {
          "type": "target",
          "from": null,
-         "to": "#events (reply)"
+         "to": "#events (reply to 9.0)"
         }
        ],
        "messages": [
@@ -4353,7 +4353,7 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -4562,10 +4562,10 @@
       }
      ],
      "emoji": {},
-     "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
+     "summary": "main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
     },
-    "text": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply)\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
-    "full": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four, after the rename\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
+    "text": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
+    "full": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four, after the rename\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
    },
    {
     "a": null,
@@ -4587,7 +4587,7 @@
         {
          "type": "target",
          "from": null,
-         "to": "#events (reply)"
+         "to": "#events (reply to 9.0)"
         }
        ],
        "messages": [
@@ -4698,7 +4698,7 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -4907,10 +4907,10 @@
       }
      ],
      "emoji": {},
-     "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
+     "summary": "main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
     },
-    "text": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply)\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
-    "full": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four, after the rename\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
+    "text": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
+    "full": "4f87b59..d38b5ef  main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events\n\n== main (01-main.md): unchanged\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: unchanged\n   A brand new message.\n\n== items (02-items.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   - four, after the rename\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
    },
    {
     "a": null,
@@ -8151,7 +8151,7 @@
         {
          "type": "target",
          "from": null,
-         "to": "#events (reply)"
+         "to": "#events (reply to 9.0)"
         }
        ],
        "messages": [
@@ -8299,7 +8299,7 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -8634,10 +8634,10 @@
       }
      ],
      "emoji": {},
-     "summary": "all threads: state draft → posted · main: target – → #events (reply), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message"
+     "summary": "all threads: state draft → posted · main: target – → #events (reply to 9.0), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message"
     },
-    "text": "ff57dac..da73993  all threads: state draft → posted · main: target – → #events (reply), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply)\n-- message 1: edited\n   Kickoff:  the budget nets out [-about the same as -]{+a bit higher than +}last month.\n-- message 2: unchanged, moved\n   Third message talks about the schedule and the venue for the event.\n-- message 4: removed\n   [-Fourth.-]\n-- message 4: added\n   {+A brand new message, edited after posting.+}\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-List:-]\n   [-- Budget nets out about the same for the team as the number we agreed on last month.-]\n   [-    - It adds some overhead for us over the quarter.-]\n   [-- two-]\n   [-- three-]\n-- message 1: added\n   {+List:+}\n   {+- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.+}\n   {+- two+}\n   {+- three, now edited+}\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): edited\n   rename: gone → fresh\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-This thread will be removed.-]\n-- message 1: added\n   {+A fresh thread.+}\n-- message 2: added\n   {+With a reply.+}\n",
-    "full": "ff57dac..da73993  all threads: state draft → posted · main: target – → #events (reply), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply)\n-- message 1: edited\n   Kickoff:  the budget nets out [-about the same as -]{+a bit higher than +}last month.\n-- message 2: unchanged, moved\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: removed\n   [-Fourth.-]\n-- message 4: added\n   {+A brand new message, edited after posting.+}\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-List:-]\n   [-- Budget nets out about the same for the team as the number we agreed on last month.-]\n   [-    - It adds some overhead for us over the quarter.-]\n   [-- two-]\n   [-- three-]\n-- message 1: added\n   {+List:+}\n   {+- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.+}\n   {+- two+}\n   {+- three, now edited+}\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): edited\n   rename: gone → fresh\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-This thread will be removed.-]\n-- message 1: added\n   {+A fresh thread.+}\n-- message 2: added\n   {+With a reply.+}\n"
+    "text": "ff57dac..da73993  all threads: state draft → posted · main: target – → #events (reply to 9.0), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 1: edited\n   Kickoff:  the budget nets out [-about the same as -]{+a bit higher than +}last month.\n-- message 2: unchanged, moved\n   Third message talks about the schedule and the venue for the event.\n-- message 4: removed\n   [-Fourth.-]\n-- message 4: added\n   {+A brand new message, edited after posting.+}\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-List:-]\n   [-- Budget nets out about the same for the team as the number we agreed on last month.-]\n   [-    - It adds some overhead for us over the quarter.-]\n   [-- two-]\n   [-- three-]\n-- message 1: added\n   {+List:+}\n   {+- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.+}\n   {+- two+}\n   {+- three, now edited+}\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): edited\n   rename: gone → fresh\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-This thread will be removed.-]\n-- message 1: added\n   {+A fresh thread.+}\n-- message 2: added\n   {+With a reply.+}\n",
+    "full": "ff57dac..da73993  all threads: state draft → posted · main: target – → #events (reply to 9.0), 1 message edited, +1 message, -1 message, 1 message moved · list → items: target – → #events, +1 message, -1 message · gone → fresh: target – → #events, +2 messages, -1 message\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 1: edited\n   Kickoff:  the budget nets out [-about the same as -]{+a bit higher than +}last month.\n-- message 2: unchanged, moved\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: removed\n   [-Fourth.-]\n-- message 4: added\n   {+A brand new message, edited after posting.+}\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-List:-]\n   [-- Budget nets out about the same for the team as the number we agreed on last month.-]\n   [-    - It adds some overhead for us over the quarter.-]\n   [-- two-]\n   [-- three-]\n-- message 1: added\n   {+List:+}\n   {+- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.+}\n   {+- two+}\n   {+- three, now edited+}\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): edited\n   rename: gone → fresh\n   state: draft → posted\n   target: None → #events\n-- message 1: removed\n   [-This thread will be removed.-]\n-- message 1: added\n   {+A fresh thread.+}\n-- message 2: added\n   {+With a reply.+}\n"
    },
    {
     "a": "da7399388bb7279b0e894c8e00c3297fa5c2ba6c",
@@ -8658,7 +8658,7 @@
         },
         {
          "type": "target",
-         "from": "#events (reply)",
+         "from": "#events (reply to 9.0)",
          "to": null
         }
        ],
@@ -8795,7 +8795,7 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        },
        "after": {
         "index": 1,
@@ -9136,10 +9136,10 @@
       }
      ],
      "emoji": {},
-     "summary": "all threads: state posted → draft · main: target #events (reply) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages"
+     "summary": "all threads: state posted → draft · main: target #events (reply to 9.0) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages"
     },
-    "text": "da73993..ff57dac  all threads: state posted → draft · main: target #events (reply) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages\n\n== main (01-main.md): edited\n   state: posted → draft\n   target: #events (reply) → None\n-- message 1: edited\n   Kickoff: the budget nets out [-a bit higher than -]{+about the same as +}last month.\n-- message 2: unchanged, moved\n   Second message, short.\n-- message 4: removed\n   [-A brand new message, edited after posting.-]\n-- message 4: added\n   {+Fourth.+}\n\n== list (02-list.md): edited\n   rename: items → list\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-List:-]\n   [-- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.-]\n   [-- two-]\n   [-- three, now edited-]\n   [-- four, after the rename-]\n-- message 1: added\n   {+List:+}\n   {+- Budget nets out about the same for the team as the number we agreed on last month.+}\n   {+    - It adds some overhead for us over the quarter.+}\n   {+- two+}\n   {+- three+}\n\n== gone (03-gone.md): edited\n   rename: fresh → gone\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-A fresh thread.-]\n-- message 2: removed\n   [-With a reply.-]\n-- message 1: added\n   {+This thread will be removed.+}\n",
-    "full": "da73993..ff57dac  all threads: state posted → draft · main: target #events (reply) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages\n\n== main (01-main.md): edited\n   state: posted → draft\n   target: #events (reply) → None\n-- message 1: edited\n   Kickoff: the budget nets out [-a bit higher than -]{+about the same as +}last month.\n-- message 2: unchanged, moved\n   Second message, short.\n-- message 3: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 4: removed\n   [-A brand new message, edited after posting.-]\n-- message 4: added\n   {+Fourth.+}\n\n== list (02-list.md): edited\n   rename: items → list\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-List:-]\n   [-- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.-]\n   [-- two-]\n   [-- three, now edited-]\n   [-- four, after the rename-]\n-- message 1: added\n   {+List:+}\n   {+- Budget nets out about the same for the team as the number we agreed on last month.+}\n   {+    - It adds some overhead for us over the quarter.+}\n   {+- two+}\n   {+- three+}\n\n== gone (03-gone.md): edited\n   rename: fresh → gone\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-A fresh thread.-]\n-- message 2: removed\n   [-With a reply.-]\n-- message 1: added\n   {+This thread will be removed.+}\n"
+    "text": "da73993..ff57dac  all threads: state posted → draft · main: target #events (reply to 9.0) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages\n\n== main (01-main.md): edited\n   state: posted → draft\n   target: #events (reply to 9.0) → None\n-- message 1: edited\n   Kickoff: the budget nets out [-a bit higher than -]{+about the same as +}last month.\n-- message 2: unchanged, moved\n   Second message, short.\n-- message 4: removed\n   [-A brand new message, edited after posting.-]\n-- message 4: added\n   {+Fourth.+}\n\n== list (02-list.md): edited\n   rename: items → list\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-List:-]\n   [-- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.-]\n   [-- two-]\n   [-- three, now edited-]\n   [-- four, after the rename-]\n-- message 1: added\n   {+List:+}\n   {+- Budget nets out about the same for the team as the number we agreed on last month.+}\n   {+    - It adds some overhead for us over the quarter.+}\n   {+- two+}\n   {+- three+}\n\n== gone (03-gone.md): edited\n   rename: fresh → gone\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-A fresh thread.-]\n-- message 2: removed\n   [-With a reply.-]\n-- message 1: added\n   {+This thread will be removed.+}\n",
+    "full": "da73993..ff57dac  all threads: state posted → draft · main: target #events (reply to 9.0) → –, 1 message edited, +1 message, -1 message, 1 message moved · items → list: target #events → –, +1 message, -1 message · fresh → gone: target #events → –, +1 message, -2 messages\n\n== main (01-main.md): edited\n   state: posted → draft\n   target: #events (reply to 9.0) → None\n-- message 1: edited\n   Kickoff: the budget nets out [-a bit higher than -]{+about the same as +}last month.\n-- message 2: unchanged, moved\n   Second message, short.\n-- message 3: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 4: removed\n   [-A brand new message, edited after posting.-]\n-- message 4: added\n   {+Fourth.+}\n\n== list (02-list.md): edited\n   rename: items → list\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-List:-]\n   [-- Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.-]\n   [-- two-]\n   [-- three, now edited-]\n   [-- four, after the rename-]\n-- message 1: added\n   {+List:+}\n   {+- Budget nets out about the same for the team as the number we agreed on last month.+}\n   {+    - It adds some overhead for us over the quarter.+}\n   {+- two+}\n   {+- three+}\n\n== gone (03-gone.md): edited\n   rename: fresh → gone\n   state: posted → draft\n   target: #events → None\n-- message 1: removed\n   [-A fresh thread.-]\n-- message 2: removed\n   [-With a reply.-]\n-- message 1: added\n   {+This thread will be removed.+}\n"
    },
    {
     "a": "a2e9f0ac19a1a63e98c32ae36ade41f9461dd5c2",
@@ -9161,7 +9161,7 @@
         {
          "type": "target",
          "from": null,
-         "to": "#events (reply)"
+         "to": "#events (reply to 9.0)"
         }
        ],
        "messages": [
@@ -9282,7 +9282,7 @@
         "index": 1,
         "file": "01-main.md",
         "state": "posted",
-        "target": "#events (reply)"
+        "target": "#events (reply to 9.0)"
        }
       },
       {
@@ -9514,10 +9514,10 @@
       }
      ],
      "emoji": {},
-     "summary": "main: state draft → posted, target – → #events (reply), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events"
+     "summary": "main: state draft → posted, target – → #events (reply to 9.0), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events"
     },
-    "text": "a2e9f0a..da73993  main: state draft → posted, target – → #events (reply), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply)\n-- message 4: edited\n   A brand new message{+, edited after posting+}.\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: edited\n   …\n   [-- four-]\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
-    "full": "a2e9f0a..da73993  main: state draft → posted, target – → #events (reply), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: edited\n   A brand new message{+, edited after posting+}.\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: edited\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   [-- four-]\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
+    "text": "a2e9f0a..da73993  main: state draft → posted, target – → #events (reply to 9.0), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 4: edited\n   A brand new message{+, edited after posting+}.\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: edited\n   …\n   [-- four-]\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n",
+    "full": "a2e9f0a..da73993  main: state draft → posted, target – → #events (reply to 9.0), 1 message edited · list → items: state draft → posted, target – → #events, 1 message edited · fresh: state – → posted, target – → #events\n\n== main (01-main.md): edited\n   state: draft → posted\n   target: None → #events (reply to 9.0)\n-- message 1: unchanged\n   Kickoff:  the budget nets out a bit higher than last month.\n-- message 2: unchanged\n   Third message talks about the schedule and the venue for the event.\n-- message 3: unchanged\n   Second message, short.\n-- message 4: edited\n   A brand new message{+, edited after posting+}.\n\n== items (02-items.md): edited\n   rename: list → items\n   state: draft → posted\n   target: None → #events\n-- message 1: edited\n   List:\n   - Budget splits the difference: it costs us a bit more than the number we agreed on, and the team gets a bit less after overhead.\n   - two\n   - three, now edited\n   [-- four-]\n   {+- four, after the rename+}\n\n== fresh (03-fresh.md): unchanged\n   state: None → posted\n   target: None → #events\n-- message 1: unchanged\n   A fresh thread.\n-- message 2: unchanged\n   With a reply.\n"
    }
   ],
   "lines": [
@@ -10866,13 +10866,13 @@
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          },
          "after": {
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          }
         },
         {
@@ -11080,7 +11080,7 @@
           {
            "type": "target",
            "from": null,
-           "to": "#events (reply)"
+           "to": "#events (reply to 9.0)"
           }
          ],
          "messages": [
@@ -11191,7 +11191,7 @@
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          }
         },
         {
@@ -11400,7 +11400,7 @@
         }
        ],
        "emoji": {},
-       "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
+       "summary": "main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
       }
      },
      {
@@ -13126,13 +13126,13 @@
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          },
          "after": {
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          }
         },
         {
@@ -13340,7 +13340,7 @@
           {
            "type": "target",
            "from": null,
-           "to": "#events (reply)"
+           "to": "#events (reply to 9.0)"
           }
          ],
          "messages": [
@@ -13451,7 +13451,7 @@
           "index": 1,
           "file": "01-main.md",
           "state": "posted",
-          "target": "#events (reply)"
+          "target": "#events (reply to 9.0)"
          }
         },
         {
@@ -13660,7 +13660,7 @@
         }
        ],
        "emoji": {},
-       "summary": "main: state draft → posted, target – → #events (reply) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
+       "summary": "main: state draft → posted, target – → #events (reply to 9.0) · items: state – → posted, target – → #events · fresh: state – → posted, target – → #events"
       }
      },
      {

@@ -454,6 +454,18 @@ describe("a revision's changes (the rail's titles)", () => {
     ]);
   });
 
+  it("names the thread a target replies into, so a retarget within one channel reads in the log", () => {
+    const yml = (threadTs: string) =>
+      JSON.stringify({ session_id: "sid", platform: "slack", channel_names: { C0GEN: "general" }, threads: { ask: { state: "draft", remotes: { prod: { channel: "C0GEN", thread_ts: threadTs } } } } }, null, 1) + "\n";
+    const raw = history([
+      { message: "thrds: init ask", files: { "thrds.yml": yml("1.000100"), "01-ask.md": "Hi.\n" } },
+      { message: "thrds: retarget ask", files: { "thrds.yml": yml("2.000100") } },
+    ]);
+    const s = new Session(memorySource(raw));
+    const [b, a] = raw.revisions.map((r) => r.sha);
+    expect(s.diff(a!, b!).summary).toEqual("ask: target #general (reply to 1.000100) → #general (reply to 2.000100)");
+  });
+
   it("renames and reorders are changes; state, target and layout alone are bookkeeping", () => {
     expect(session.timeline().reverse().map((r) => [r.message, r.changes.bookkeeping, r.changes.renamed, r.changes.reordered])).toEqual([
       ["thrds: init demo", false, [], []],
