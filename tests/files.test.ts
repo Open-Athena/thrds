@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { THRDS_HASH, contentKey, msgHash } from "../src/core";
 import { hash53Bytes } from "../src/hash";
@@ -7,15 +9,25 @@ import {
   FileNotProcessedError,
   FileSwapError,
   FilesNotAttachedError,
+  SlackClient,
+  UploadLengthError,
   assertFilesAttachable,
   isProcessed,
   withFiles,
 } from "../src/slack";
 import { memoryStore, tagSlot, upsert, upsertFile, upsertFiles } from "../src/slots";
 import { image, section, versionedUrl } from "../src/mrkdwn";
+import { fakeSlack } from "../src/testing";
 import { fakeChannel, timeoutError } from "./helpers";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
+const streamOf = (chunks: string[]) =>
+  new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const x of chunks) c.enqueue(bytes(x));
+      c.close();
+    },
+  });
 
 describe("upload", () => {
   it("unshared by default: get an upload URL, send the bytes, complete without a channel, wait until processed", async () => {
@@ -34,9 +46,9 @@ describe("upload", () => {
     ]);
   });
 
-  it("shares into a channel (a file message) with a comment, in a thread; strings go as UTF-8", async () => {
+  it("shares into a channel (a file message) with a comment, in a thread, without waiting (no files.info); strings go as UTF-8", async () => {
     const { client, calls, messages } = fakeChannel({ messages: [{ ts: "1.000000", text: "parent" }] });
-    await client.upload("notes.txt", "héllo", { channel: "C1", initialComment: "notes", threadTs: "1.000000", title: "Notes", processed: false });
+    await client.upload("notes.txt", "héllo", { channel: "C1", initialComment: "notes", threadTs: "1.000000", title: "Notes" });
     expect([calls.map((c) => c.bytes?.byteLength ?? c.body), messages]).toEqual([
       [
         { filename: "notes.txt", length: "6" },
@@ -47,6 +59,93 @@ describe("upload", () => {
         { ts: "1.000000", text: "parent" },
         { ts: "101.000000", text: "notes", bot_id: "B_BOT", files: [{ id: "F101", name: "notes.txt" }], thread_ts: "1.000000" },
       ],
+    ]);
+  });
+
+  it("a stream goes out as it's read, with its length as Content-Length", async () => {
+    const { client, calls } = fakeChannel({ messages: [{ ts: "1.000000", text: "post" }] });
+    const id = await client.upload("clip.mp4", { stream: streamOf(["vid", "eo!"]), length: 6 }, { channel: "C1", threadTs: "1.000000" });
+    expect([id, calls]).toEqual([
+      "F101",
+      [
+        { method: "files.getUploadURLExternal", http: "POST", body: { filename: "clip.mp4", length: "6" } },
+        { method: "upload_url", http: "POST", body: { file: "F101" }, bytes: bytes("video!"), length: 6 },
+        { method: "files.completeUploadExternal", http: "POST", body: { files: [{ id: "F101", title: "clip.mp4" }], channel_id: "C1", thread_ts: "1.000000" } },
+      ],
+    ]);
+  });
+
+  it("a stream that yields more or fewer bytes than its length fails the upload, without a retry", async () => {
+    const short = fakeChannel();
+    const e1 = await short.client.upload("a.mp4", { stream: streamOf(["abc"]), length: 6 }).catch((x) => x);
+    const long = fakeChannel();
+    let opened = 0;
+    const e2 = await long.client.upload("a.mp4", { stream: () => (opened++, streamOf(["abcd", "efg"])), length: 6 }).catch((x) => x);
+    const negative = await fakeChannel().client.upload("a.mp4", { stream: streamOf([]), length: -1 }).catch((x) => x);
+    expect([
+      [e1 instanceof UploadLengthError, e1.message, e1.yielded, e1.over],
+      [e2 instanceof UploadLengthError, e2.message, e2.yielded, e2.over, opened],
+      [short.calls.map((c) => c.method), short.files.size],
+      [negative.name, negative.message],
+    ]).toEqual([
+      [true, "upload: the stream yielded 3 bytes, not its length 6", 3, false],
+      [true, "upload: the stream yielded more than 6 bytes", 7, true, 1],
+      [["files.getUploadURLExternal"], 1],
+      ["RangeError", "upload: length -1 isn't a byte count"],
+    ]);
+  });
+
+  it("a failed POST re-sends a stream from a function (a fresh one each time), not a bare stream", async () => {
+    const replies = [{ status: 503, body: "" }];
+    const { client, calls } = fakeChannel({ intercept: ({ method }) => (method === "upload_url" ? replies.shift() : undefined) });
+    let opened = 0;
+    const id = await client.upload("a.png", { stream: () => (opened++, streamOf(["A"])), length: 1 });
+    const bare = fakeChannel({ intercept: ({ method }) => (method === "upload_url" ? { status: 503, body: "" } : undefined) });
+    const e = await bare.client.upload("a.png", { stream: streamOf(["A"]), length: 1 }).catch((x) => x);
+    expect([
+      id,
+      opened,
+      calls.filter((c) => c.method === "upload_url").map((c) => c.bytes),
+      [e.message, bare.calls.filter((c) => c.method === "upload_url").length],
+    ]).toEqual(["F101", 2, [bytes("A"), bytes("A")], ["upload_url: http_503", 1]]);
+  });
+
+  it("over Node's fetch, a stream reaches the upload URL with a Content-Length, not chunked", async () => {
+    const seen: unknown[] = [];
+    const server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        seen.push({ length: req.headers["content-length"], chunked: req.headers["transfer-encoding"] ?? null, body: Buffer.concat(chunks).toString() });
+        res.end("OK - 6");
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const slack = fakeSlack({
+      "files.getUploadURLExternal": { body: { ok: true, file_id: "F1", upload_url: `http://127.0.0.1:${port}/upload` } },
+      "files.completeUploadExternal": { body: { ok: true, files: [{ id: "F1" }] } },
+    });
+    const fetchImpl = ((input: string | URL | Request, init?: RequestInit) =>
+      String(input).startsWith("https://slack.com/") ? slack.fetch(input, init) : fetch(input, init)) as typeof fetch;
+    try {
+      await new SlackClient({ token: "xoxb-t", channel: "C1", fetch: fetchImpl }).upload("clip.mp4", { stream: streamOf(["vid", "eo!"]), length: 6 }, { channel: "C1" });
+    } finally {
+      server.close();
+    }
+    expect(seen).toEqual([{ length: "6", chunked: null, body: "video!" }]);
+  });
+
+  it("waiting for processing without files:read says so, and deletes the unshared upload", async () => {
+    const { client, calls, files } = fakeChannel({
+      intercept: ({ method }) => (method === "files.info" ? { body: { ok: false, error: "missing_scope", needed: "files:read" } } : undefined),
+    });
+    const e = await client.upload("a.png", bytes("A")).catch((x) => x);
+    expect([e.message, e.cause.code, calls.map((c) => c.method), files.size]).toEqual([
+      "upload: waiting for Slack to process F101 (files.info) needs files:read on this token; add the scope, or pass { processed: false } (deleted the upload)",
+      "missing_scope",
+      ["files.getUploadURLExternal", "upload_url", "files.completeUploadExternal", "files.info", "files.delete"],
+      0,
     ]);
   });
 

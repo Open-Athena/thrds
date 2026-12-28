@@ -13,6 +13,8 @@ export interface Call {
   body: Record<string, unknown>;
   /** The bytes of a file upload (a POST to an upload URL, whose method is `upload_url`). */
   bytes?: Uint8Array;
+  /** A `Content-Length` the caller set (a streamed upload's), when it did. */
+  length?: number;
 }
 
 export interface Reply {
@@ -44,6 +46,9 @@ export function fakeSlack(routes: Record<string, Route>): { fetch: typeof fetch;
         : Object.fromEntries(url.searchParams);
     const call: Call = { method, http, body };
     if (init.body instanceof Uint8Array) call.bytes = init.body;
+    else if (init.body instanceof ReadableStream) call.bytes = new Uint8Array(await new Response(init.body).arrayBuffer());
+    const length = new Headers(init.headers).get("Content-Length");
+    if (length !== null) call.length = Number(length);
     calls.push(call);
     const route = routes[method];
     if (route === undefined) throw new Error(`unexpected Slack method: ${method}`);

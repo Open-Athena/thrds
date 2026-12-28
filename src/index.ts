@@ -43,6 +43,8 @@ export type {
   SectionBlock,
   SlackUser,
   UploadData,
+  UploadLengthError,
+  UploadStream,
   UploadOptions,
 } from "./slack";
 export {
@@ -72,6 +74,7 @@ export {
   attachedFiles,
   swapFiles,
   withFiles,
+  isUploadStream,
   toBytes,
   webClientTransport,
 } from "./slack";

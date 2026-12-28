@@ -142,17 +142,25 @@ No orphaned files:
   The reply is an ordinary app message, so attaching by edit works there (experiment `4 vii`). `replaceFiles` reads the reply's current files back by its ts: `conversations.replies` with a reply's ts returns that reply, not the thread's parent. disky's fleet card has swapped four files on a thread reply this way every hour since 2026-11-20.
 
 The pieces:
-- **`upload(name, bytes | string | Blob, opts)`** returns a file id.
+- **`upload(name, bytes | string | Blob | { stream, length }, opts)`** returns a file id.
   - It's unshared unless `opts.channel` is given (with `initialComment` / `threadTs`); sharing posts a file message.
-  - It waits until Slack has processed the file (`isProcessed`: a `mimetype`, and `thumb_*` for an image). It polls `files.info` every 0.5 s for up to 30 s; `processed: { timeoutMs, intervalMs }` changes that, and `processed: false` skips it.
+  - An unshared upload waits until Slack has processed the file (`isProcessed`: a `mimetype`, and `thumb_*` for an image), since an image block or `Msg.files` needs that. It polls `files.info` (`files:read`) every 0.5 s for up to 30 s; `processed: { timeoutMs, intervalMs }` changes that, and `processed: false` skips it. A shared upload doesn't wait unless you pass `processed`: Slack's own file message shows the file once it's ready. Without `files:read`, the wait fails at once with an error naming the scope.
   - The bytes POST is retried like other calls (429 / 5xx / timeout / dropped connection, up to `retries`). That's safe because nothing exists until `completeUploadExternal`.
+  - **Streaming:** bytes, strings and Blobs are held in memory. `{ stream, length }` (`UploadStream`) sends a `ReadableStream` as it's read, for a file too big to buffer (a Worker has 128 MB), e.g. a video download's `response.body` with its `Content-Length`. Slack takes the length up front, and the bytes go out with that `Content-Length` (Workers' `FixedLengthStream`; elsewhere the header and `duplex: "half"`). A stream yielding a different count throws `UploadLengthError`. A stream reads once, so a failed POST isn't retried unless `stream` is a function returning a fresh one:
+
+    ```ts
+    const res = await fetch(videoUrl);
+    const length = Number(res.headers.get("Content-Length"));
+    await slack.upload("clip.mp4", { stream: res.body!, length }, { channel, threadTs });
+    // To keep retries: { stream: () => fetch(videoUrl).then((r) => r.body!), length }
+    ```
 - **`Msg.files`**: file ids attached below the message, sent as `chat.update` `file_ids`.
   - On an edit they replace the message's files. Omitting `files` leaves them as they were; `[]` detaches them. A detached file still exists until `deleteFile`.
   - `chat.postMessage` takes no `file_ids`, so `post` with files posts first, then attaches by edit. If that edit fails, it throws `FilesNotAttachedError` (`ts`). The message is stamped without the files, so `sync` / `upsert` attach them on their next run.
   - Files count toward the content hash.
 - **`deleteFile(id)`**: a file that's already gone is fine. Also `fileInfo(id)`, and `swapFiles(client, previous, desired, write)` for your own write step (`attachedFiles(message)` and `withFiles(msg, ids, hashes)` help with it).
 - **`image(url | { slackFile } | { slackFileUrl }, alt, title?)`** builds an image block. `versionedUrl(url, version)` sets `?v=`; use a content hash or timestamp. A signed URL that changes per version works the same way.
-- **Scopes:** `files:write`, `files:read` (the processing wait, `fileInfo`), and a history scope for `replaceFile` without `previous`.
+- **Scopes:** `files:write`; `files:read` for the processing wait (unshared uploads, or `processed: true`) and `fileInfo`; and a history scope for `replaceFile` without `previous`.
 
 What Slack does (tested by disky in a DM, 2026-11; [spec][file-replace]):
 - **Processing:** `files.info` shows `mimetype: ""` until Slack has processed an upload.
