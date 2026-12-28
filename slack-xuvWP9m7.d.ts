@@ -292,7 +292,11 @@ declare class FileNotProcessedError extends Error {
     readonly fileId: string;
     readonly waitedMs: number;
     readonly deleted: boolean;
-    constructor(fileId: string, waitedMs: number, deleted: boolean);
+    /** How many uploads `deleted` covers: this one and those uploaded with it (`uploadFiles`). */
+    readonly uploads: number;
+    constructor(fileId: string, waitedMs: number, deleted: boolean, 
+    /** How many uploads `deleted` covers: this one and those uploaded with it (`uploadFiles`). */
+    uploads?: number);
 }
 /**
  * Attaching newly uploaded files failed (`cause`). If Slack definitely refused the write, this run's uploads were
@@ -421,6 +425,19 @@ interface UploadOptions {
         timeoutMs?: number;
         intervalMs?: number;
     };
+}
+/** One of `uploadFiles`' files: its name and bytes (held in memory, unless an `UploadStream`), with its own title and alt text. */
+interface UploadFile {
+    name: string;
+    data: UploadData | UploadStream;
+    /** Default: the file name. */
+    title?: string;
+    altText?: string;
+}
+/** `uploadFiles`' options: `UploadOptions` for all the files at once, and how many to send at a time. */
+interface UploadFilesOptions extends Omit<UploadOptions, "title" | "altText"> {
+    /** How many files' bytes go out at a time. Default 1. */
+    concurrency?: number;
 }
 interface SlackPostOptions {
     threadId?: string;
@@ -591,9 +608,18 @@ declare class SlackClient implements ThreadClient {
     /**
      * Upload a file (`files.getUploadURLExternal`, the bytes, `files.completeUploadExternal`); returns its id. Unshared
      * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block. `data`
-     * is held in memory, unless it's an `UploadStream`.
+     * is held in memory, unless it's an `UploadStream`. `uploadFiles` uploads several at once.
      */
     upload(name: string, data: UploadData | UploadStream, options?: UploadOptions): Promise<string>;
+    /**
+     * Upload several files and complete them together (one `files.completeUploadExternal`); returns their ids, in order.
+     * With `channel`, Slack shares them as one file message, with `initialComment` as its text (in `threadTs`'s thread,
+     * if given): an album of photos is one message, not one per photo. Each file's bytes go out as `upload` sends them
+     * (`concurrency` at a time). If one fails, the call throws before completing any: Slack discards uploads that are
+     * never completed. `processed` waits for all of them; one that isn't processed in time fails the call, and unshared
+     * uploads are all deleted.
+     */
+    uploadFiles(files: readonly UploadFile[], options?: UploadFilesOptions): Promise<string[]>;
     /**
      * POST an upload's bytes to its `upload_url`, retrying (like `slackCall`, up to `retries`, exponential from 1 s, or
      * `Retry-After`) on a 429, a 5xx, a timeout or a dropped connection. That's safe: until `completeUploadExternal`,
@@ -712,4 +738,4 @@ declare class SlackClient implements ThreadClient {
     }): Promise<LinkedSyncResult>;
 }
 
-export { definitelyNotAttached as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type Encoding as E, FILE_HASHES as F, type SlackUser as G, type TransportOptions as H, USER_TTL_MS as I, type UploadData as J, UploadLengthError as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, type UploadOptions as O, type UploadStream as P, assertFilesAttachable as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, attachedFiles as V, buildDetailMessages as W, buildSummaryMessages as X, codePoints as Y, collect as Z, defaultBullet as _, type Auth as a, encodingOf as a0, fallbackText as a1, isProcessed as a2, isUploadStream as a3, paginate as a4, sectionBlocks as a5, senderOverrides as a6, slackApi as a7, slackCall as a8, splitBody as a9, storedBytes as aa, swapFiles as ab, toBytes as ac, utf8Bytes as ad, webClientTransport as ae, withFiles as af, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };
+export { collect as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type Encoding as E, FILE_HASHES as F, type SlackUser as G, type TransportOptions as H, USER_TTL_MS as I, type UploadData as J, type UploadFile as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, type UploadFilesOptions as O, UploadLengthError as P, type UploadOptions as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, type UploadStream as V, assertFilesAttachable as W, attachedFiles as X, buildDetailMessages as Y, buildSummaryMessages as Z, codePoints as _, type Auth as a, defaultBullet as a0, definitelyNotAttached as a1, encodingOf as a2, fallbackText as a3, isProcessed as a4, isUploadStream as a5, paginate as a6, sectionBlocks as a7, senderOverrides as a8, slackApi as a9, slackCall as aa, splitBody as ab, storedBytes as ac, swapFiles as ad, toBytes as ae, utf8Bytes as af, webClientTransport as ag, withFiles as ah, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };

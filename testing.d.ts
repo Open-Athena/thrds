@@ -1,4 +1,4 @@
-import { u as SlackClientOptions, t as SlackClient } from './slack-gT9bfVxx.js';
+import { u as SlackClientOptions, t as SlackClient } from './slack-xuvWP9m7.js';
 import './core-BNb_OG-w.js';
 
 /**

@@ -719,16 +719,19 @@ function senderOverrides(msg, client) {
   };
 }
 var FileNotProcessedError = class extends Error {
-  constructor(fileId, waitedMs, deleted) {
-    super(`Slack hadn't processed file ${fileId} after ${waitedMs / 1e3} s${deleted ? " (deleted it)" : ""}`);
+  constructor(fileId, waitedMs, deleted, uploads = 1) {
+    const which = uploads === 1 ? "it" : `all ${uploads} uploads`;
+    super(`Slack hadn't processed file ${fileId} after ${waitedMs / 1e3} s${deleted ? ` (deleted ${which})` : ""}`);
     this.fileId = fileId;
     this.waitedMs = waitedMs;
     this.deleted = deleted;
+    this.uploads = uploads;
     this.name = "FileNotProcessedError";
   }
   fileId;
   waitedMs;
   deleted;
+  uploads;
 };
 var FileSwapError = class extends Error {
   constructor(fileIds, deleted, options) {
@@ -801,6 +804,22 @@ function definitelyNotAttached(e) {
   if (e instanceof FilesNotAttachedError) return definitelyNotAttached(e.cause);
   return false;
 }
+async function pool(items, concurrency, run) {
+  const failures = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length && failures.length === 0) {
+      const i = next++;
+      try {
+        await run(items[i], i);
+      } catch (e) {
+        failures.push(e);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, worker));
+  return failures;
+}
 async function swapFiles(client, previous, desired, write, options = {}) {
   const unused = [...previous];
   const fileIds = desired.map(({ hash }) => {
@@ -809,21 +828,11 @@ async function swapFiles(client, previous, desired, write, options = {}) {
   });
   const todo = desired.flatMap((d, i) => fileIds[i] === void 0 ? [i] : []);
   const uploaded = [];
-  const failures = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < todo.length && failures.length === 0) {
-      const i = todo[next++];
-      try {
-        const id = await desired[i].upload();
-        fileIds[i] = id;
-        uploaded.push(id);
-      } catch (e) {
-        failures.push(e);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(options.concurrency ?? 1, todo.length)) }, worker));
+  const failures = await pool(todo, options.concurrency ?? 1, async (i) => {
+    const id = await desired[i].upload();
+    fileIds[i] = id;
+    uploaded.push(id);
+  });
   const cleanUp = async () => {
     let all = true;
     for (const id of uploaded) {
@@ -1190,18 +1199,36 @@ var SlackClient = class _SlackClient {
   /**
    * Upload a file (`files.getUploadURLExternal`, the bytes, `files.completeUploadExternal`); returns its id. Unshared
    * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block. `data`
-   * is held in memory, unless it's an `UploadStream`.
+   * is held in memory, unless it's an `UploadStream`. `uploadFiles` uploads several at once.
    */
   async upload(name, data, options = {}) {
-    const body = isUploadStream(data) ? data : await toBytes(data);
-    const length = body instanceof Uint8Array ? body.byteLength : body.length;
-    if (!Number.isSafeInteger(length) || length < 0) throw new RangeError(`upload: length ${length} isn't a byte count`);
-    const request = { filename: name, length };
-    if (options.altText !== void 0) request["alt_txt"] = options.altText;
-    const target = await this.api("files.getUploadURLExternal", request);
-    const id = target["file_id"];
-    await this.sendUpload(target["upload_url"], body);
-    const done = { files: [{ id, title: options.title ?? name }] };
+    const { title, altText, ...shared } = options;
+    const [id] = await this.uploadFiles([{ name, data, title, altText }], shared);
+    return id;
+  }
+  /**
+   * Upload several files and complete them together (one `files.completeUploadExternal`); returns their ids, in order.
+   * With `channel`, Slack shares them as one file message, with `initialComment` as its text (in `threadTs`'s thread,
+   * if given): an album of photos is one message, not one per photo. Each file's bytes go out as `upload` sends them
+   * (`concurrency` at a time). If one fails, the call throws before completing any: Slack discards uploads that are
+   * never completed. `processed` waits for all of them; one that isn't processed in time fails the call, and unshared
+   * uploads are all deleted.
+   */
+  async uploadFiles(files, options = {}) {
+    if (files.length === 0) throw new RangeError("uploadFiles: no files");
+    const ids = [];
+    const failures = await pool(files, options.concurrency ?? 1, async ({ name, data, altText }, i) => {
+      const body = isUploadStream(data) ? data : await toBytes(data);
+      const length = body instanceof Uint8Array ? body.byteLength : body.length;
+      if (!Number.isSafeInteger(length) || length < 0) throw new RangeError(`upload: length ${length} isn't a byte count`);
+      const request = { filename: name, length };
+      if (altText !== void 0) request["alt_txt"] = altText;
+      const target = await this.api("files.getUploadURLExternal", request);
+      await this.sendUpload(target["upload_url"], body);
+      ids[i] = target["file_id"];
+    });
+    if (failures.length > 0) throw failures[0];
+    const done = { files: files.map(({ name, title }, i) => ({ id: ids[i], title: title ?? name })) };
     if (options.channel !== void 0) {
       done["channel_id"] = options.channel;
       if (options.initialComment !== void 0) done["initial_comment"] = options.initialComment;
@@ -1214,34 +1241,44 @@ var SlackClient = class _SlackClient {
       const start = this.now();
       const discard = async () => {
         if (options.channel !== void 0) return false;
-        try {
-          await this.deleteFile(id);
-          return true;
-        } catch {
-          return false;
+        let all = true;
+        for (const id of ids) {
+          try {
+            await this.deleteFile(id);
+          } catch {
+            all = false;
+          }
         }
+        return all;
       };
+      const them = ids.length === 1 ? "the upload" : "the uploads";
+      let pending = [...ids];
       const maxPolls = Math.floor(limit / intervalMs) + 1;
       for (let poll = 1; ; poll++) {
-        let info;
-        try {
-          info = await this.fileInfo(id);
-        } catch (e) {
-          if (!(e instanceof SlackApiError && e.code === "missing_scope")) throw e;
-          const deleted = await discard();
-          throw new Error(
-            `upload: waiting for Slack to process ${id} (files.info) needs files:read on this token; add the scope, or pass { processed: false }${deleted ? " (deleted the upload)" : ""}`,
-            { cause: e }
-          );
+        const still = [];
+        for (const id of pending) {
+          let info;
+          try {
+            info = await this.fileInfo(id);
+          } catch (e) {
+            if (!(e instanceof SlackApiError && e.code === "missing_scope")) throw e;
+            const deleted = await discard();
+            throw new Error(
+              `upload: waiting for Slack to process ${id} (files.info) needs files:read on this token; add the scope, or pass { processed: false }${deleted ? ` (deleted ${them})` : ""}`,
+              { cause: e }
+            );
+          }
+          if (!isProcessed(info)) still.push(id);
         }
-        if (isProcessed(info)) break;
+        pending = still;
+        if (pending.length === 0) break;
         if (poll >= maxPolls || this.now() - start + intervalMs > limit) {
-          throw new FileNotProcessedError(id, this.now() - start, await discard());
+          throw new FileNotProcessedError(pending[0], this.now() - start, await discard(), ids.length);
         }
         await (this.options.sleep ?? sleep)(intervalMs);
       }
     }
-    return id;
+    return ids;
   }
   /**
    * POST an upload's bytes to its `upload_url`, retrying (like `slackCall`, up to `retries`, exponential from 1 s, or
@@ -1718,4 +1755,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-UYSNEOLW.js.map
+//# sourceMappingURL=chunk-PNFGDV53.js.map
