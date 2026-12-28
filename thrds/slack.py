@@ -1116,9 +1116,12 @@ class SlackClient:
         ``[x.io](http://x.io)``, or a pulled ``![:org:](emoji-org.png)``, would otherwise never match read-back, and be
         re-edited every sync. A body with
         a list (`rich_lists`) is the round trip through its blocks: prose through `thrds.richblocks.canonical`, tables
-        through `thrds.tableblock.canonical_table`. Identity for a raw client, which lifts no tables or lists."""
+        through `thrds.tableblock.canonical_table`. A raw client's content is wire mrkdwn, sent verbatim, and reads back
+        as Markdown all the same: its canonical is `_message_markdown` of what `post` sends, so ``*x*``, ``<url|t>``
+        and ``&gt;`` match their read-back instead of re-editing every unchanged message on every sync."""
         if self.raw:
-            return content
+            payload = self.message_payload(content)
+            return self._message_markdown({"text": payload["text"], "blocks": payload.get("blocks")}, self.table_wrap)
         body, _ = split_trailing_images(content)
         segments = split_tables(body)
         if self._rich(segments):

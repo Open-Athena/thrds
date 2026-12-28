@@ -45,3 +45,12 @@ PYTHONPATH=$PWD/tmp/thrds-new:$PWD <nj-crashes>/.venv/bin/python -c "from njsp.c
 `-n` makes no Slack writes (it still reads the channel, `SLACK_CHANNEL_ID` from `<nj-crashes>/.envrc`). The "7 days ago" window moves, so the crash set will drift; to pin it, pass ACCIDs instead of `-r`: `slack sync -n -l tmp/crash-log.parquet 14425 14780 14818 14977 14978 14979`.
 
 When a fixed thrds is on a branch, tell the crashes session (name `crashes`, or whichever session lists `<nj-crashes>`) the SHA. It will re-run both dry runs and land the bump once the new one plans no edits.
+
+## Resolution
+
+Two causes, one on each side:
+
+1. **nj-crashes hands wire mrkdwn to a Markdown client.** `41ca769` had no Markdown conversion: it sent text verbatim and read it back verbatim. A client now converts Markdown to mrkdwn unless it's `raw` (`specs/done/raw-mrkdwn-passthrough.md`), so `*Mon Dec 21 …*` is Markdown italic. Carried out, these edits would have sent `_Mon Dec 21 …_`, turning every bold header italic, not just marking it "(edited)". nj-crashes should construct its client with `raw=True`.
+2. **A raw client never matched its own messages (thrds).** Read-back is Markdown for every client (`_message_markdown`), but a raw client's `canonical` was the identity, so its wire `*x*`, `<url|t>` and `&gt;` never equaled their read-back `**x**`, `[t](url)` and `>`. With `raw=True` alone, the dry run still planned the same 10 edits. A raw client's `canonical` is now `_message_markdown` of what `post` sends (`tests/test_raw_passthrough.py::test_sync_raw_skips_its_own_unchanged_messages`, with a fake that stores text HTML-escaped, as Slack does).
+
+With both (thrds' fix, and `raw=True` patched in), the pinned dry run over the 6 crashes plans 13 skips and no edits, as `41ca769` did. The TS client reads `text` back verbatim, so it has no such mismatch.

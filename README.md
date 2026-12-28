@@ -564,6 +564,7 @@ class Action:
 
 What changed for code pinned to a spring-2026 commit (`runsascoded/thrds@…`), found moving [hudcostreets/path] and [hudcostreets/nj-crashes] forward:
 - **Install from `Open-Athena/thrds`:** `thrds @ git+https://github.com/Open-Athena/thrds@<sha>`.
+- **Text already in Slack mrkdwn** (`*bold*`, `<url|text>`, `&gt;`): construct the client with `raw=True`. Early builds sent text verbatim; the default now reads it as Markdown, so `*bold*` would go out italic (`_bold_`) and `sync` would re-edit every such message.
 - **Thread content reads back as Markdown:** `[text](url)`, `&` and emoji characters, not raw mrkdwn (`<url|text>`, `&amp;`, `:thread:`). Code that finds its own earlier message by its text should match the Markdown form. What goes out is unchanged.
 - **Fakes of `ThreadClient`** (`thrds/protocol.py`) need the keyword arguments `sync` now passes, e.g. `images=` on `post` / `edit`.
 

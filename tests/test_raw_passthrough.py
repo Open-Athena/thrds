@@ -9,6 +9,9 @@ single-``*`` ``*173*`` becomes ``_173_`` because mrkdwn bold reads as md italic.
 """
 from __future__ import annotations
 
+import re
+
+from thrds.core import ActionType, Thread
 from thrds.slack import SlackClient
 
 
@@ -156,3 +159,76 @@ def test_raw_over_the_limit_goes_out_as_sections():
         {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '\n'.join(rows[:41])}},
         {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '\n'.join(rows[41:])}},
     ])
+
+
+# --- `sync` on a raw client skips its own unchanged messages (`specs/done/crashes-sync-spurious-edits.md`) ---
+
+_SLACK_SYNTAX = re.compile(r'<(?:https?://|mailto:|[@#!])[^<>]*>')
+
+
+def _as_slack_stores(text: str) -> str:
+    """``text`` as Slack stores it: ``&``, ``<`` and ``>`` HTML-escaped, except in its own ``<…>`` link and mention
+    syntax and in entities already escaped."""
+    def escape(s: str) -> str:
+        return re.sub(r'&(?!(?:amp|lt|gt);)', '&amp;', s).replace('<', '&lt;').replace('>', '&gt;')
+    out, end = [], 0
+    for m in _SLACK_SYNTAX.finditer(text):
+        out += [escape(text[end:m.start()]), m.group()]
+        end = m.end()
+    return ''.join(out + [escape(text[end:])])
+
+
+class _StoringSlackClient(_FakeSlackClient):
+    """Keeps what it posts, as Slack stores it, and reads a thread back."""
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._bot_ids = ('U_BOT', None)
+        self.messages: dict[str, dict] = {}
+
+    def _request(self, endpoint, data=None, method='POST'):
+        if endpoint == 'chat.postMessage':
+            self.calls.append((endpoint, data))
+            ts = f'1.{len(self.messages) + 1:06d}'
+            self.messages[ts] = {'ts': ts, 'user': 'U_BOT', 'text': _as_slack_stores(data['text']), 'thread_ts': data.get('thread_ts', ts)}
+            return {'ts': ts, 'channel': 'C_TARGET'}
+        if endpoint == 'chat.update':
+            self.messages[data['ts']]['text'] = _as_slack_stores(data['text'])
+        if endpoint == 'conversations.replies':
+            return {'messages': [m for m in self.messages.values() if m['thread_ts'] == data['ts']]}
+        return super()._request(endpoint, data, method)
+
+
+# nj-crashes' daily: wire mrkdwn (bold, links), a quote already escaped (`&gt;`), one not (`>`), and a bare `&`.
+CRASH = [
+    '*Mon Dec 21 2026 3:02AM (<https://ex.com/c/14979|14979>)*: <https://ex.com/p|Pennsauken Twsp> (<https://ex.com/cc|Camden County>): 1 pedestrian deceased',
+    'Previous versions:',
+    'Updated (20261222):\n&gt; *Sat Feb 21 2026 2:17AM (<https://ex.com/c/14425|14425>)*: <https://ex.com/w|Westampton Twsp> & Lumberton',
+    'Added (20260223):\n> _Sat Feb 21 2026_: 1 driver injured',
+]
+
+
+def test_sync_raw_skips_its_own_unchanged_messages():
+    """A raw body reads back as Markdown (`_message_markdown`), so `canonical` compares in that form: re-syncing the
+    same wire mrkdwn plans no edits, and a real change edits only its message, verbatim."""
+    client = _StoringSlackClient(raw=True)
+    first = client.sync(Thread(messages=CRASH), pace=0)
+    assert [a.type for a in first.actions] == [ActionType.POST] * 4
+    op = first.message_ids[0]
+    assert [m.content for m in client.list_messages(op)] == [client.canonical(c) for c in CRASH] == [
+        '**Mon Dec 21 2026 3:02AM ([14979](https://ex.com/c/14979))**: [Pennsauken Twsp](https://ex.com/p) ([Camden County](https://ex.com/cc)): 1 pedestrian deceased',
+        'Previous versions:',
+        'Updated (20261222):\n> **Sat Feb 21 2026 2:17AM ([14425](https://ex.com/c/14425))**: [Westampton Twsp](https://ex.com/w) & Lumberton',
+        'Added (20260223):\n> *Sat Feb 21 2026*: 1 driver injured',
+    ]
+    again = client.sync(Thread(messages=CRASH), thread_ts=op, pace=0)
+    assert [a.type for a in again.actions] == [ActionType.SKIP] * 4
+    changed = [*CRASH[:3], CRASH[3].replace('injured', 'deceased')]
+    edit = client.sync(Thread(messages=changed), thread_ts=op, pace=0)
+    assert [a.type for a in edit.actions] == [ActionType.SKIP] * 3 + [ActionType.EDIT]
+    assert client.calls[-1] == ('chat.update', {
+        'channel': 'C_TARGET',
+        'ts': '1.000004',
+        'text': changed[3],
+        'unfurl_links': False,
+        'unfurl_media': False,
+    })

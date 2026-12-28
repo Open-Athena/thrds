@@ -285,7 +285,8 @@ def test_canonical():
     client = _FakeSlackClient()
     assert client.canonical(PADDED) == CANONICAL
     assert client.canonical(f'{PADDED}\n\n![card]({CARD})') == f'{CANONICAL}\n\n![card]({CARD})'
-    assert _FakeSlackClient(raw=True).canonical(PADDED) == PADDED
+    # Raw lifts no table: its text reads back as sent, but for the emoji Slack decodes.
+    assert _FakeSlackClient(raw=True).canonical(PADDED) == PADDED.replace(':tada:', '🎉')
 
 
 def test_canonical_links():
