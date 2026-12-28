@@ -296,8 +296,11 @@ export class FileNotProcessedError extends Error {
     public readonly fileId: string,
     public readonly waitedMs: number,
     public readonly deleted: boolean,
+    /** How many uploads `deleted` covers: this one and those uploaded with it (`uploadFiles`). */
+    public readonly uploads = 1,
   ) {
-    super(`Slack hadn't processed file ${fileId} after ${waitedMs / 1000} s${deleted ? " (deleted it)" : ""}`);
+    const which = uploads === 1 ? "it" : `all ${uploads} uploads`;
+    super(`Slack hadn't processed file ${fileId} after ${waitedMs / 1000} s${deleted ? ` (deleted ${which})` : ""}`);
     this.name = "FileNotProcessedError";
   }
 }
@@ -446,6 +449,27 @@ export function definitelyNotAttached(e: unknown): boolean {
 }
 
 /**
+ * Run `run` on each of `items`, `concurrency` at a time (at least 1). After a failure no more start; those running
+ * finish. Returns the failures (empty when all succeeded).
+ */
+async function pool<T>(items: readonly T[], concurrency: number, run: (item: T, i: number) => Promise<void>): Promise<unknown[]> {
+  const failures: unknown[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length && failures.length === 0) {
+      const i = next++;
+      try {
+        await run(items[i]!, i);
+      } catch (e) {
+        failures.push(e);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, worker));
+  return failures;
+}
+
+/**
  * Attach `desired` files in place of `previous` ones:
  * 1. Each desired file reuses a previous file with the same content hash (each reused once), so unchanged or reordered
  *    files aren't re-uploaded. The rest are uploaded (`concurrency` at a time, default 1); if an upload fails, this run's
@@ -470,21 +494,11 @@ export async function swapFiles<T>(
   });
   const todo = desired.flatMap((d, i) => (fileIds[i] === undefined ? [i] : []));
   const uploaded: string[] = [];
-  const failures: unknown[] = [];
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < todo.length && failures.length === 0) {
-      const i = todo[next++]!;
-      try {
-        const id = await desired[i]!.upload();
-        fileIds[i] = id;
-        uploaded.push(id);
-      } catch (e) {
-        failures.push(e);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(options.concurrency ?? 1, todo.length)) }, worker));
+  const failures = await pool(todo, options.concurrency ?? 1, async (i) => {
+    const id = await desired[i]!.upload();
+    fileIds[i] = id;
+    uploaded.push(id);
+  });
   const cleanUp = async (): Promise<boolean> => {
     let all = true;
     for (const id of uploaded) {
@@ -565,6 +579,21 @@ export interface UploadOptions {
    * so (and deleting an unshared file).
    */
   processed?: boolean | { timeoutMs?: number; intervalMs?: number };
+}
+
+/** One of `uploadFiles`' files: its name and bytes (held in memory, unless an `UploadStream`), with its own title and alt text. */
+export interface UploadFile {
+  name: string;
+  data: UploadData | UploadStream;
+  /** Default: the file name. */
+  title?: string;
+  altText?: string;
+}
+
+/** `uploadFiles`' options: `UploadOptions` for all the files at once, and how many to send at a time. */
+export interface UploadFilesOptions extends Omit<UploadOptions, "title" | "altText"> {
+  /** How many files' bytes go out at a time. Default 1. */
+  concurrency?: number;
 }
 
 export interface SlackPostOptions {
@@ -1020,18 +1049,37 @@ export class SlackClient implements ThreadClient {
   /**
    * Upload a file (`files.getUploadURLExternal`, the bytes, `files.completeUploadExternal`); returns its id. Unshared
    * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block. `data`
-   * is held in memory, unless it's an `UploadStream`.
+   * is held in memory, unless it's an `UploadStream`. `uploadFiles` uploads several at once.
    */
   async upload(name: string, data: UploadData | UploadStream, options: UploadOptions = {}): Promise<string> {
-    const body = isUploadStream(data) ? data : await toBytes(data);
-    const length = body instanceof Uint8Array ? body.byteLength : body.length;
-    if (!Number.isSafeInteger(length) || length < 0) throw new RangeError(`upload: length ${length} isn't a byte count`);
-    const request: Record<string, unknown> = { filename: name, length };
-    if (options.altText !== undefined) request["alt_txt"] = options.altText;
-    const target = await this.api("files.getUploadURLExternal", request);
-    const id = target["file_id"] as string;
-    await this.sendUpload(target["upload_url"] as string, body);
-    const done: Record<string, unknown> = { files: [{ id, title: options.title ?? name }] };
+    const { title, altText, ...shared } = options;
+    const [id] = await this.uploadFiles([{ name, data, title, altText }], shared);
+    return id!;
+  }
+
+  /**
+   * Upload several files and complete them together (one `files.completeUploadExternal`); returns their ids, in order.
+   * With `channel`, Slack shares them as one file message, with `initialComment` as its text (in `threadTs`'s thread,
+   * if given): an album of photos is one message, not one per photo. Each file's bytes go out as `upload` sends them
+   * (`concurrency` at a time). If one fails, the call throws before completing any: Slack discards uploads that are
+   * never completed. `processed` waits for all of them; one that isn't processed in time fails the call, and unshared
+   * uploads are all deleted.
+   */
+  async uploadFiles(files: readonly UploadFile[], options: UploadFilesOptions = {}): Promise<string[]> {
+    if (files.length === 0) throw new RangeError("uploadFiles: no files");
+    const ids: string[] = [];
+    const failures = await pool(files, options.concurrency ?? 1, async ({ name, data, altText }, i) => {
+      const body = isUploadStream(data) ? data : await toBytes(data);
+      const length = body instanceof Uint8Array ? body.byteLength : body.length;
+      if (!Number.isSafeInteger(length) || length < 0) throw new RangeError(`upload: length ${length} isn't a byte count`);
+      const request: Record<string, unknown> = { filename: name, length };
+      if (altText !== undefined) request["alt_txt"] = altText;
+      const target = await this.api("files.getUploadURLExternal", request);
+      await this.sendUpload(target["upload_url"] as string, body);
+      ids[i] = target["file_id"] as string;
+    });
+    if (failures.length > 0) throw failures[0];
+    const done: Record<string, unknown> = { files: files.map(({ name, title }, i) => ({ id: ids[i], title: title ?? name })) };
     if (options.channel !== undefined) {
       done["channel_id"] = options.channel;
       if (options.initialComment !== undefined) done["initial_comment"] = options.initialComment;
@@ -1042,39 +1090,49 @@ export class SlackClient implements ThreadClient {
     if (processed) {
       const { timeoutMs: limit = 30_000, intervalMs = 500 } = processed === true ? {} : processed;
       const start = this.now();
-      // An unshared upload nothing can use is deleted; whether that worked is reported.
+      // Unshared uploads nothing can use are deleted; whether that worked (for all of them) is reported.
       const discard = async (): Promise<boolean> => {
         if (options.channel !== undefined) return false;
-        try {
-          await this.deleteFile(id);
-          return true;
-        } catch {
-          return false;
+        let all = true;
+        for (const id of ids) {
+          try {
+            await this.deleteFile(id);
+          } catch {
+            all = false;
+          }
         }
+        return all;
       };
+      const them = ids.length === 1 ? "the upload" : "the uploads";
+      let pending = [...ids];
       // Bounded by polls as well as time, so a clock that doesn't advance (a test's no-op `sleep`) can't spin forever.
       const maxPolls = Math.floor(limit / intervalMs) + 1;
       for (let poll = 1; ; poll++) {
-        let info: Record<string, unknown>;
-        try {
-          info = await this.fileInfo(id);
-        } catch (e) {
-          if (!(e instanceof SlackApiError && e.code === "missing_scope")) throw e;
-          const deleted = await discard();
-          throw new Error(
-            `upload: waiting for Slack to process ${id} (files.info) needs files:read on this token; ` +
-              `add the scope, or pass { processed: false }${deleted ? " (deleted the upload)" : ""}`,
-            { cause: e },
-          );
+        const still: string[] = [];
+        for (const id of pending) {
+          let info: Record<string, unknown>;
+          try {
+            info = await this.fileInfo(id);
+          } catch (e) {
+            if (!(e instanceof SlackApiError && e.code === "missing_scope")) throw e;
+            const deleted = await discard();
+            throw new Error(
+              `upload: waiting for Slack to process ${id} (files.info) needs files:read on this token; ` +
+                `add the scope, or pass { processed: false }${deleted ? ` (deleted ${them})` : ""}`,
+              { cause: e },
+            );
+          }
+          if (!isProcessed(info)) still.push(id);
         }
-        if (isProcessed(info)) break;
+        pending = still;
+        if (pending.length === 0) break;
         if (poll >= maxPolls || this.now() - start + intervalMs > limit) {
-          throw new FileNotProcessedError(id, this.now() - start, await discard());
+          throw new FileNotProcessedError(pending[0]!, this.now() - start, await discard(), ids.length);
         }
         await (this.options.sleep ?? sleep)(intervalMs);
       }
     }
-    return id;
+    return ids;
   }
 
   /**

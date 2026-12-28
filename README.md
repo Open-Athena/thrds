@@ -57,8 +57,8 @@ Which OAuth scopes each part needs, and why. Add only the rows for what you use.
 | `im:write` (`mpim:write` for a group DM) | `openDm` | `conversations.open`. |
 | `reactions:write` | `react` / `unreact` | |
 | `reactions:read` | `reactions(ts)` | The one call that reads reactions on their own. |
-| `files:write` | `upload`, `upsertFiles` / `replaceFiles`, `deleteFile` | |
-| `files:read` | an unshared `upload` (or `processed: true`), `fileInfo` | The wait polls `files.info` until Slack has processed the file, since an image block or `Msg.files` on an unprocessed one fails or renders as a file icon. A shared upload doesn't wait, so it doesn't need this. |
+| `files:write` | `upload` / `uploadFiles`, `upsertFiles` / `replaceFiles`, `deleteFile` | |
+| `files:read` | an unshared `upload` / `uploadFiles` (or `processed: true`), `fileInfo` | The wait polls `files.info` until Slack has processed the file, since an image block or `Msg.files` on an unprocessed one fails or renders as a file icon. A shared upload doesn't wait, so it doesn't need this. |
 | `commands` | slash commands, through `slackHandler` | Set in the app manifest; the receiver needs the signing secret, not a scope. |
 
 `auth.test`, `chat.getPermalink` and the `views.*` calls (`openView`, …) need no scope. A missing one fails as `SlackApiError` with `code: "missing_scope"`; the processing wait and `delete`'s orphan check say which scope to add.
@@ -156,7 +156,7 @@ No orphaned files:
 - **An upload that fails partway** deletes this run's earlier uploads, and its error is rethrown.
 - **A write Slack definitely refused** deletes this run's uploads, then throws `FileSwapError` (`fileIds`, `deleted: true`). Reused files are never deleted.
 - **A write that may have landed** (a timeout or 5xx) keeps the uploads and throws `FileSwapError` with `deleted: false` and their ids. A write that fails with nothing newly uploaded rethrows as-is.
-- **An unshared upload that never finishes processing** is deleted, and `upload` throws `FileNotProcessedError` (`fileId`, `waitedMs`, `deleted`).
+- **An unshared upload that never finishes processing** is deleted, and `upload` throws `FileNotProcessedError` (`fileId`, `waitedMs`, `deleted`; `uploadFiles` deletes all its unshared uploads, and `uploads` counts them).
 - **A sender override** (`username`, `iconEmoji` or `iconUrl`) means Slack won't show the files (below), so thrds throws `CustomSenderFilesError`:
   - before anything is uploaded or written, for an override on the msg or the client, or a message read back as `bot_message`;
   - after the write, when only `chat.update`'s response shows it: its `message` is a `bot_message`, or its `files` lack the new ids. The no-orphan rules above delete the uploads.
@@ -185,6 +185,14 @@ The pieces:
     const length = Number(res.headers.get("Content-Length"));
     await slack.upload("clip.mp4", { stream: res.body!, length }, { channel, threadTs });
     // To keep retries: { stream: () => fetch(videoUrl).then((r) => r.body!), length }
+    ```
+- **`uploadFiles([{ name, data, title?, altText? }, …], opts)`** uploads several files and completes them together, returning their ids in order. Shared, they make one file message with `initialComment` as its text, so an album is one reply, not one per photo (checked live, 2026-12-28; Slack's docs don't say). Each `data` is what `upload` takes, streams included. `concurrency` sends that many files' bytes at a time (default 1). If one fails, none is completed, and Slack discards uploads that never are. `processed` waits for all of them, and when one isn't ready in time, unshared ones are all deleted (`FileNotProcessedError`'s `uploads` says how many). `upload` is its one-file form.
+
+    ```ts
+    await slack.uploadFiles(
+      photos.map((p, i) => ({ name: `${i + 1}.jpg`, data: { stream: p.body, length: p.length } })),
+      { channel, threadTs, initialComment: caption, concurrency: 4 },
+    );
     ```
 - **`Msg.files`**: file ids attached below the message, sent as `chat.update` `file_ids`.
   - On an edit they replace the message's files. Omitting `files` leaves them as they were; `[]` detaches them. A detached file still exists until `deleteFile`.

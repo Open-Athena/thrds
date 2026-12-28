@@ -44,6 +44,8 @@ export type {
   SlackUser,
   UploadData,
   UploadLengthError,
+  UploadFile,
+  UploadFilesOptions,
   UploadStream,
   UploadOptions,
 } from "./slack";

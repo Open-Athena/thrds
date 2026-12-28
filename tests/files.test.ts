@@ -235,6 +235,118 @@ describe("upload", () => {
   });
 });
 
+describe("uploadFiles", () => {
+  it("shares several files as one message with one comment, in a thread: each file uploaded, then one completeUploadExternal", async () => {
+    const { client, calls, messages } = fakeChannel({ messages: [{ ts: "1.000000", text: "post" }] });
+    const ids = await client.uploadFiles(
+      [
+        { name: "1.jpg", data: bytes("one"), altText: "first" },
+        { name: "2.mp4", data: { stream: streamOf(["tw", "o!"]), length: 4 }, title: "Second" },
+      ],
+      { channel: "C1", initialComment: "caption", threadTs: "1.000000" },
+    );
+    expect([ids, calls, messages]).toEqual([
+      ["F101", "F102"],
+      [
+        { method: "files.getUploadURLExternal", http: "POST", body: { filename: "1.jpg", length: "3", alt_txt: "first" } },
+        { method: "upload_url", http: "POST", body: { file: "F101" }, bytes: bytes("one") },
+        { method: "files.getUploadURLExternal", http: "POST", body: { filename: "2.mp4", length: "4" } },
+        { method: "upload_url", http: "POST", body: { file: "F102" }, bytes: bytes("two!"), length: 4 },
+        {
+          method: "files.completeUploadExternal",
+          http: "POST",
+          body: {
+            files: [
+              { id: "F101", title: "1.jpg" },
+              { id: "F102", title: "Second" },
+            ],
+            channel_id: "C1",
+            initial_comment: "caption",
+            thread_ts: "1.000000",
+          },
+        },
+      ],
+      [
+        { ts: "1.000000", text: "post" },
+        {
+          ts: "101.000000",
+          text: "caption",
+          bot_id: "B_BOT",
+          files: [
+            { id: "F101", name: "1.jpg" },
+            { id: "F102", name: "2.mp4" },
+          ],
+          thread_ts: "1.000000",
+        },
+      ],
+    ]);
+  });
+
+  it("sends `concurrency` files' bytes at a time (default 1)", async () => {
+    const order = async (concurrency?: number) => {
+      const { client, calls } = fakeChannel();
+      await client.uploadFiles(
+        ["a", "b", "c"].map((x) => ({ name: `${x}.png`, data: bytes(x) })),
+        { processed: false, ...(concurrency === undefined ? {} : { concurrency }) },
+      );
+      return calls.map((c) => `${c.method === "upload_url" ? "send" : c.method === "files.getUploadURLExternal" ? "url" : c.method} ${c.body.filename ?? c.body.file ?? ""}`.trim());
+    };
+    expect([await order(), await order(2)]).toEqual([
+      ["url a.png", "send F101", "url b.png", "send F102", "url c.png", "send F103", "files.completeUploadExternal"],
+      ["url a.png", "url b.png", "send F101", "send F102", "url c.png", "send F103", "files.completeUploadExternal"],
+    ]);
+  });
+
+  it("a file that fails to upload stops the rest and completes none (Slack discards uploads never completed)", async () => {
+    const { client, calls, files } = fakeChannel({
+      intercept: ({ method, body }) => (method === "upload_url" && body["file"] === "F102" ? { status: 400, body: "" } : undefined),
+    });
+    const e = await client.uploadFiles(["a", "b", "c"].map((x) => ({ name: `${x}.png`, data: bytes(x) }))).catch((x) => x);
+    expect([e.message, calls.map((c) => c.method), [...files.keys()]]).toEqual([
+      "upload_url: http_400",
+      ["files.getUploadURLExternal", "upload_url", "files.getUploadURLExternal", "upload_url"],
+      ["F101", "F102"],
+    ]);
+  });
+
+  it("unshared: waits until every file is processed; one that isn't in time deletes them all", async () => {
+    const ok = fakeChannel({ processedAfter: 1 });
+    const ids = await ok.client.uploadFiles([
+      { name: "a.png", data: bytes("A") },
+      { name: "b.png", data: bytes("B") },
+    ]);
+    const slow = fakeChannel({ processedAfter: 99 });
+    let t = 0;
+    const e = await slow.client
+      .with({ sleep: async (ms) => void (t += ms), now: () => t })
+      .uploadFiles(
+        [
+          { name: "a.png", data: bytes("A") },
+          { name: "b.png", data: bytes("B") },
+        ],
+        { processed: { timeoutMs: 1000, intervalMs: 500 } },
+      )
+      .catch((x) => x);
+    expect([
+      ids,
+      ok.calls.filter((c) => c.method === "files.info").map((c) => c.body.file),
+      [e instanceof FileNotProcessedError, e.message, e.fileId, e.waitedMs, e.deleted, e.uploads],
+      [slow.calls.filter((c) => c.method === "files.info").length, slow.calls.filter((c) => c.method === "files.delete").map((c) => c.body.file), slow.files.size],
+    ]).toEqual([
+      ["F101", "F102"],
+      ["F101", "F102", "F101", "F102"],
+      [true, "Slack hadn't processed file F101 after 1 s (deleted all 2 uploads)", "F101", 1000, true, 2],
+      [6, ["F101", "F102"], 0],
+    ]);
+  });
+
+  it("no files is an error, before any call", async () => {
+    const { client, calls } = fakeChannel();
+    const e = await client.uploadFiles([]).catch((x) => x);
+    expect([e instanceof RangeError, e.message, calls]).toEqual([true, "uploadFiles: no files", []]);
+  });
+});
+
 describe("attached files", () => {
   it("edit sends `file_ids` only when `files` is given; `[]` detaches", async () => {
     const { client, calls, messages } = fakeChannel({ messages: [{ ts: "1.000000", text: "card", bot_id: "B_BOT" }] });
