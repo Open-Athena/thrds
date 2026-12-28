@@ -34,7 +34,7 @@ Draft multi-thread Slack posts locally, sync to a staging private channel, promo
 slck init draft.md                     # scaffold session dir + gist mirror
 slck init -s dm draft.md               # same, but stage in your self-DM rather than a new private channel
 slck init -f <thread link> launch      # start from a thread you drafted by hand (it becomes 01-launch.md)
-slck migrate                           # split the doc into per-thread NN-slug.md files
+slck migrate [-s <slug>]               # split the doc into per-thread NN-slug.md files (-s names its preamble's thread)
 slck adopt -s -c <ch> -t <ts> <slug>   # take an existing thread as <slug>'s staging copy
 slck adopt -r <ts|link> <slug>         # take a reply you typed by hand in <slug>'s posted thread as one of <slug>'s
 slck push [-r <remote>]                # commit, then sync every thread to staging (refuses if it moved; -f)
@@ -42,7 +42,7 @@ slck pull                              # fetch + reconcile; local commits surviv
 slck fetch [staging|prod]...           # record Slack's state in staging/prod/upstream refs (default: all)
 slck diff [<slug>]                     # local vs. Slack per thread; classified once fetched
 slck status                            # per-thread state, destination, permalink, others' reactions
-slck promote cw-mpu                    # post ONE thread to its target (plan + confirm; re-promotes gated)
+slck promote cw-mpu                    # post ONE thread to its target (plan + confirm; re-promotes gated; moves a retargeted one)
 slck retarget cw-mpu '#marin-alerts'   # aim a thread elsewhere (a channel, or a link to a thread to reply into)
 slck watch                             # act on 🟢 / 🔴 and `@thrds push|retarget|archive` in staging (confirms here)
 slck drop cw-summary                   # mark a thread abandoned without posting
@@ -88,6 +88,8 @@ You can even start a thread by writing one in the staging channel: a top-level m
 **Prod push is per-thread, never whole-doc.** `promote` resolves the destination, prints it with the exact body, asks, then posts only that thread. `archive` is its own verb, refusing until every thread is `posted` or `dropped` (`-f` overrides).
 
 A re-promote edits only the messages promote posted (it records their ts), in a thread of its own as in someone else's. A reply you typed by hand in Slack is left alone, even though it's yours, and new messages post after it. To edit that reply the thrds way, `slck adopt -r <ts or link> <slug>` takes it into the slug: it's recorded, and written into the thread's file at its place in the thread. Then edit it there, `push`, and `promote -n` plans one EDIT.
+
+**Moving a posted thread.** Retargeting a thread that's already posted (`reopen`, then `retarget`, or `promote -c` / `-t`) aims it somewhere new while its posted messages stay put; `thrds.yml` keeps where they are (`posted_in`), and `status` notes the pending move. The next `promote` moves it, whatever the shape (top-level to replies in someone's thread, replies to top-level, one channel to another): its plan names both places, posts at the target, then deletes the old copy, last message first. It refuses when deleting an old root would orphan replies that aren't the thread's (`-o` deletes it anyway), or when this token didn't write an old message and so can't delete it (one you sent by hand needs your user token), and warns when others reacted to the old copy. Slack doesn't say whether anyone *read* it, so the plan can't. `-k` posts and keeps the old copy, recorded so `status` lists it and `slck rm` deletes it later; a delete that fails stays recorded too, and the next `promote` retries it. A move started from `slck watch` gets the same plan, checks and prompt. See [`specs/done/move-posted-thread.md`](specs/done/move-posted-thread.md).
 
 **CRUD verbs** for ad-hoc operations — a first-class alternative to hand-rolled `chat.*` heredocs. These default to **raw mrkdwn** (send verbatim); `-m` opts into md→mrkdwn conversion (the opposite of the session verbs' default — see [`raw-mrkdwn-passthrough`][raw-spec]):
 

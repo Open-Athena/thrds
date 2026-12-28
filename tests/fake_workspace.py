@@ -106,7 +106,11 @@ class FakeWorkspace(SlackClient):
                 raise SlackApiError(endpoint, 'user_not_found')
             return {'user': {'id': data['user'], 'name': self.names[data['user']], 'profile': self.profiles.get(data['user'], {})}}
         if endpoint == 'chat.getPermalink':
-            return {'permalink': f"https://ex.slack.com/archives/{data['channel']}/p{data['message_ts'].replace('.', '')}"}
+            # Slack's link to a reply names its thread too.
+            ts = data['message_ts']
+            parent = self.channels.get(data['channel'], {}).get(ts, {}).get('thread_ts', ts)
+            query = f"?thread_ts={parent}&cid={data['channel']}" if parent != ts else ''
+            return {'permalink': f"https://ex.slack.com/archives/{data['channel']}/p{ts.replace('.', '')}{query}"}
         ch = self.channels.setdefault(data.get('channel', ''), {})
         if endpoint == 'conversations.history':
             top = [m for m in ch.values() if m.get('thread_ts', m['ts']) == m['ts']]

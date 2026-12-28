@@ -37,6 +37,7 @@ TS_RE = re.compile(r'\d+\.\d+')
 # thread at index 0, which retires its special-cased sync path entirely.
 PREAMBLE_SLUG = 'preamble'
 PREAMBLE_INDEX = 0
+SLUG_RE = re.compile(r'[a-zA-Z0-9_-]+')
 
 
 @dataclass
@@ -161,6 +162,7 @@ def plan_migration(
     state: SessionState,
     doc_path: str,
     frontmatter: Frontmatter | None = None,
+    preamble_slug: str | None = None,
 ) -> MigrationPlan:
     """Plan the split of ``doc`` into per-thread files. Touches no files.
 
@@ -168,6 +170,12 @@ def plan_migration(
     default :class:`ThreadTarget` — in the legacy format those were a per-doc
     override of the session's destination, which is exactly what a per-thread
     target is, only now per thread.
+
+    The preamble becomes ``00-preamble.md`` beside the doc's threads. A doc
+    that is *only* a preamble (a single-thread draft, no ``=== slug``) is
+    that one thread, named for the session (``01-<session slug>.md``).
+    ``preamble_slug`` names it instead (`migrate -s`); either way it's
+    numbered first, ``01``.
     """
     validate_prod_threads(state)
     session_slug = state.session_slug or Path(doc_path).stem
@@ -190,25 +198,35 @@ def plan_migration(
             f"add one to each before migrating"
         )
 
+    if preamble_slug is not None and not doc.preamble:
+        raise ValueError(f"Cannot name the preamble {preamble_slug!r}: {doc_path} has none")
+    first = 1
     if doc.preamble:
-        if PREAMBLE_SLUG in slugs:
+        name = preamble_slug
+        if name is None:
+            name = session_slug if not doc.threads and SLUG_RE.fullmatch(session_slug) else PREAMBLE_SLUG
+        if not SLUG_RE.fullmatch(name):
+            raise ValueError(f"Cannot migrate: {name!r} isn't a thread slug (letters, digits, `_` and `-`)")
+        if name in slugs:
             raise ValueError(
                 f"Cannot migrate: doc has a preamble and a thread already named "
-                f"{PREAMBLE_SLUG!r}; rename that thread before migrating"
+                f"{name!r}; rename that thread before migrating"
             )
+        index = PREAMBLE_INDEX if name == PREAMBLE_SLUG else 1
+        first = index + 1
         preamble_thread = DocThread(
             messages=[DocMessage(content=doc.preamble)],
-            slug=PREAMBLE_SLUG,
+            slug=name,
         )
         plan.threads.append(MigratedThread(
-            index=PREAMBLE_INDEX,
-            slug=PREAMBLE_SLUG,
-            filename=thread_filename(PREAMBLE_INDEX, PREAMBLE_SLUG),
+            index=index,
+            slug=name,
+            filename=thread_filename(index, name),
             text=serialize_thread(preamble_thread),
-            entry=_entry_for(state, PREAMBLE_SLUG, default_target, preamble=True),
+            entry=_entry_for(state, name, default_target, preamble=True),
         ))
 
-    for i, thread in enumerate(doc.threads, start=1):
+    for i, thread in enumerate(doc.threads, start=first):
         slug = thread.slug
         assert slug is not None  # guarded above
         plan.threads.append(MigratedThread(

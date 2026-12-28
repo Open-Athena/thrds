@@ -69,6 +69,9 @@ class PromoteSpy:
     def list_channels_by_name(self) -> dict[str, str]:
         return dict(self.channels_by_name)
 
+    def plan_move(self, slug, state, target, keep_old=False):
+        return None
+
     def promote_thread(self, slug, thread, target, state, dry_run=False, **kw):
         self.promote_calls.append({
             'slug': slug,

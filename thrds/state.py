@@ -56,6 +56,8 @@ from typing import Any
 
 import yaml
 
+from .chrome import place_from_permalink
+
 
 # Flat filenames (not `.thrds/state.yml`) — GitHub gists reject directories.
 # YAML since the per-remote-pointers schema (`specs/remotes-model.md`): nicer
@@ -166,6 +168,18 @@ def _require_ts_str(name: str, value: Any) -> None:
 
 
 @dataclass
+class Superseded:
+    """A message of a thread's old copy, left behind when the thread moved (`specs/done/move-posted-thread.md`): the
+    next `promote` deletes it, unless it was ``kept`` (`promote -k`), which only `slck rm` then removes."""
+    channel: str
+    ts: str
+    kept: bool | None = None
+
+    def __post_init__(self) -> None:
+        _require_ts_str('ts', self.ts)
+
+
+@dataclass
 class RemotePointer:
     """One thread's footprint at one remote (`specs/remotes-model.md`).
 
@@ -185,6 +199,14 @@ class RemotePointer:
     reacted to our messages there with, as ``pull`` last saw it (message ts →
     emoji name → usernames): a record, never pushed (`specs/done/reactions.md` §2).
 
+    ``channel`` + ``thread_ts`` are also the thread's *target*, which
+    `retarget` changes while its posted messages stay put. So once they differ,
+    ``posted_in`` says where ``ts`` / ``msg_ts`` actually are (``thread_ts``
+    None: top-level), and the next `promote` moves them: it posts at the
+    target, then deletes them (`specs/done/move-posted-thread.md`). Unset, the
+    messages are at the target. ``superseded`` lists old messages a move left
+    behind: ones it failed to delete, or kept (`promote -k`).
+
     Two fields are `slck watch`'s bookmarks on a staging thread
     (`specs/done/reactions.md` §3), so a restarted watcher doesn't act twice:
     ``mark`` is the root's ready mark when it last acted on it (``ready`` for
@@ -196,6 +218,8 @@ class RemotePointer:
     channel: str | None = None
     thread_ts: str | None = None
     url: str | None = None
+    posted_in: ThreadTarget | None = None
+    superseded: list[Superseded] | None = None
     adopted: bool | None = None
     reactions: dict[str, dict[str, list[str]]] | None = None
     mark: str | None = None
@@ -207,6 +231,31 @@ class RemotePointer:
         _require_ts_str('watched', self.watched)
         for v in self.msg_ts or ():
             _require_ts_str('msg_ts', v)
+        if isinstance(self.posted_in, dict):
+            self.posted_in = ThreadTarget(**self.posted_in)
+        if self.superseded is not None:
+            self.superseded = [s if isinstance(s, Superseded) else Superseded(**s) for s in self.superseded]
+
+    def place_from_url(self) -> None:
+        """Set ``posted_in`` from ``url`` when they disagree: a thread retargeted after posting, before ``posted_in``
+        existed, whose target moved while its messages didn't. The root's permalink still says where they are (Slack's
+        permalink to a reply names its thread). A legacy ``ts`` equal to ``thread_ts`` recorded someone else's root,
+        whose permalink says nothing about ours."""
+        if self.posted_in is not None or self.ts is None or self.channel is None or not self.url:
+            return
+        place = place_from_permalink(self.url)
+        at_root = place is not None and self.ts != self.thread_ts and f'/p{self.ts.replace(".", "")}' in self.url
+        if at_root and place != (self.channel, self.thread_ts):
+            self.posted_in = ThreadTarget(*place)
+
+    @property
+    def place(self) -> ThreadTarget | None:
+        """Where ``ts`` / ``msg_ts`` are: ``posted_in``, else the target; None before anything was posted."""
+        if self.ts is None:
+            return None
+        if self.posted_in is not None:
+            return self.posted_in
+        return ThreadTarget(channel=self.channel, thread_ts=self.thread_ts) if self.channel is not None else None
 
 
 @dataclass(init=False)
@@ -246,6 +295,9 @@ class ThreadEntry:
             name: p if isinstance(p, RemotePointer) else RemotePointer(**p)
             for name, p in (remotes or {}).items()
         }
+        if state != 'posted' and PROD_REMOTE in self.remotes:
+            # Only a thread reopened from `posted` can have been retargeted since.
+            self.remotes[PROD_REMOTE].place_from_url()
         if staging_ts is not None:
             self.staging_ts = staging_ts
         if isinstance(target, dict):
@@ -295,8 +347,14 @@ class ThreadEntry:
 
     @target.setter
     def target(self, value: ThreadTarget | None) -> None:
+        """Aim the thread at ``value``. Its posted messages, if any, stay where they are: ``posted_in`` keeps their
+        place while it differs from the target."""
+        p = self.remotes.get(PROD_REMOTE)
+        if p is not None and p.ts is not None and p.channel is not None and p.posted_in is None:
+            p.posted_in = ThreadTarget(channel=p.channel, thread_ts=p.thread_ts)
+        if p is not None and p.posted_in == value:
+            p.posted_in = None
         if value is None:
-            p = self.remotes.get(PROD_REMOTE)
             if p is not None:
                 p.channel = None
                 p.thread_ts = None
@@ -304,6 +362,29 @@ class ThreadEntry:
         p = self.pointer(PROD_REMOTE)
         p.channel = value.channel
         p.thread_ts = value.thread_ts
+
+    @property
+    def posted_place(self) -> ThreadTarget | None:
+        """Where the thread's posted messages are (None before it was posted); a `promote` moves them when this isn't
+        its target."""
+        p = self.remotes.get(PROD_REMOTE)
+        return p.place if p is not None else None
+
+    def record_posted(self, place: ThreadTarget, ts: str, msg_ts: list[str] | None, url: str | None) -> None:
+        """Record what was posted at ``place``, which is now the target too: ``ts``, the first of its messages
+        ``msg_ts``, and its permalink ``url``."""
+        p = self.pointer(PROD_REMOTE)
+        p.channel, p.thread_ts, p.posted_in = place.channel, place.thread_ts, None
+        p.ts, p.msg_ts, p.url = ts, msg_ts, url
+
+    def supersede(self, channel: str, tss: list[str], kept: bool = False) -> None:
+        """Record messages ``tss`` in ``channel`` as an old copy of the thread, to delete (or, ``kept``, to keep)."""
+        p = self.pointer(PROD_REMOTE)
+        have = {(s.channel, s.ts) for s in p.superseded or ()}
+        p.superseded = [
+            *(p.superseded or ()),
+            *(Superseded(channel=channel, ts=ts, kept=kept or None) for ts in tss if (channel, ts) not in have),
+        ] or None
 
     @property
     def posted_ts(self) -> str | None:

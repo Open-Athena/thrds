@@ -56,6 +56,9 @@ class PromoteSpy:
             if wanted is None or s in wanted
         ]
 
+    def plan_move(self, slug, state, target, keep_old=False):
+        return None
+
     def promote_thread(self, slug, thread, target, state, dry_run=False, **kw):
         if not dry_run:
             self.promoted.append(slug)

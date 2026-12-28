@@ -141,6 +141,21 @@ def message_ts_from_permalink(url: str) -> str | None:
     return f'{digits[:-6]}.{digits[-6:]}'
 
 
+def place_from_permalink(url: str) -> tuple[str, str | None] | None:
+    """Where the message a Slack link points at sits: ``(channel, thread_ts)``, with ``thread_ts`` the thread it's a
+    reply in, or None for a top-level message. None if ``url`` isn't a link to a message.
+
+    Unlike `ts_from_permalink`, which answers "what thread would a reply go into", this says where the message itself
+    is. Slack's permalink for a thread's root may carry ``thread_ts=`` naming the root itself; that's top-level too."""
+    m = _PERMALINK_TS.search(url)
+    if m is None or not m.group('ts'):
+        return None
+    digits = m.group('ts')
+    ts = f'{digits[:-6]}.{digits[-6:]}'
+    parent = _THREAD_TS_PARAM.search(url)
+    return m.group('channel'), parent.group('ts') if parent is not None and parent.group('ts') != ts else None
+
+
 def ts_from_permalink(url: str) -> tuple[str | None, str | None]:
     """``(channel, thread_ts)`` from a Slack link; ``(None, None)`` if not one.
 

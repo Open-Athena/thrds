@@ -102,6 +102,7 @@ from .refs import find_refs
 from .md import diff_docs, diff_texts, parse_doc, parse_thread, serialize_doc, serialize_thread
 from .migrate import apply_migration, plan_migration
 from .replay import ReplayError, plan_replay, verify_plan, write_replay
+from .moves import MovePlan, place_label, target_label
 from .slack import ScanCapReached, SlackApiError, SlackClient
 from .state import LEGACY_STATE_PATH, STATE_PATH, SessionState, ThreadEntry, ThreadTarget
 from . import remotes, tracking
@@ -2338,11 +2339,13 @@ def _verify_promote(
 @slack_cli.command("promote")
 @click.option('-c', '--channel', help='Override the thread\'s recorded target channel.')
 @click.option('-f', '--force', is_flag=True, help='Promote even if the prod copy changed since the last pull (overwrites the hand-edit).')
+@click.option('-k', '--keep-old', is_flag=True, help='Moving the thread: leave its old copy in place (recorded, for `slck rm`).')
 @click.option('-n', '--dry-run', is_flag=True, help='Resolve and render; post nothing.')
+@click.option('-o', '--orphan', is_flag=True, help='Moving the thread: delete its old root even if others replied under it.')
 @click.option('-t', '--thread-ts', help='Post as a reply into this existing thread.')
 @click.option('-y', '--yes', is_flag=True, help='Skip the confirmation prompt.')
 @click.argument('slug')
-def slack_promote(channel: str | None, force: bool, dry_run: bool, thread_ts: str | None, yes: bool, slug: str):
+def slack_promote(channel: str | None, force: bool, keep_old: bool, dry_run: bool, orphan: bool, thread_ts: str | None, yes: bool, slug: str):
     """Post a single thread (SLUG) to its target channel.
 
     The per-thread replacement for the old `push --prod`, which fired the
@@ -2358,10 +2361,20 @@ def slack_promote(channel: str | None, force: bool, dry_run: bool, thread_ts: st
     With a target `thread_ts` (recorded, or passed via `-t`), the messages go
     into that existing thread as replies; the other person's messages are
     left untouched.
+
+    A posted thread whose target changed since (`retarget`, or `-c`/`-t`)
+    *moves*: the plan posts it at the target, then deletes the old copy, and
+    names both places (`specs/done/move-posted-thread.md`). It refuses when
+    deleting an old root would orphan replies that aren't the thread's (`-o`
+    deletes it anyway), or when this token didn't write an old message and so
+    can't delete it; it warns when others reacted to the old copy. Slack
+    doesn't say whether anyone read it. `-k` posts and keeps the old copy,
+    recorded so `status` lists it and `slck rm` can delete it later. A delete
+    that fails stays recorded too, and the next `promote` retries it.
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
-    _promote(state, slug, channel=channel, thread_ts=thread_ts, force=force, dry_run=dry_run, yes=yes)
+    _promote(state, slug, channel=channel, thread_ts=thread_ts, force=force, dry_run=dry_run, yes=yes, keep_old=keep_old, orphan=orphan)
 
 
 def _promote(
@@ -2373,10 +2386,12 @@ def _promote(
     force: bool = False,
     dry_run: bool = False,
     yes: bool = False,
+    keep_old: bool = False,
+    orphan: bool = False,
     client: SlackClient | None = None,
 ) -> None:
-    """`slck promote`, for ``state``: resolve the target, print the plan, gate, ask (unless ``yes``), post. A
-    declined prompt raises `click.Abort`."""
+    """`slck promote`, for ``state``: resolve the target, print the plan, gate, ask (unless ``yes``), post, then
+    delete what a move leaves behind. A declined prompt raises `click.Abort`."""
     tf, parsed, target = _promote_draft(state, slug, Path.cwd(), channel, thread_ts)
     thread = parsed.thread
 
@@ -2385,11 +2400,9 @@ def _promote(
     target = ThreadTarget(channel=resolved, thread_ts=target.thread_ts)
 
     entry = state.thread(slug)
-    kind = 'reply into' if target.thread_ts else 'new thread in'
-    err(f"promote {slug} → {kind} {target.channel}"
-        + (f" @ {target.thread_ts}" if target.thread_ts else ''))
-    if entry.state == 'posted':
-        err(f"  {_already_posted(entry)}")
+    move = client.plan_move(slug, state, target, keep_old=keep_old)
+    for line in _promote_notes(slug, entry, target, move):
+        err(line if line.startswith(('promote ', 'move ')) else f'  {line}')
 
     # ALWAYS compute and show the real action plan (a dry-run sync against the
     # live thread) before anything fires. Rendering only the draft body once
@@ -2400,13 +2413,18 @@ def _promote(
     err('  ---')
     err(plan.format_preview(color=sys.stderr.isatty(), prefix='  '))
     err('  ---')
-    warning = _destructive_warning(plan)
-    if warning is not None:
-        err(f"  {warning}")
+    refusals = move.refusals(orphans_ok=orphan) if move is not None else []
+    for line in [
+        *(move.lines(color=sys.stderr.isatty()) if move is not None else []),
+        *(f'  {w}' for w in [*refusals, *_promote_warnings(plan, move)]),
+    ]:
+        err(line)
 
     if dry_run:
         err('(dry run — nothing posted)')
         return
+    if refusals:
+        raise click.ClickException(f'not promoting {slug}: see ✗ above')
     session_dir = Path.cwd()
     is_git = mirror.is_git_repo(session_dir)
     if is_git:
@@ -2421,13 +2439,48 @@ def _promote(
     if not yes:
         click.confirm('Apply this plan?', abort=True, err=True)
 
-    result = client.promote_thread(slug, thread, target, state, frontmatter=parsed.frontmatter)
+    result = client.promote_thread(slug, thread, target, state, frontmatter=parsed.frontmatter, keep_old=keep_old)
+    # Saved before any delete: the new copy exists, and the old one is recorded until it's gone.
     state.save()
     err(f"posted {slug}: {entry.posted_ts}")
+    subject = f'thrds: promote {slug} → {target.channel}'
+    if move is not None and move.frm is not None:
+        subject = f'thrds: move {slug}: {place_label(move.frm)} → {target_label(target)}'
+    if move is not None and not keep_old:
+        deleted, failed = client.delete_old(slug, state, orphans_ok=orphan)
+        state.save()
+        if deleted:
+            err(f"deleted {len(deleted)} old message(s): {', '.join(deleted)}")
+        for f in failed:
+            err(f"  couldn't delete {f}")
+        if failed:
+            err(f'  still recorded: `slck promote {slug}` retries, `slck status` lists them')
+            subject += f' ({len(failed)} old message(s) not deleted)'
+    elif move is not None and move.frm is not None:
+        err(f'kept the old copy in {move.frm.channel}: `slck status` lists it, `slck rm` deletes it')
+        subject += ' (old copy kept)'
     _notify_promoted(client, slug, target.channel, entry.posted_ts)
-    _autocommit(session_dir, [str(STATE_PATH)], f'thrds: promote {slug} → {target.channel}')
+    _autocommit(session_dir, [str(STATE_PATH)], subject)
     if is_git:
         _verify_promote(client, state, session_dir, rmt, slug, tf.name)
+
+
+def _promote_notes(slug: str, entry: ThreadEntry, target: ThreadTarget, move: MovePlan | None) -> list[str]:
+    """What `promote` says before its plan: where it posts (for a move, from where), and that a posted thread syncs in
+    place."""
+    if move is not None and move.header is not None:
+        return [move.header]
+    return [
+        f'promote {slug} → {target_label(target)}',
+        *([_already_posted(entry)] if entry.state == 'posted' else []),
+    ]
+
+
+def _promote_warnings(plan: SyncResult, move: MovePlan | None) -> list[str]:
+    """`promote`'s warnings after its plan: a move's (others' reactions on the old copy), then the plan's touching
+    messages already in Slack."""
+    warning = _destructive_warning(plan, move)
+    return [*(move.warnings() if move is not None else []), *([warning] if warning is not None else [])]
 
 
 def _promote_draft(
@@ -2464,14 +2517,16 @@ def _already_posted(entry: ThreadEntry) -> str:
     return f"note: already posted (ts {entry.posted_ts}) — this will sync it in place"
 
 
-def _destructive_warning(plan: SyncResult) -> str | None:
-    """`promote`'s warning when its plan edits or deletes messages already in Slack; ``None`` when it doesn't."""
-    destructive = [a for a in plan.actions if a.type in (ActionType.EDIT, ActionType.DELETE)]
+def _destructive_warning(plan: SyncResult, move: MovePlan | None = None) -> str | None:
+    """`promote`'s warning when its plan edits or deletes messages already in Slack (a move's old copy included);
+    ``None`` when it doesn't."""
+    destructive = [a.type.name for a in plan.actions if a.type in (ActionType.EDIT, ActionType.DELETE)]
+    destructive += [ActionType.DELETE.name for _ in (move.deletes if move is not None else [])]
     if not destructive:
         return None
     return (
         f"⚠ plan touches {len(destructive)} existing message(s) "
-        f"({', '.join(a.type.name for a in destructive)}) — all must be this thread's own prior posts"
+        f"({', '.join(dict.fromkeys(destructive))}) — all must be this thread's own prior posts"
     )
 
 
@@ -2654,9 +2709,7 @@ def slack_adopt(channel: str | None, pull: bool, reply: str | None, staging: boo
     parent = in_thread
     if parent is None and entry.target is not None and entry.target.channel == resolved:
         parent = entry.target.thread_ts
-    entry.target = ThreadTarget(channel=resolved, thread_ts=parent)
-    entry.posted_ts = ts
-    entry.posted_url = link
+    entry.record_posted(ThreadTarget(channel=resolved, thread_ts=parent), ts, [ts], link)
     entry.state = 'posted'
     state.save()
     err(f"adopted {slug} → {resolved} @ {ts}"
@@ -2823,6 +2876,8 @@ def _retarget(client: SlackClient, state: SessionState, slug: str, destination: 
     err(f"retargeted {slug} → {_where(target)}" + (f" (was {_where(was)})" if was is not None else ''))
     if restaged:
         err('  updated the chrome line on its staged OP')
+    if (place := entry.posted_place) is not None and place != target:
+        err(f'  still posted {place_label(place)}: `slck promote {slug}` moves it')
     _autocommit(session_dir, [str(STATE_PATH)], f'thrds: retarget {slug} → {_where(target)}')
 
 
@@ -2833,7 +2888,10 @@ def slack_status():
     Five tab-separated columns, always: the permalink is empty for anything not
     posted, so `cut -f4` stays honest, and the reactions (`specs/done/reactions.md`
     §2, as the last `pull` saw them on the posted messages) are empty without
-    any.
+    any. A thread whose posted messages aren't at its destination (retargeted
+    after posting: the next `promote` moves it), or whose old copy a move left
+    behind, gets a note on stderr saying where
+    (`specs/done/move-posted-thread.md`).
     """
     state = _load_state(expected_platform='slack')
     _require_per_thread(state)
@@ -2854,17 +2912,40 @@ def slack_status():
         url = entry.posted_url if entry is not None and entry.posted_url else ''
         reactions = _reactions_summary(entry.remotes.get(tracking.PROD) if entry is not None else None)
         click.echo(f'{tf.name}\t{st}\t{dest}\t{url}\t{reactions}')
+        for note in _move_notes(tf.slug, entry, target):
+            err(f'  {tf.name}: {note}')
+
+
+def _move_notes(slug: str, entry: ThreadEntry | None, target: ThreadTarget | None) -> list[str]:
+    """`status`'s notes on a thread's move: its posted messages are elsewhere than its target, or a move left an old
+    copy behind (to delete, or kept)."""
+    p = entry.remotes.get(tracking.PROD) if entry is not None else None
+    if p is None:
+        return []
+    out = []
+    if (place := p.place) is not None and target is not None and place != target:
+        out.append(f'posted {place_label(place)}, aimed at {target_label(target)}: `slck promote {slug}` moves it')
+    old = p.superseded or []
+    for kept, what in ((False, 'left by a move, not yet deleted'), (True, 'kept by `promote -k`')):
+        for channel in dict.fromkeys(o.channel for o in old if bool(o.kept) == kept):
+            tss = [o.ts for o in old if o.channel == channel and bool(o.kept) == kept]
+            fix = f'`slck rm {channel} {" ".join(tss)}`' + ('' if kept else f' or `slck promote {slug}`')
+            out.append(f'old copy in {channel} ({len(tss)} message(s), {what}): {fix} deletes it')
+    return out
 
 
 @slack_cli.command("migrate")
 @click.option('-n', '--dry-run', is_flag=True, help='Print the plan; write nothing.')
-def slack_migrate(dry_run: bool):
+@click.option('-s', '--slug', help="The preamble's thread slug (default: `preamble`, or the session's slug when the doc is only a preamble).")
+def slack_migrate(dry_run: bool, slug: str | None):
     """Split this session's single doc into per-thread `NN-slug.md` files.
 
     Converts a legacy one-doc-many-threads session to the per-thread model
     (see ``specs/done/per-thread-model.md``): each ``=== slug`` section becomes its
     own file, and `thrds.yml` gains a `threads` map carrying each thread's
-    staging ts, destination, and state. A preamble becomes ``00-preamble.md``.
+    staging ts, destination, and state. A preamble becomes ``00-preamble.md``,
+    or, in a doc that's only a preamble (a single-thread draft), the
+    session's one thread, ``01-<session slug>.md``; `-s` names it.
 
     The payoff is per-file git history — a commit reads as "*this message*
     went v2→v3" rather than "the doc changed", which is what makes a session's
@@ -2887,7 +2968,7 @@ def slack_migrate(dry_run: bool):
     doc_path = _resolve_doc_path(state, None)
     parsed = parse_doc(Path(doc_path).read_text())
     try:
-        plan = plan_migration(parsed.doc, state, doc_path, parsed.frontmatter)
+        plan = plan_migration(parsed.doc, state, doc_path, parsed.frontmatter, preamble_slug=slug)
     except ValueError as e:
         raise click.UsageError(str(e))
 
@@ -3171,22 +3252,48 @@ def slack_thread(as_json: bool, as_markdown: bool, channel: str, ts: str):
 @click.argument("channel")
 @click.argument("tss", nargs=-1, required=True, metavar="TS...")
 def slack_rm(force: bool, channel: str, tss: tuple[str, ...]):
-    """Delete one or more messages from CHANNEL by ts."""
+    """Delete one or more messages from CHANNEL by ts.
+
+    Run in a session, a deleted message that a thread's move left behind (`slck status` lists them) leaves that
+    record too (`specs/done/move-posted-thread.md`).
+    """
     from .core import OrphanedRepliesError
     client = _crud_client(channel)
     any_failed = False
+    deleted = []
     for ts in tss:
         try:
             client.delete(ts, orphans_ok=force)
             click.echo(f"{ts}: ok")
+            deleted.append(ts)
         except OrphanedRepliesError as e:
             any_failed = True
             click.echo(f"{ts}: {e} — pass --force to delete anyway", err=True)
         except RuntimeError as e:
             any_failed = True
             click.echo(f"{ts}: {e}", err=True)
+    _forget_superseded(client.channel, deleted)
     if any_failed:
         raise click.exceptions.Exit(1)
+
+
+def _forget_superseded(channel: str, tss: list[str]) -> None:
+    """`slck rm` in a session: drop deleted messages ``tss`` from the old copies its threads' moves left behind."""
+    if not tss or not (Path.cwd() / STATE_PATH).exists():
+        return
+    state = SessionState.load()
+    gone = {(channel, ts) for ts in tss}
+    slugs = []
+    for slug, entry in state.threads.items():
+        p = entry.remotes.get(tracking.PROD)
+        if p is None or not p.superseded or not gone & {(s.channel, s.ts) for s in p.superseded}:
+            continue
+        p.superseded = [s for s in p.superseded if (s.channel, s.ts) not in gone] or None
+        slugs.append(slug)
+    if slugs:
+        state.save()
+        err(f"forgot the deleted old copy of {', '.join(slugs)}")
+        _autocommit(Path.cwd(), [str(STATE_PATH)], f"thrds: rm old copy of {', '.join(slugs)}")
 
 
 @slack_cli.command("post")

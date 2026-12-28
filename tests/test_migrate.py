@@ -107,6 +107,35 @@ def test_plan_preamble_slug_collision_raises():
     )
 
 
+def test_plan_a_doc_thats_only_a_preamble_is_the_sessions_one_thread():
+    """A single-thread draft (no `=== slug`): its thread is named for the session, not `preamble`."""
+    state = SessionState.new(staging_preamble_ts='0.1')
+    plan = plan_migration(_doc(preamble='Just one thread.'), state, 'board-answer.md')
+    assert (plan.filenames, plan.threads_map) == (
+        ['01-board-answer.md'], {'board-answer': ThreadEntry(staging_ts='0.1', state='draft')},
+    )
+
+
+@pytest.mark.parametrize('threads, filenames', [
+    ((), ['01-intro.md']),
+    ((('a', ['A.']),), ['01-intro.md', '02-a.md']),
+])
+def test_plan_names_the_preamble_for_migrate_s(threads, filenames):
+    plan = plan_migration(_doc(*threads, preamble='Header.'), SessionState.new(), 'd.md', preamble_slug='intro')
+    assert plan.filenames == filenames
+
+
+@pytest.mark.parametrize('doc, slug, message', [
+    (_doc(('a', ['A.'])), 'intro', "Cannot name the preamble 'intro': d.md has none"),
+    (_doc(preamble='Header.'), 'two words', "Cannot migrate: 'two words' isn't a thread slug (letters, digits, `_` and `-`)"),
+    (_doc(('a', ['A.']), preamble='Header.'), 'a', "Cannot migrate: doc has a preamble and a thread already named 'a'; rename that thread before migrating"),
+])
+def test_plan_refuses_a_preamble_slug_it_cant_use(doc, slug, message):
+    with pytest.raises(ValueError) as e:
+        plan_migration(doc, SessionState.new(), 'd.md', preamble_slug=slug)
+    assert str(e.value) == message
+
+
 # --- planning: state derivation ---
 
 

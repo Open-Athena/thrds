@@ -70,7 +70,8 @@ from . import remotes
 from .remotes import Remote
 from .richblocks import block as rich_text_block, canonical as rich_canonical, has_list, rich_lists_enabled
 from .richtext import render as render_rich_text, rich_text_enabled
-from .state import SessionState, ThreadEntry, ThreadTarget
+from .moves import MovePlan, OldMessage
+from .state import PROD_REMOTE, SessionState, ThreadEntry, ThreadTarget
 from .tableblock import (
     Table,
     canonical as canonical_tables,
@@ -2801,6 +2802,7 @@ class SlackClient:
         jitter: float = 0.0,
         suppress_unfurls: bool = True,
         frontmatter: Frontmatter | None = None,
+        keep_old: bool = False,
     ) -> SyncResult:
         """Post one thread to its own target. Never touches any other thread.
 
@@ -2820,6 +2822,13 @@ class SlackClient:
           empty scope and is therefore strictly append-only. (Converging the
           whole thread here once edited/deleted three unrelated posts — see
           ``specs/done/promote-shared-thread-safety.md``.)
+
+        When the thread's posted messages aren't at ``target`` (it was
+        retargeted after posting), it *moves*: nothing of ours is at the target
+        yet, so the post there is append-only, like a first promote, and the
+        old copy is recorded as superseded, for `delete_old` to delete (or,
+        ``keep_old``, as kept). See `plan_move` and
+        ``specs/done/move-posted-thread.md``.
 
         Deliberately does **not** archive the staging channel: other threads in
         the session are still live drafts. Archiving is its own verb, gated on
@@ -2842,8 +2851,13 @@ class SlackClient:
             )
 
         entry = state.thread(slug)
+        was = entry.posted_place
+        moving = was is not None and was != target
         only_ts: set[str] | None
-        if target.thread_ts is not None:
+        if moving:
+            # Our messages are elsewhere: none at the target to reconcile.
+            only_ts = set()
+        elif target.thread_ts is not None:
             # Shared thread: reconcile only what this slug posted before.
             # Legacy entries predate `posted_msg_ts`; their `posted_ts` is
             # trustworthy unless it recorded the thread root (an old bug),
@@ -2877,7 +2891,7 @@ class SlackClient:
             }
             result = self.sync(
                 core_thread,
-                thread_ts=target.thread_ts or entry.posted_ts,
+                thread_ts=target.thread_ts if moving else target.thread_ts or entry.posted_ts,
                 dry_run=dry_run,
                 pace=pace,
                 jitter=jitter,
@@ -2890,15 +2904,86 @@ class SlackClient:
                 # Record OUR messages: `posted_ts` is the first of ours (the
                 # thread root only when the thread is ours), and the full list
                 # is the whitelist for the next re-promote.
-                entry.posted_msg_ts = list(result.message_ids)
+                old = list(entry.posted_msg_ts or [entry.posted_ts]) if moving else []
                 first_ours = result.message_ids[0] if result.message_ids else result.thread_id
-                entry.posted_ts = first_ours
-                entry.posted_url = self.permalink(first_ours)
-                entry.target = target
+                entry.record_posted(target, first_ours, list(result.message_ids), self.permalink(first_ours))
+                if moving:
+                    entry.supersede(was.channel, old, kept=keep_old)
                 entry.state = 'posted'
             return result
         finally:
             self.channel = prev_channel
+
+    def plan_move(self, slug: str, state: SessionState, target: ThreadTarget, keep_old: bool = False) -> MovePlan | None:
+        """What promoting ``slug`` to ``target`` deletes after posting, read from Slack now; None if nothing.
+
+        Its old copy, when its posted messages aren't at ``target``, and what an earlier move left behind and didn't
+        keep (`RemotePointer.superseded`). Each message is read where it is: its text, whether this token wrote it,
+        others' reactions on it, and, for a root, replies under it that wouldn't be deleted with it."""
+        entry = state.threads.get(slug)
+        p = entry.remotes.get(PROD_REMOTE) if entry is not None else None
+        if p is None:
+            return None
+        was = p.place
+        moving = was is not None and was != target
+        olds = [(was.channel, ts, i) for i, ts in enumerate(p.msg_ts or [p.ts])] if moving else []
+        olds += [(s.channel, s.ts, None) for s in p.superseded or () if not s.kept]
+        if not olds:
+            return None
+        deleting = {(channel, ts) for channel, ts, _ in olds}
+        found = []
+        for channel, ts, i in olds:
+            msgs = self._messages_at(channel, ts)
+            own = msgs[0] if msgs and msgs[0].id == ts else None
+            if own is None:
+                found.append(OldMessage(channel=channel, ts=ts, index=i, text=None))
+                continue
+            found.append(OldMessage(
+                channel=channel, ts=ts, index=i, text=own.content, ours=own.editable,
+                reactions=self.others_reactions(ts) or None,
+                orphans=sum((channel, m.id) not in deleting for m in msgs[1:]),
+            ))
+        return MovePlan(slug=slug, frm=was if moving else None, to=target, old=found[::-1], keep=keep_old)
+
+    def _messages_at(self, channel: str, ts: str) -> list[Message]:
+        """Message ``ts`` in ``channel`` and, when it's a root, its replies (``[]`` if it's gone): `conversations.replies`
+        on a reply's ts returns just that reply."""
+        prev, self.channel = self.channel, channel
+        try:
+            return self.list_messages(ts)
+        except SlackApiError as e:
+            if e.code not in ('thread_not_found', 'message_not_found'):
+                raise
+            return []
+        finally:
+            self.channel = prev
+
+    def delete_old(self, slug: str, state: SessionState, orphans_ok: bool = False) -> tuple[list[str], list[str]]:
+        """Delete what a move left of ``slug``'s old copy (`RemotePointer.superseded`, the kept ones aside), last
+        first, so a root goes after its replies. Each one deleted, or found already gone, leaves the record; one Slack
+        refuses stays in it, for the next `promote` (or `slck rm`). Returns the ts deleted, and why each failure
+        failed."""
+        p = state.thread(slug).pointer(PROD_REMOTE)
+        deleted, failed, left = [], [], []
+        for s in reversed(p.superseded or []):
+            if s.kept:
+                left.append(s)
+                continue
+            prev, self.channel = self.channel, s.channel
+            try:
+                self.delete(s.ts, orphans_ok=orphans_ok)
+                deleted.append(s.ts)
+            except SlackApiError as e:
+                if e.code != 'message_not_found':
+                    failed.append(f'{s.channel} {s.ts}: {e.code}')
+                    left.append(s)
+            except OrphanedRepliesError as e:
+                failed.append(f'{s.channel} {s.ts}: {e.reply_count} replies would be orphaned')
+                left.append(s)
+            finally:
+                self.channel = prev
+        p.superseded = left[::-1] or None
+        return deleted, failed
 
     def sync_doc_prod(
         self,

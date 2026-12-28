@@ -89,12 +89,14 @@ def plan_json(session_dir: Path, remote: str, slug: str | None, client: SlackCli
     ``threads``: per thread, its ``slug``, ``file``, the ``ts`` of its root there and its ``actions`` in order.
     ``deleted``: the threads a push would delete whole (their files are gone). ``warnings``: what the CLI would warn
     about or ask about first, verbatim (a push deleting from staging thrds didn't create; a promote touching messages
-    already in Slack). ``notes``: what else it prints (targets read from chrome lines; a promote's destination).
+    already in Slack; why a promote that moves a thread would refuse, or what others did to its old copy). ``notes``:
+    what else it prints (targets read from chrome lines; a promote's destination, or both places of a move).
+    A promote plan's ``move``: what it deletes after posting (`specs/done/move-posted-thread.md`), or None.
     """
     from .cli import (
-        _already_posted,
-        _destructive_warning,
         _promote_draft,
+        _promote_notes,
+        _promote_warnings,
         _resolve_channel,
         _staging_deletes,
         _staging_setup,
@@ -135,18 +137,22 @@ def plan_json(session_dir: Path, remote: str, slug: str | None, client: SlackCli
     tf, parsed, target = _promote_draft(state, slug, session_dir)
     target = ThreadTarget(channel=_resolve_channel(client, target.channel), thread_ts=target.thread_ts)
     entry = state.thread(slug)
+    move = client.plan_move(slug, state, target)
     plan = client.promote_thread(slug, parsed.thread, target, state, dry_run=True, frontmatter=parsed.frontmatter)
-    kind = 'reply into' if target.thread_ts else 'new thread in'
-    warning = _destructive_warning(plan)
+    moving = move is not None and move.frm is not None
     return {
         'kind': 'promote',
         'remote': PROD,
         'channel': target.channel,
-        'threads': [{'slug': slug, 'file': tf.name, 'ts': target.thread_ts or entry.posted_ts, 'actions': [_action(a) for a in plan.actions]}],
+        'threads': [{
+            'slug': slug, 'file': tf.name, 'ts': target.thread_ts or (None if moving else entry.posted_ts),
+            'actions': [_action(a) for a in plan.actions],
+        }],
         'deleted': [],
-        'warnings': [] if warning is None else [warning],
-        'notes': [
-            f"promote {slug} → {kind} {target.channel}" + (f" @ {target.thread_ts}" if target.thread_ts else ''),
-            *([_already_posted(entry)] if entry.state == 'posted' else []),
-        ],
+        'warnings': [*(move.refusals() if move is not None else []), *_promote_warnings(plan, move)],
+        'notes': _promote_notes(slug, entry, target, move),
+        'move': None if move is None else {
+            'from': None if move.frm is None else {'channel': move.frm.channel, 'thread_ts': move.frm.thread_ts},
+            'delete': [{'channel': m.channel, 'ts': m.ts, 'index': m.index, 'prior': m.text} for m in move.deletes],
+        },
     }

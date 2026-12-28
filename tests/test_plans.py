@@ -98,6 +98,7 @@ def test_a_promote_plan_is_promote_n_as_data(drafted, ws):
         'deleted': [],
         'warnings': [warning],
         'notes': [f'promote launch → new thread in {PROD}', f'note: already posted (ts {root}) — this will sync it in place'],
+        'move': None,
     }
     assert ws.writes() == []
     assert _lines(_run('promote', '-n', 'launch')) == [
