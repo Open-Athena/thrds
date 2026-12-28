@@ -453,9 +453,15 @@ Changes that broke 0.1 code (`@rdub/thrds`, or `@open-athena/thrds@0.1.x`):
 - **Each method is sent as Slack documents it** (GET, JSON or form; `encodingOf`). A test fake that parses every request as a JSON POST needs to read query parameters and form bodies; `fakeSlack` does.
 - **`SlotRecord`** gained `files` / `fileHashes`, and `SlotState` gained `thread`. Code that mirrors these types structurally needs the new fields.
 
+**From a `ts-dist` build before `7f73695`** (pinned by SHA during 0.2's development): those builds dropped `peerDependenciesMeta`, so `react`, an optional peer that only `./plan-view` needs, was installed into every consumer. Later builds mark it optional, but an existing lockfile keeps the old resolution, even through `pnpm add` of the new SHA: `pnpm remove @open-athena/thrds`, then add it again, to drop it.
+
 ## Hosted version viewer
 
 [`site/`](site/README.md) hosts the viewer `slck versions` serves, for a session's gist. It's a Cloudflare Worker, one deployment per org, that shows that org's gists at `/g/<gist id>`. It isn't part of the npm package.
+
+For example, [a made-up session][demo]: a weekly digest drafted, staged in a Slack self-DM, revised, and pulled back with a reply. One revision, as Slack would draw it:
+
+[![The version viewer on a made-up session: its versions listed on the left, and one revision drawn as Slack's thread pane, the removed reply struck through and the added ones marked in the gutter][versions-slack]][demo-slack]
 
 ## Development
 
@@ -479,3 +485,6 @@ CI on tag `ts-vX.Y.Z` publishes to npm via [OIDC trusted publishing][npm-tp], so
 [file-replace]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/slack-file-replace.md
 [chat-update]: https://docs.slack.dev/reference/methods/chat.update
 [modifying-messages]: https://docs.slack.dev/messaging/modifying-messages
+[demo]: https://thrds.oa.dev/g/ea0f99f3a90fb95527a596ec8d5e0416
+[demo-slack]: https://thrds.oa.dev/g/ea0f99f3a90fb95527a596ec8d5e0416?b=77e3fb20bd0c5f1d90c3c8605b53202a26892692&view=slack
+[versions-slack]: https://raw.githubusercontent.com/Open-Athena/thrds/py/screenshots/versions-slack.png
