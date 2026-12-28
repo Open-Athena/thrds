@@ -1,6 +1,6 @@
 import {
   SlackClient
-} from "./chunk-3FNV4LTT.js";
+} from "./chunk-UYSNEOLW.js";
 import "./chunk-OY4HFIJO.js";
 import "./chunk-3ZH5IQC7.js";
 
@@ -16,6 +16,9 @@ function fakeSlack(routes) {
     const body = typeof init.body === "string" ? form ? Object.fromEntries(new URLSearchParams(init.body)) : JSON.parse(init.body) : Object.fromEntries(url.searchParams);
     const call = { method, http, body };
     if (init.body instanceof Uint8Array) call.bytes = init.body;
+    else if (init.body instanceof ReadableStream) call.bytes = new Uint8Array(await new Response(init.body).arrayBuffer());
+    const length = new Headers(init.headers).get("Content-Length");
+    if (length !== null) call.length = Number(length);
     calls.push(call);
     const route = routes[method];
     if (route === void 0) throw new Error(`unexpected Slack method: ${method}`);

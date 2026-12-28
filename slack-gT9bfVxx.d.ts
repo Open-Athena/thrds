@@ -344,8 +344,30 @@ type FileSpec = {
  * inline from the first view).
  */
 declare function isProcessed(file: Record<string, unknown>): boolean;
-/** What `upload` sends: bytes, or a string as UTF-8. */
+/** What `upload` sends: bytes, or a string as UTF-8. `upload` also takes an `UploadStream`. */
 type UploadData = Uint8Array | ArrayBuffer | Blob | string;
+/**
+ * A file's bytes as a stream of a known `length`, which `upload` sends without holding the whole file in memory (a
+ * Worker has 128 MB): e.g. a download's `response.body` and its `Content-Length`. Slack takes the length up front
+ * (`files.getUploadURLExternal`), and the bytes go out with that `Content-Length`; a stream that yields a different
+ * number of bytes fails the upload (`UploadLengthError`). A stream can be read only once, so a failed POST of one isn't
+ * retried. Pass a function that returns a fresh stream (re-fetching the source) to keep `upload`'s retries.
+ */
+interface UploadStream {
+    stream: ReadableStream<Uint8Array> | (() => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>);
+    length: number;
+}
+declare function isUploadStream(data: UploadData | UploadStream): data is UploadStream;
+/** An `UploadStream` yielded a different number of bytes than its `length`. */
+declare class UploadLengthError extends Error {
+    readonly length: number;
+    /** How many it yielded, or (`over`) how many it had yielded when it passed `length`. */
+    readonly yielded: number;
+    readonly over: boolean;
+    constructor(length: number, 
+    /** How many it yielded, or (`over`) how many it had yielded when it passed `length`. */
+    yielded: number, over: boolean);
+}
 declare function toBytes(data: UploadData): Promise<Uint8Array>;
 /**
  * Whether a failed write certainly didn't attach anything: Slack refused it (or refused the edit after a post), or it
@@ -386,11 +408,14 @@ interface UploadOptions {
     title?: string;
     altText?: string;
     /**
-     * Return only once Slack has processed the file (`isProcessed`: a `mimetype`, and thumbnails for an image; needs
-     * `files:read`). On by default: an `image` block on an unprocessed file (`slack_file: {id}`) fails with
-     * `invalid_blocks`, and one attached with `files` first renders on phones as a generic file icon rather than inline.
-     * Processing took ~0.5 s for a 12 KB PNG and ~4.6 s for 3 MB (disky, 2026-11). `true` polls every 0.5 s for up to
-     * 30 s; `false` skips the wait. Past the limit it throws `FileNotProcessedError`, deleting the file if it's unshared.
+     * Return only once Slack has processed the file (`isProcessed`: a `mimetype`, and thumbnails for an image), by
+     * polling `files.info`, which needs `files:read`. On by default for an unshared upload: an `image` block on an
+     * unprocessed file (`slack_file: {id}`) fails with `invalid_blocks`, and one attached with `files` first renders on
+     * phones as a generic file icon rather than inline. Off by default with `channel`: Slack's own file message shows the
+     * file once it's processed, and nothing else uses it. Processing took ~0.5 s for a 12 KB PNG and ~4.6 s for 3 MB
+     * (disky, 2026-11). `true` polls every 0.5 s for up to 30 s; `false` skips the wait. Past the limit it throws
+     * `FileNotProcessedError`, deleting the file if it's unshared. Without `files:read` the wait throws at once, saying
+     * so (and deleting an unshared file).
      */
     processed?: boolean | {
         timeoutMs?: number;
@@ -565,13 +590,14 @@ declare class SlackClient implements ThreadClient {
     edit(messageId: string, m: MsgLike): Promise<Message>;
     /**
      * Upload a file (`files.getUploadURLExternal`, the bytes, `files.completeUploadExternal`); returns its id. Unshared
-     * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block.
+     * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block. `data`
+     * is held in memory, unless it's an `UploadStream`.
      */
-    upload(name: string, data: UploadData, options?: UploadOptions): Promise<string>;
+    upload(name: string, data: UploadData | UploadStream, options?: UploadOptions): Promise<string>;
     /**
      * POST an upload's bytes to its `upload_url`, retrying (like `slackCall`, up to `retries`, exponential from 1 s, or
      * `Retry-After`) on a 429, a 5xx, a timeout or a dropped connection. That's safe: until `completeUploadExternal`,
-     * a re-sent body just replaces the last one.
+     * a re-sent body just replaces the last one. A stream is re-sent only if it comes from a function.
      */
     private sendUpload;
     /**
@@ -686,4 +712,4 @@ declare class SlackClient implements ThreadClient {
     }): Promise<LinkedSyncResult>;
 }
 
-export { fallbackText as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type Encoding as E, FILE_HASHES as F, type SlackUser as G, type TransportOptions as H, USER_TTL_MS as I, type UploadData as J, type UploadOptions as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, assertFilesAttachable as O, attachedFiles as P, buildDetailMessages as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, buildSummaryMessages as V, codePoints as W, collect as X, defaultBullet as Y, definitelyNotAttached as Z, encodingOf as _, type Auth as a, isProcessed as a0, paginate as a1, sectionBlocks as a2, senderOverrides as a3, slackApi as a4, slackCall as a5, splitBody as a6, storedBytes as a7, swapFiles as a8, toBytes as a9, utf8Bytes as aa, webClientTransport as ab, withFiles as ac, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };
+export { definitelyNotAttached as $, type AttachedFile as A, type BulletFn as B, CHANNEL_TTL_MS as C, type SlackSyncOptions as D, type Encoding as E, FILE_HASHES as F, type SlackUser as G, type TransportOptions as H, USER_TTL_MS as I, type UploadData as J, UploadLengthError as K, type LinkedSyncResult as L, MAX_CACHED_USERS as M, NON_IDEMPOTENT as N, type UploadOptions as O, type UploadStream as P, assertFilesAttachable as Q, type Reaction as R, SLACK_API as S, type Transport as T, USERNAME_MAX as U, attachedFiles as V, buildDetailMessages as W, buildSummaryMessages as X, codePoints as Y, collect as Z, defaultBullet as _, type Auth as a, encodingOf as a0, fallbackText as a1, isProcessed as a2, isUploadStream as a3, paginate as a4, sectionBlocks as a5, senderOverrides as a6, slackApi as a7, slackCall as a8, splitBody as a9, storedBytes as aa, swapFiles as ab, toBytes as ac, utf8Bytes as ad, webClientTransport as ae, withFiles as af, type CallOptions as b, CustomSenderFilesError as c, FileNotProcessedError as d, type FileSpec as e, type FileSwap as f, FileSwapError as g, FilesNotAttachedError as h, type FilesSwap as i, type LinkedThread as j, NOT_FOUND_TTL_MS as k, type RetryInfo as l, SLACK_BLOCKS_LIMIT as m, SLACK_MESSAGE_LIMIT as n, SLACK_SECTION_LIMIT as o, type Section as p, type SectionBlock as q, type SenderOverrides as r, SlackApiError as s, SlackClient as t, type SlackClientOptions as u, type SlackDeleteOptions as v, type SlackErrorKind as w, type SlackMessage as x, type SlackPostOptions as y, type SlackResponse as z };

@@ -1,4 +1,4 @@
-import { u as SlackClientOptions, t as SlackClient } from './slack-CLK6XrVC.js';
+import { u as SlackClientOptions, t as SlackClient } from './slack-gT9bfVxx.js';
 import './core-BNb_OG-w.js';
 
 /**
@@ -15,6 +15,8 @@ interface Call {
     body: Record<string, unknown>;
     /** The bytes of a file upload (a POST to an upload URL, whose method is `upload_url`). */
     bytes?: Uint8Array;
+    /** A `Content-Length` the caller set (a streamed upload's), when it did. */
+    length?: number;
 }
 interface Reply {
     status?: number;

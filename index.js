@@ -27,6 +27,7 @@ import {
   encodingOf,
   fallbackText,
   isProcessed,
+  isUploadStream,
   paginate,
   sectionBlocks,
   senderOverrides,
@@ -39,7 +40,7 @@ import {
   utf8Bytes,
   webClientTransport,
   withFiles
-} from "./chunk-3FNV4LTT.js";
+} from "./chunk-UYSNEOLW.js";
 import {
   EditRateLimited,
   OrphanedRepliesError,
@@ -1306,6 +1307,7 @@ export {
   input,
   isProcessed,
   isRich,
+  isUploadStream,
   lineDiff,
   link,
   memoryReceipts,

@@ -752,6 +752,43 @@ function isProcessed(file) {
   if (typeof mimetype !== "string" || !mimetype) return false;
   return !mimetype.startsWith("image/") || Object.keys(file).some((k) => /^thumb_\d+$/.test(k));
 }
+function isUploadStream(data) {
+  return typeof data === "object" && !(data instanceof Uint8Array) && !(data instanceof ArrayBuffer) && !(data instanceof Blob);
+}
+var UploadLengthError = class extends Error {
+  constructor(length, yielded, over) {
+    super(`upload: the stream yielded ${over ? `more than ${length}` : yielded} bytes${over ? "" : `, not its length ${length}`}`);
+    this.length = length;
+    this.yielded = yielded;
+    this.over = over;
+    this.name = "UploadLengthError";
+  }
+  length;
+  yielded;
+  over;
+};
+function exactLength(length, onMismatch) {
+  let yielded = 0;
+  const fail = (controller, e) => {
+    onMismatch(e);
+    controller.error(e);
+  };
+  return new TransformStream({
+    transform(chunk, controller) {
+      yielded += chunk.byteLength;
+      if (yielded > length) fail(controller, new UploadLengthError(length, yielded, true));
+      else controller.enqueue(chunk);
+    },
+    flush(controller) {
+      if (yielded !== length) fail(controller, new UploadLengthError(length, yielded, false));
+    }
+  });
+}
+function fixedLengthBody(stream, length) {
+  const FixedLength = globalThis.FixedLengthStream;
+  if (FixedLength !== void 0) return { body: stream.pipeThrough(new FixedLength(length)) };
+  return { body: stream, headers: { "Content-Length": String(length) }, duplex: "half" };
+}
 async function toBytes(data) {
   if (typeof data === "string") return new TextEncoder().encode(data);
   if (data instanceof Blob) return new Uint8Array(await data.arrayBuffer());
@@ -1152,15 +1189,18 @@ var SlackClient = class _SlackClient {
   }
   /**
    * Upload a file (`files.getUploadURLExternal`, the bytes, `files.completeUploadExternal`); returns its id. Unshared
-   * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block.
+   * unless `channel` is given: attach it to a message with `Msg.files`, or reference it from an `image` block. `data`
+   * is held in memory, unless it's an `UploadStream`.
    */
   async upload(name, data, options = {}) {
-    const bytes = await toBytes(data);
-    const request = { filename: name, length: bytes.byteLength };
+    const body = isUploadStream(data) ? data : await toBytes(data);
+    const length = body instanceof Uint8Array ? body.byteLength : body.length;
+    if (!Number.isSafeInteger(length) || length < 0) throw new RangeError(`upload: length ${length} isn't a byte count`);
+    const request = { filename: name, length };
     if (options.altText !== void 0) request["alt_txt"] = options.altText;
     const target = await this.api("files.getUploadURLExternal", request);
     const id = target["file_id"];
-    await this.sendUpload(target["upload_url"], bytes);
+    await this.sendUpload(target["upload_url"], body);
     const done = { files: [{ id, title: options.title ?? name }] };
     if (options.channel !== void 0) {
       done["channel_id"] = options.channel;
@@ -1168,23 +1208,35 @@ var SlackClient = class _SlackClient {
       if (options.threadTs !== void 0) done["thread_ts"] = options.threadTs;
     }
     await this.api("files.completeUploadExternal", done);
-    const processed = options.processed ?? true;
+    const processed = options.processed ?? options.channel === void 0;
     if (processed) {
       const { timeoutMs: limit = 3e4, intervalMs = 500 } = processed === true ? {} : processed;
       const start = this.now();
+      const discard = async () => {
+        if (options.channel !== void 0) return false;
+        try {
+          await this.deleteFile(id);
+          return true;
+        } catch {
+          return false;
+        }
+      };
       const maxPolls = Math.floor(limit / intervalMs) + 1;
       for (let poll = 1; ; poll++) {
-        if (isProcessed(await this.fileInfo(id))) break;
+        let info;
+        try {
+          info = await this.fileInfo(id);
+        } catch (e) {
+          if (!(e instanceof SlackApiError && e.code === "missing_scope")) throw e;
+          const deleted = await discard();
+          throw new Error(
+            `upload: waiting for Slack to process ${id} (files.info) needs files:read on this token; add the scope, or pass { processed: false }${deleted ? " (deleted the upload)" : ""}`,
+            { cause: e }
+          );
+        }
+        if (isProcessed(info)) break;
         if (poll >= maxPolls || this.now() - start + intervalMs > limit) {
-          let deleted = false;
-          if (options.channel === void 0) {
-            try {
-              await this.deleteFile(id);
-              deleted = true;
-            } catch {
-            }
-          }
-          throw new FileNotProcessedError(id, this.now() - start, deleted);
+          throw new FileNotProcessedError(id, this.now() - start, await discard());
         }
         await (this.options.sleep ?? sleep)(intervalMs);
       }
@@ -1194,19 +1246,26 @@ var SlackClient = class _SlackClient {
   /**
    * POST an upload's bytes to its `upload_url`, retrying (like `slackCall`, up to `retries`, exponential from 1 s, or
    * `Retry-After`) on a 429, a 5xx, a timeout or a dropped connection. That's safe: until `completeUploadExternal`,
-   * a re-sent body just replaces the last one.
+   * a re-sent body just replaces the last one. A stream is re-sent only if it comes from a function.
    */
-  async sendUpload(url, bytes) {
+  async sendUpload(url, upload) {
     const { fetch: fetchImpl = globalThis.fetch, timeoutMs = 3e4, retries = 3, maxRetryWaitMs, onRetry } = this.options;
     const wait = this.options.sleep ?? sleep;
     for (let attempt = 0; ; attempt++) {
       let failure;
       let waitMs = 1e3 * 2 ** attempt;
       let reason;
+      let mismatch;
       try {
+        let body;
+        if (upload instanceof Uint8Array) body = { body: upload };
+        else {
+          const stream = typeof upload.stream === "function" ? await upload.stream() : upload.stream;
+          body = fixedLengthBody(stream.pipeThrough(exactLength(upload.length, (e) => mismatch = e)), upload.length);
+        }
         const response = await fetchImpl(url, {
           method: "POST",
-          body: bytes,
+          ...body,
           ...timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}
         });
         await response.text();
@@ -1220,11 +1279,13 @@ var SlackClient = class _SlackClient {
         else throw failure;
       } catch (e) {
         if (e instanceof SlackApiError) throw e;
+        if (mismatch !== void 0) throw mismatch;
         const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
         failure = timedOut ? new SlackApiError("upload_url", "timeout", 0) : new SlackApiError("upload_url", "transport_error", 0, void 0, void 0, "transport", { cause: e });
         reason = timedOut ? "timeout" : "transport";
       }
-      if (attempt >= retries || maxRetryWaitMs !== void 0 && waitMs > maxRetryWaitMs) throw failure;
+      const resendable = upload instanceof Uint8Array || typeof upload.stream === "function";
+      if (!resendable || attempt >= retries || maxRetryWaitMs !== void 0 && waitMs > maxRetryWaitMs) throw failure;
       onRetry?.({ method: "upload_url", attempt: attempt + 1, waitMs, reason });
       await wait(waitMs);
     }
@@ -1649,6 +1710,7 @@ export {
   FileSwapError,
   FILE_HASHES,
   isProcessed,
+  isUploadStream,
   toBytes,
   definitelyNotAttached,
   swapFiles,
@@ -1656,4 +1718,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-3FNV4LTT.js.map
+//# sourceMappingURL=chunk-UYSNEOLW.js.map
