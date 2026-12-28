@@ -188,13 +188,15 @@ Its `slack/*` subpath naming wasn't adopted: flat subpaths (`/receiver`, `/d1`, 
 
 ### Migration specs (untracked in each repo, for that repo's session)
 
-| Repo | Spec | Notes |
-|---|---|---|
-| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged |
-| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives |
-| oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation |
-| rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` |
-| oa/emoji | `specs/adopt-thrds-toolkit.md` | `syncDigest` → `syncSlots` over Durable Object storage; leaderboard edit-only |
-| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete |
-| oa/applitrack | `specs/adopt-thrds-toolkit.md` | 9 transport copies, receiver (fixes `url_verification` before verify), blocklist via `beforeCall` |
-| oa/oa-internal-coordination | `specs/echo-as-author.md` (updated) | derived avatars + optional `syncSlots` over `threadStore` |
+`@open-athena/thrds@^0.2.0` goes to npm only after every consumer runs on a `ts-dist` SHA (each spec's last section). Status as of 2026-12-28, from each repo's pin and spec:
+
+| Repo | Spec | Notes | Status |
+|---|---|---|---|
+| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | not started: `@rdub/thrds` on the `runsascoded/thrds` `ts-dist` branch |
+| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | in progress: fleet `12f4449` (`0.2.0-dist.c354628`), site `b1723cd` (`dist.d8698ff`) |
+| oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation | done, `e880960` (`dist.9073e29`) |
+| rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` | in progress, `e880960` (`dist.9073e29`) |
+| oa/emoji | `specs/adopt-thrds-toolkit.md` | `syncDigest` → `syncSlots` over Durable Object storage; leaderboard edit-only | done, `6b342fa` (`dist.5a0cd26`) |
+| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete | steps 1–5 done on `9d82618` (`dist.627e24b`); not deployed yet |
+| oa/applitrack | `specs/adopt-thrds-toolkit.md` | 9 transport copies, receiver (fixes `url_verification` before verify), blocklist via `beforeCall` | not started: no thrds dependency |
+| oa/oa-internal-coordination | `specs/echo-as-author.md` (updated) | derived avatars + optional `syncSlots` over `threadStore` | done, `e880960` (`dist.9073e29`) |
