@@ -7,6 +7,10 @@ Two layers:
 - **[CLI](#cli)** — draft threads/posts/PRs as local markdown, one session per doc in a private git repo mirrored to a secret gist, then sync or publish per platform: [`thrds slack`](#slack--thrds-slack--slck) (a.k.a. `slck`), [`thrds github`](#github--thrds-github--ghpr) (a.k.a. `ghpr`), [`thrds discord`](#discord--thrds-discord), [`thrds bsky`](#bluesky--thrds-bsky), [`thrds mastodon`](#mastodon--thrds-mastodon), [`thrds capture`](#capture--thrds-capture).
 - **[Library](#library)** — `SlackClient` / `DiscordClient` / `BskyClient` / `MastodonClient` take a desired thread state (list of message contents), diff against existing messages, and apply minimal edits/posts/deletes to converge.
 
+[![The version viewer on a made-up session: its versions listed on the left, and one revision's changes on the right, each changed word, removed message and added message marked][versions-edit]][demo-edit]
+
+*A [made-up session][demo] in the hosted version viewer: a weekly digest drafted, staged in a Slack self-DM, revised, and pulled back with a reply ([more](#history--slck-versions)).*
+
 > A TypeScript port (Slack subset) lives on the [`ts` branch][ts-branch], published on npm as [`@open-athena/thrds`][npm]; both share `tests/fixtures/sync.json` as the cross-language contract for the sync algorithm.
 
 ## Install
@@ -343,6 +347,14 @@ The diff runs in TypeScript: the viewer's page computes it from the raw history 
 
 A session with a gist can also be read on the web: `slck open -v` opens the gist in the hosted viewer, at `https://thrds.oa.dev/g/<gist_id>` (set `THRDS_VIEWER_URL` to use another deployment). The hosted viewer (`site/` on the [`ts` branch][ts-branch]) clones the gist in the page and runs the same engine. Each deployment shows only its owners' gists. A secret gist is readable by anyone with its id, so the viewer exposes nothing the gist link doesn't.
 
+For example, [a made-up session][demo] ([its gist][demo-gist]): a weekly digest drafted, staged in a Slack self-DM, revised, and pulled back. The image at the top of this page is its revision that tightened the numbers. Below are the same revision as Slack would draw it (`view=slack`), and the pull, which brought back an edit made in Slack and a reply:
+
+![The same revision in the slack view: the thread as Slack draws it, the removed reply struck through and the added ones marked in the gutter][versions-slack]
+
+![The pull: message 3 edited in Slack, and a reply added][versions-pull]
+
+The images in `screenshots/` are taken from that page: run [scrns] in the repo root (it reads `scrns.config.json`) to retake them.
+
 ### `THRDS_NO_PUSH`
 
 Every state-mutating verb auto-commits **and pushes** to the session's gist. `THRDS_NO_PUSH=1` keeps the local commits and skips every push (announced on stderr, never silent) — useful when exercising a real session's code paths without writing to its gist, including from a *copy* of a session dir, which carries `.git` and its remotes along and so is not by itself an isolated sandbox.
@@ -606,3 +618,10 @@ TypeScript ([`@open-athena/thrds`][npm]):
 [editable-images]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/editable-images.md
 [chat-update]: https://docs.slack.dev/reference/methods/chat.update
 [modifying-messages]: https://docs.slack.dev/messaging/modifying-messages
+[demo]: https://thrds.oa.dev/g/ea0f99f3a90fb95527a596ec8d5e0416
+[demo-edit]: https://thrds.oa.dev/g/ea0f99f3a90fb95527a596ec8d5e0416?b=77e3fb20bd0c5f1d90c3c8605b53202a26892692
+[demo-gist]: https://gist.github.com/ea0f99f3a90fb95527a596ec8d5e0416
+[versions-edit]: screenshots/versions-edit.png
+[versions-slack]: screenshots/versions-slack.png
+[versions-pull]: screenshots/versions-pull.png
+[scrns]: https://www.npmjs.com/package/scrns

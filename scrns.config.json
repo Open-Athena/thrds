@@ -1,0 +1,27 @@
+{
+  "host": "thrds.oa.dev",
+  "https": true,
+  "screenshots": {
+    "versions-edit": {
+      "query": "g/ea0f99f3a90fb95527a596ec8d5e0416?b=77e3fb20bd0c5f1d90c3c8605b53202a26892692",
+      "selector": ".tvv-thread-head",
+      "width": 1100,
+      "height": 560,
+      "preScreenshotSleep": 1000
+    },
+    "versions-slack": {
+      "query": "g/ea0f99f3a90fb95527a596ec8d5e0416?b=77e3fb20bd0c5f1d90c3c8605b53202a26892692&view=slack",
+      "selector": ".tvv-thread-head",
+      "width": 1100,
+      "height": 560,
+      "preScreenshotSleep": 1000
+    },
+    "versions-pull": {
+      "query": "g/ea0f99f3a90fb95527a596ec8d5e0416?b=2e46769c9ce271075f7988409f6c6896f42ee5e9",
+      "selector": ".tvv-thread-head",
+      "width": 1100,
+      "height": 560,
+      "preScreenshotSleep": 1000
+    }
+  }
+}
