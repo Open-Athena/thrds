@@ -170,12 +170,16 @@ Add scopes under **OAuth & Permissions** (User Token Scopes vs. Bot Token Scopes
 | Scope | Needed for | Session verbs | CRUD / `sync()` |
 | --- | --- | :---: | :---: |
 | `chat:write` | Post / edit / delete messages | ✓ | ✓ |
+| `channels:history`, `groups:history`, `mpim:history` | Read a thread back in a public / private channel or group DM (`im:history` below covers DMs): `pull`, `diff`, the reconcile in `push` / `promote`, `sync()` | ✓ (for the conversation types you use) | ✓ |
 | `groups:write` | Create + archive staging PCs | ✓ (`init`, `push`, `archive`) | — |
 | `im:history`; `im:write` or `im:read` | Self-DM staging: read your self-DM back; find it (`conversations.open`, else your DMs) | ✓ (`init -s dm`) | — |
 | `groups:read` | Read + resolve `#name` for private channels | ✓ | ✓ |
+| `mpim:read` | Look up a group DM (`conversations.info`) | If using group DMs | If using group DMs |
 | `channels:read` | Resolve `#name` for public channels | ✓ (if pushing/pulling public) | ✓ (public channels) |
 | `users:read` | Resolve foreign-author names on `pull` | ✓ (`pull`) | — |
 | `emoji:read` | Download custom workspace emoji on `pull` | ✓ (`pull`) | — |
+| `files:write` | Upload a doc's images (`![alt](path)`, `Msg(images=…)`), shown as image blocks | If a doc has images | If used |
+| `files:read` | Wait until Slack has processed an upload (`files.info`): an image block on an unprocessed file fails with `invalid_blocks` | If a doc has images | If used |
 | `chat:write.customize` | Per-message `username` / `icon_*` (bot token only — `post` errors under a user token) | If used | If used |
 | `reactions:read` | `SenderChangePolicy` pre-flight (library) | — | If using aggressive-mode `sync` |
 | `reactions:write` | Converge your own reactions to a message's `<!-- reactions: … -->` line | If used | If used |
@@ -556,16 +560,44 @@ class Action:
 | `suppress_embeds` | `False` | Discord: suppress link previews |
 | `suppress_unfurls` | `True` | Slack: suppress link previews |
 
+### Upgrading from an early-2026 build
+
+What changed for code pinned to a spring-2026 commit (`runsascoded/thrds@…`), found moving [hudcostreets/path] and [hudcostreets/nj-crashes] forward:
+- **Install from `Open-Athena/thrds`:** `thrds @ git+https://github.com/Open-Athena/thrds@<sha>`.
+- **Thread content reads back as Markdown:** `[text](url)`, `&` and emoji characters, not raw mrkdwn (`<url|text>`, `&amp;`, `:thread:`). Code that finds its own earlier message by its text should match the Markdown form. What goes out is unchanged.
+- **Fakes of `ThreadClient`** (`thrds/protocol.py`) need the keyword arguments `sync` now passes, e.g. `images=` on `post` / `edit`.
+
 ## Used by
 
-- [hudcostreets/nj-crashes] — Slack crash-notification threads (`SlackClient.sync()`)
+Python:
+- [hudcostreets/nj-crashes] ([crashes.hudcostreets.org]) — a Slack thread per fatal crash, re-synced as the crash record is revised (`SlackClient.sync()`)
+- [hudcostreets/path] ([path.hudcostreets.org]) — data-update notices in Slack (`SlackClient`, `Thread`)
+- [Open-Athena/disky] — storage digests posted to Slack
+- [runsascoded/watchy] ([gh.oa.dev]) — GitHub stars and follows posted to Slack
 - [Open-Athena/marin-discord] — Discord summary threads (`DiscordClient.sync_linked()`)
+
+TypeScript ([`@open-athena/thrds`][npm]):
+- [Open-Athena/auth] ([auth.oa.dev]) — access-log activity threads, kept in place with `syncSlots`
+- [Open-Athena/emoji-bot] — emoji digests, weekly threads and contributor leaderboards (`syncSlots` over Durable Object storage)
+- [Open-Athena/disky] — a storage-usage card whose plot images are swapped in place every hour (`replaceFiles`)
+- [hudcostreets/ctbk.dev] ([ctbk.dev]) — bike-share feed health alerts: the firing message, then a reply when it resolves (`sync`)
 
 [ghpr]: https://github.com/runsascoded/ghpr
 [ghpr-py]: https://pypi.org/project/ghpr-py/
 [raw-spec]: specs/done/raw-mrkdwn-passthrough.md
 [hudcostreets/nj-crashes]: https://github.com/hudcostreets/nj-crashes
 [Open-Athena/marin-discord]: https://github.com/Open-Athena/marin-discord
+[crashes.hudcostreets.org]: https://crashes.hudcostreets.org
+[hudcostreets/path]: https://github.com/hudcostreets/path
+[path.hudcostreets.org]: https://path.hudcostreets.org
+[Open-Athena/disky]: https://github.com/Open-Athena/disky
+[runsascoded/watchy]: https://github.com/runsascoded/watchy
+[gh.oa.dev]: https://gh.oa.dev
+[Open-Athena/auth]: https://github.com/Open-Athena/auth
+[auth.oa.dev]: https://auth.oa.dev
+[Open-Athena/emoji-bot]: https://github.com/Open-Athena/emoji-bot
+[hudcostreets/ctbk.dev]: https://github.com/hudcostreets/ctbk.dev
+[ctbk.dev]: https://ctbk.dev
 [ts-branch]: https://github.com/Open-Athena/thrds/tree/ts
 [npm]: https://www.npmjs.com/package/@open-athena/thrds
 [editable-images]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/editable-images.md
