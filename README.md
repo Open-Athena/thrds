@@ -129,6 +129,8 @@ Nothing is posted without a `y` at the watcher's prompt, and `watch` has no `-y`
 
 **Headings, dividers and task lists.** Slack stores a Markdown heading (from a `markdown` block, or rich text pasted into its composer) as a `header` block with a `level`, and `---` as a `divider` block, splitting the rest into several `rich_text` blocks. Read-back takes every block in order: a `header` as a `#` heading of its level, a `divider` as `---`, a checklist as `- [ ]` / `- [x]`, and a code block with its language. Sending them is not done yet: a doc's `#` heading or `---` still goes out as literal mrkdwn text.
 
+**The "(edited)" label.** Every `chat.update` records an edit (the message gains `edited.ts`), but Slack labels only edits by people: a message with a `bot_id` never shows "(edited)", so a bot token's edits to its own posts stay unlabeled ([`chat.update`][chat-update], [Modifying messages][modifying-messages]). The docs add that an update sending `blocks` hides it; in thrds' own checks a user token's edit showed it after a plain-text or `rich_text` body, but not under `section` blocks.
+
 **Editable images: attached file vs. image block.** Both kinds edit in place (same `ts`, no new notification), but only an **attached file** offers Download / Save on Slack's phone apps:
 
 | | Attached file | Image block |
@@ -602,3 +604,5 @@ TypeScript ([`@open-athena/thrds`][npm]):
 [ts-branch]: https://github.com/Open-Athena/thrds/tree/ts
 [npm]: https://www.npmjs.com/package/@open-athena/thrds
 [editable-images]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/editable-images.md
+[chat-update]: https://docs.slack.dev/reference/methods/chat.update
+[modifying-messages]: https://docs.slack.dev/messaging/modifying-messages
