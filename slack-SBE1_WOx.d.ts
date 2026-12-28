@@ -355,7 +355,8 @@ type UploadData = Uint8Array | ArrayBuffer | Blob | string;
  * Worker has 128 MB): e.g. a download's `response.body` and its `Content-Length`. Slack takes the length up front
  * (`files.getUploadURLExternal`), and the bytes go out with that `Content-Length`; a stream that yields a different
  * number of bytes fails the upload (`UploadLengthError`). A stream can be read only once, so a failed POST of one isn't
- * retried. Pass a function that returns a fresh stream (re-fetching the source) to keep `upload`'s retries.
+ * retried. Pass a function that returns a fresh stream (re-fetching the source) to keep `upload`'s retries. An error the
+ * function throws is rethrown as-is, without a retry: retry inside it if its source is flaky.
  */
 interface UploadStream {
     stream: ReadableStream<Uint8Array> | (() => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>);

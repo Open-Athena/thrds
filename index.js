@@ -16,6 +16,7 @@ import {
   SlackClient,
   USERNAME_MAX,
   USER_TTL_MS,
+  UploadLengthError,
   assertFilesAttachable,
   attachedFiles,
   buildDetailMessages,
@@ -40,7 +41,7 @@ import {
   utf8Bytes,
   webClientTransport,
   withFiles
-} from "./chunk-PNFGDV53.js";
+} from "./chunk-BMZEYXQZ.js";
 import {
   EditRateLimited,
   OrphanedRepliesError,
@@ -1268,6 +1269,7 @@ export {
   THRDS_HASH,
   USERNAME_MAX,
   USER_TTL_MS,
+  UploadLengthError,
   actions,
   apply,
   applyOrder,

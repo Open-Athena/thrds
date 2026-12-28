@@ -1293,13 +1293,13 @@ var SlackClient = class _SlackClient {
       let waitMs = 1e3 * 2 ** attempt;
       let reason;
       let mismatch;
+      let body;
+      if (upload instanceof Uint8Array) body = { body: upload };
+      else {
+        const stream = typeof upload.stream === "function" ? await upload.stream() : upload.stream;
+        body = fixedLengthBody(stream.pipeThrough(exactLength(upload.length, (e) => mismatch = e)), upload.length);
+      }
       try {
-        let body;
-        if (upload instanceof Uint8Array) body = { body: upload };
-        else {
-          const stream = typeof upload.stream === "function" ? await upload.stream() : upload.stream;
-          body = fixedLengthBody(stream.pipeThrough(exactLength(upload.length, (e) => mismatch = e)), upload.length);
-        }
         const response = await fetchImpl(url, {
           method: "POST",
           ...body,
@@ -1748,6 +1748,7 @@ export {
   FILE_HASHES,
   isProcessed,
   isUploadStream,
+  UploadLengthError,
   toBytes,
   definitelyNotAttached,
   swapFiles,
@@ -1755,4 +1756,4 @@ export {
   withFiles,
   SlackClient
 };
-//# sourceMappingURL=chunk-PNFGDV53.js.map
+//# sourceMappingURL=chunk-BMZEYXQZ.js.map
