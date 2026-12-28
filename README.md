@@ -13,6 +13,16 @@ It uses only Web APIs (`fetch`, `crypto.subtle`), so it runs on Cloudflare Worke
 
 > The Python impl lives on the [`py` branch][py-branch] (and on PyPI as [`thrds`][pypi]). [`specs/done/slack-toolkit-reuse.md`][toolkit-spec] maps which pieces replace which hand-written code in OA projects. Each of those projects has a `specs/adopt-thrds-toolkit.md`.
 
+## Used by
+
+Public projects built on it:
+- [Open-Athena/auth] ([auth.oa.dev]): its access log posts activity threads to Slack, kept in place with `syncSlots`.
+- [Open-Athena/emoji-bot]: emoji digests, weekly threads and contributor leaderboards, as `syncSlots` over Durable Object storage.
+- [Open-Athena/disky]: a storage-usage card whose plot images are swapped in place every hour (`replaceFiles`).
+- [hudcostreets/ctbk.dev] ([ctbk.dev]): bike-share feed health alerts, one thread per alert: the firing message, then a reply when it resolves (`sync`).
+
+The Python package (the [`py` branch][py-branch]) has its own list.
+
 ## Install
 
 ```bash
@@ -30,6 +40,28 @@ pnpm add @open-athena/thrds
 | `@open-athena/thrds/avatar` | `badgedSvg`, `BADGES`, identicons, content-addressed (`publishAvatar`) and stateless (`derivedAvatarUrl`) hosting |
 | `@open-athena/thrds/testing` | `fakeSlack` (recording `fetch`), `fakeChannel` (a stateful fake channel with failure injection), `fakeSleep` |
 | `@open-athena/thrds/schema/thrds.sql` | the D1/SQLite schema, for wrangler migrations |
+
+## Scopes
+
+Which OAuth scopes each part needs, and why. Add only the rows for what you use.
+
+| Scope | Needed by | Why |
+|---|---|---|
+| `chat:write` | `post`, `edit`, `delete`, `postEphemeral`, `sync`, `syncSlots` / `upsert` | Writing messages. Edits and deletes reach only the token's own messages. |
+| `chat:write.customize` | a per-message sender (`username`, `iconUrl`, `iconEmoji`; `senderFor`) | Without it Slack drops the override. Bot tokens only; `canCustomizeSender()` checks. |
+| `channels:history`, `groups:history`, `im:history`, `mpim:history` (for the conversation types you read) | `list`, `message`, `history`, `messages`, `find` / `findByMetadata`, `replyCount`; `sync`; `syncSlots` recovery (`recover: "scan"`); `delete`'s orphan check; `replaceFiles` without `previous` | Anything that reads a thread back. `sync` reads the thread to diff it, and `syncSlots` scans it to resolve an interrupted post. Reactions come back with the messages, so reading them needs no `reactions:read`. |
+| `channels:read`, `groups:read` | `channelId("#name")` | Resolving a name lists conversations. Pass ids to skip it. |
+| `users:read` | `userInfo`, `users()`, `senderFor(id)` | Names and photos. |
+| `users:read.email` | `userByEmail`, `senderFor(email)` | Looking a person up by email. |
+| `usergroups:read` | `usergroupMembers` | |
+| `im:write` (`mpim:write` for a group DM) | `openDm` | `conversations.open`. |
+| `reactions:write` | `react` / `unreact` | |
+| `reactions:read` | `reactions(ts)` | The one call that reads reactions on their own. |
+| `files:write` | `upload`, `upsertFiles` / `replaceFiles`, `deleteFile` | |
+| `files:read` | an unshared `upload` (or `processed: true`), `fileInfo` | The wait polls `files.info` until Slack has processed the file, since an image block or `Msg.files` on an unprocessed one fails or renders as a file icon. A shared upload doesn't wait, so it doesn't need this. |
+| `commands` | slash commands, through `slackHandler` | Set in the app manifest; the receiver needs the signing secret, not a scope. |
+
+`auth.test`, `chat.getPermalink` and the `views.*` calls (`openView`, …) need no scope. A missing one fails as `SlackApiError` with `code: "missing_scope"`; the processing wait and `delete`'s orphan check say which scope to add.
 
 ## Transport
 
@@ -412,6 +444,15 @@ const { client, writes } = fakeChannel({
 
 `fakeChannel` behaves like a Slack channel: it assigns ts, keeps threads and metadata, and answers `message_not_found` / `thread_not_found`. It records every write. `intercept` injects failures: throw `timeoutError()` to simulate a post that timed out. To run `d1Store` against real SQL, use `sqliteD1(new DatabaseSync(":memory:"))` (from `/d1`).
 
+## Upgrading from 0.1
+
+Changes that broke 0.1 code (`@rdub/thrds`, or `@open-athena/thrds@0.1.x`):
+- **The package name:** `@rdub/thrds` is now `@open-athena/thrds`.
+- **Errors** are `SlackApiError`, whose message is `<method>: <code>` (was `Slack API error: <code>`). Match on `e instanceof SlackApiError && e.code === "cant_update_message"`, not on the message.
+- **The protected `request(method, payload)`** is gone. A subclass calls the public `api(method, body, options)`.
+- **Each method is sent as Slack documents it** (GET, JSON or form; `encodingOf`). A test fake that parses every request as a JSON POST needs to read query parameters and form bodies; `fakeSlack` does.
+- **`SlotRecord`** gained `files` / `fileHashes`, and `SlotState` gained `thread`. Code that mirrors these types structurally needs the new fields.
+
 ## Hosted version viewer
 
 [`site/`](site/README.md) hosts the viewer `slck versions` serves, for a session's gist. It's a Cloudflare Worker, one deployment per org, that shows that org's gists at `/g/<gist id>`. It isn't part of the npm package.
@@ -425,6 +466,12 @@ const { client, writes } = fakeChannel({
 CI on tag `ts-vX.Y.Z` publishes to npm via [OIDC trusted publishing][npm-tp], so there's no long-lived `NPM_TOKEN`. Every push to `ts` also builds the [`ts-dist`][ts-dist] branch, installable by SHA.
 
 [py-branch]: https://github.com/Open-Athena/thrds/tree/py
+[Open-Athena/auth]: https://github.com/Open-Athena/auth
+[auth.oa.dev]: https://auth.oa.dev
+[Open-Athena/emoji-bot]: https://github.com/Open-Athena/emoji-bot
+[Open-Athena/disky]: https://github.com/Open-Athena/disky
+[hudcostreets/ctbk.dev]: https://github.com/hudcostreets/ctbk.dev
+[ctbk.dev]: https://ctbk.dev
 [pypi]: https://pypi.org/project/thrds
 [toolkit-spec]: https://github.com/Open-Athena/thrds/blob/ts/specs/done/slack-toolkit-reuse.md
 [npm-tp]: https://docs.npmjs.com/trusted-publishers
