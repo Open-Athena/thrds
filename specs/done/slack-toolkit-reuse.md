@@ -192,7 +192,7 @@ Its `slack/*` subpath naming wasn't adopted: flat subpaths (`/receiver`, `/d1`, 
 
 | Repo | Spec | Notes | Status |
 |---|---|---|---|
-| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | not started: `@rdub/thrds` on the `runsascoded/thrds` `ts-dist` branch |
+| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | done, deployed 2026-12-28 on `9d82618` (`dist.627e24b`); switches to `^0.2.0` once it's published |
 | disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | in progress: fleet `12f4449` (`0.2.0-dist.c354628`), site `b1723cd` (`dist.d8698ff`) |
 | oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation | done, `e880960` (`dist.9073e29`) |
 | rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` | in progress, `e880960` (`dist.9073e29`) |
