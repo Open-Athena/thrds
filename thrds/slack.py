@@ -1450,7 +1450,7 @@ class SlackClient:
         thread_ts: str | None = None,
         title: str | None = None,
         alt_text: str | None = None,
-        processed: bool | float = True,
+        processed: bool | float | None = None,
         poll_interval: float = 0.5,
     ) -> str:
         """Upload a file (``files.getUploadURLExternal``, the bytes,
@@ -1462,15 +1462,18 @@ class SlackClient:
         a message with ``edit(..., files=[id])``, or reference it from an
         ``image`` block (``slack_file: {id}``).
 
-        ``processed`` (on by default; needs ``files:read``) waits until Slack
-        has processed the file (`is_processed`: a ``mimetype``, and thumbnails
-        for an image). Until then an image block on it fails with
-        ``invalid_blocks``, and an attached one renders on phones as a generic
-        file icon rather than inline. It took ~0.5 s for a 12 KB PNG and
-        ~4.6 s for 3 MB (disky, 2026-11). ``True`` polls every
-        ``poll_interval`` (0.5 s) for up to 30 s; a number is the timeout in
-        seconds; ``False`` skips the wait. Past it, `FileNotProcessedError`,
-        deleting the file if it's unshared.
+        ``processed`` waits until Slack has processed the file (`is_processed`:
+        a ``mimetype``, and thumbnails for an image), polling ``files.info``,
+        which needs ``files:read``. On by default for an unshared upload: until
+        then an image block on it fails with ``invalid_blocks``, and an attached
+        one renders on phones as a generic file icon rather than inline. Off by
+        default with ``channel``: Slack's own file message shows the file once
+        it's processed. It took ~0.5 s for a 12 KB PNG and ~4.6 s for 3 MB
+        (disky, 2026-11). ``True`` polls every ``poll_interval`` (0.5 s) for up
+        to 30 s; a number is the timeout in seconds; ``False`` skips the wait.
+        Past it, `FileNotProcessedError`, deleting the file if it's unshared.
+        Without ``files:read`` the wait fails at once, saying so (and deleting
+        an unshared file).
 
         The bytes POST is retried (3 times, exponential from 1 s, or
         ``Retry-After``) on a 429, a 5xx, a timeout or a dropped connection:
@@ -1494,23 +1497,41 @@ class SlackClient:
             if thread_ts is not None:
                 done["thread_ts"] = thread_ts
         self._request("files.completeUploadExternal", done)
+        if processed is None:
+            processed = channel is None
         if processed:
             timeout = 30.0 if processed is True else float(processed)
             start = time.monotonic()
+
+            def discard() -> bool:
+                """Delete an unshared upload nothing can use; whether that worked."""
+                if channel is not None:
+                    return False
+                try:
+                    self.delete_file(file_id)
+                    return True
+                except Exception:
+                    return False
+
+            def info() -> dict:
+                try:
+                    return self.file_info(file_id)
+                except SlackApiError as e:
+                    if e.code != "missing_scope":
+                        raise
+                    deleted = " (deleted the upload)" if discard() else ""
+                    raise SlackApiError("files.info", e.code, (
+                        f"upload: waiting for Slack to process {file_id} (files.info) needs files:read on this "
+                        f"token; add the scope, or pass processed=False{deleted}"
+                    )) from e
+
             # Bounded by polls as well as time, so a patched-out clock can't spin.
             max_polls = int(timeout / poll_interval) + 1
             poll = 1
-            while not is_processed(self.file_info(file_id)):
+            while not is_processed(info()):
                 waited = time.monotonic() - start
                 if poll >= max_polls or waited + poll_interval > timeout:
-                    deleted = False
-                    if channel is None:
-                        try:
-                            self.delete_file(file_id)
-                            deleted = True
-                        except Exception:
-                            pass  # Reported via `deleted=False`.
-                    raise FileNotProcessedError(file_id, round(waited, 3), deleted)
+                    raise FileNotProcessedError(file_id, round(waited, 3), discard())
                 time.sleep(poll_interval)
                 poll += 1
         return file_id

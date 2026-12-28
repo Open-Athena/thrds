@@ -124,9 +124,9 @@ def test_upload_unshared_and_processed_by_default(uploads):
     assert uploads == [("https://files.slack.test/up/1", b"PNG!")]
 
 
-def test_upload_shared_into_a_thread_str_as_utf8(uploads):
+def test_upload_shared_into_a_thread_str_as_utf8_without_waiting(uploads):
     c = _Files()
-    c.upload("notes.txt", "héllo", channel="C9", initial_comment="notes", thread_ts="1.0", title="Notes", processed=False)
+    c.upload("notes.txt", "héllo", channel="C9", initial_comment="notes", thread_ts="1.0", title="Notes")
     assert c.calls == [
         ("files.getUploadURLExternal", {"filename": "notes.txt", "length": "6"}, "form"),
         ("files.completeUploadExternal", {
@@ -135,6 +135,33 @@ def test_upload_shared_into_a_thread_str_as_utf8(uploads):
         }, "json"),
     ]
     assert uploads == [("https://files.slack.test/up/1", "héllo".encode())]
+
+
+def test_upload_shared_waits_only_when_asked(uploads, clock):
+    c = _Files(unprocessed=1)
+    c.upload("a.png", b"A", channel="C9", processed=True)
+    assert [call[0] for call in c.calls] == [
+        "files.getUploadURLExternal", "files.completeUploadExternal", "files.info", "files.info",
+    ]
+
+
+def test_upload_wait_without_files_read_says_so_and_deletes_the_unshared_file(uploads):
+    class _NoFilesRead(_Files):
+        def _request(self, endpoint, data=None, method=None, form=None):
+            if endpoint == "files.info":
+                self.calls.append((endpoint, data, encoding_of(endpoint, method, form)))
+                raise SlackApiError(endpoint, "missing_scope")
+            return super()._request(endpoint, data, method, form)
+
+    c = _NoFilesRead()
+    with pytest.raises(SlackApiError) as e:
+        c.upload("a.png", b"A")
+    assert (str(e.value), e.value.code, [call[0] for call in c.calls]) == (
+        "upload: waiting for Slack to process F1 (files.info) needs files:read on this token; "
+        "add the scope, or pass processed=False (deleted the upload)",
+        "missing_scope",
+        ["files.getUploadURLExternal", "files.completeUploadExternal", "files.info", "files.delete"],
+    )
 
 
 def test_upload_processed_polls_until_mimetype(uploads, clock):

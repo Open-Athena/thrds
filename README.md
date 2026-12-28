@@ -152,7 +152,7 @@ Slack never shows files on a message with a sender override (`username`, `icon_e
 Attach files from a client without sender overrides. To keep a custom-named OP (a digest posted as "cw"), put the files on a plain reply in its thread: post it once from a client without overrides, then `replace_files(reply_ts, …)` each run. Reading a reply back by its ts returns the reply itself, so `previous` isn't needed (TS `specs/done/editable-images.md`, experiment 4 vii).
 
 The pieces:
-- `upload(name, data, processed=True)`: polls `files.info` every 0.5 s for up to 30 s until there's a `mimetype` and, for an image, thumbnails. The bytes POST retries a 5xx, a 429 or a timeout.
+- `upload(name, data, channel=None, processed=None)`: an unshared upload polls `files.info` (`files:read`) every 0.5 s for up to 30 s until there's a `mimetype` and, for an image, thumbnails. A shared one (`channel`) doesn't wait unless `processed=True`: Slack's file message shows it once it's ready. The bytes POST retries a 5xx, a 429 or a timeout.
 - `edit(..., files=)`: omitting it keeps the attached files, and `[]` detaches them.
 - `post(..., files=)`, `delete_file`, `file_info`.
 
