@@ -188,15 +188,15 @@ Its `slack/*` subpath naming wasn't adopted: flat subpaths (`/receiver`, `/d1`, 
 
 ### Migration specs (untracked in each repo, for that repo's session)
 
-`@open-athena/thrds@^0.2.0` goes to npm only after every consumer runs on a `ts-dist` SHA (each spec's last section). Status as of 2026-12-28, from each repo's pin and spec:
+`@open-athena/thrds@^0.2.0` was to go to npm once every consumer ran on a `ts-dist` SHA (each spec's last section). It went out 2026-12-29, with watchy stalled and applitrack not started: both can adopt `^0.2.0` from npm directly. Status as of 2026-12-29, from each repo's pin and spec:
 
 | Repo | Spec | Notes | Status |
 |---|---|---|---|
-| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | done, deployed 2026-12-28 on `9d82618` (`dist.627e24b`); switches to `^0.2.0` once it's published |
-| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | in progress: fleet `12f4449` (`0.2.0-dist.c354628`), site `b1723cd` (`dist.d8698ff`) |
+| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | done, deployed 2026-12-28 on `9d82618` (`dist.627e24b`); told to switch to `^0.2.0` |
+| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | fleet and site on `9d82618` (`dist.627e24b`) |
 | oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation | done, `e880960` (`dist.9073e29`) |
-| rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` | in progress, `e880960` (`dist.9073e29`) |
+| rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` | stalled since 2026-11-19 on `e880960` (`dist.9073e29`), no session; adopt `^0.2.0` |
 | oa/emoji | `specs/adopt-thrds-toolkit.md` | `syncDigest` → `syncSlots` over Durable Object storage; leaderboard edit-only | done, `6b342fa` (`dist.5a0cd26`) |
-| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete | steps 1–5 done on `9d82618` (`dist.627e24b`); not deployed yet |
-| oa/applitrack | `specs/adopt-thrds-toolkit.md` | 9 transport copies, receiver (fixes `url_verification` before verify), blocklist via `beforeCall` | not started: no thrds dependency |
+| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete | done, deployed 2026-12-28 on `b200115` (`dist.71d8b39`), streaming its reels and posting carousels with `uploadFiles` |
+| oa/applitrack | `specs/adopt-thrds-toolkit.md` | 9 transport copies, receiver (fixes `url_verification` before verify), blocklist via `beforeCall` | not started: no thrds dependency; adopt `^0.2.0` |
 | oa/oa-internal-coordination | `specs/echo-as-author.md` (updated) | derived avatars + optional `syncSlots` over `threadStore` | done, `e880960` (`dist.9073e29`) |
