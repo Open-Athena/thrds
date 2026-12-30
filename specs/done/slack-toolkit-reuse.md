@@ -188,15 +188,15 @@ Its `slack/*` subpath naming wasn't adopted: flat subpaths (`/receiver`, `/d1`, 
 
 ### Migration specs (untracked in each repo, for that repo's session)
 
-`@open-athena/thrds@^0.2.0` was to go to npm once every consumer ran on a `ts-dist` SHA (each spec's last section). It went out 2026-12-29, with watchy stalled and applitrack not started: both can adopt `^0.2.0` from npm directly. Status as of 2026-12-29, from each repo's pin and spec:
+`@open-athena/thrds@^0.2.0` was to go to npm once every consumer ran on a `ts-dist` SHA (each spec's last section). It went out 2026-12-29, with watchy stalled and applitrack not started: both can adopt `^0.2.0` from npm directly. By the end of 2026-12-29 every other consumer was on `^0.2.0` from npm. Status, from each repo's session:
 
 | Repo | Spec | Notes | Status |
 |---|---|---|---|
-| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | done, deployed 2026-12-28 on `9d82618` (`dist.627e24b`); told to switch to `^0.2.0` |
-| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | fleet and site on `9d82618` (`dist.627e24b`) |
-| oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation | done, `e880960` (`dist.9073e29`) |
+| hccs/ctbk | `specs/adopt-thrds-toolkit.md` | name bump to `@open-athena/thrds`; `sync` unchanged | done; `^0.2.0` deployed 2026-12-29 (`f903092e`) |
+| disky (`wt/gcs`) | `specs/adopt-thrds-toolkit.md` | avatars, transport, verify, fleet `upsert`; activity → `@open-athena/auth/activity`; staged threads on primitives | fleet and site on `^0.2.0`, pushed on `cloud` (`6a18d942e`); deploys pick it up when `cloud` is next merged. Still gets thrds `e880960` through its `@open-athena/auth` pin |
+| oa/auth | `specs/adopt-thrds-toolkit.md` | sink on `syncSlots` over a `SlotState` checkpoint; makes auth's activity the shared implementation | done; `^0.2.0` committed (`1889a70`), not pushed. Until it is, auth's dist build brings thrds `e880960` into emoji and disky beside their own `^0.2.0` |
 | rac/watchy | `specs/adopt-thrds-toolkit.md` | weekly OP `{ keep }` + rollup slot, event slots under `{ ts }`; builds on `specs/slack-sync.md` | stalled since 2026-11-19 on `e880960` (`dist.9073e29`), no session; adopt `^0.2.0` |
-| oa/emoji | `specs/adopt-thrds-toolkit.md` | `syncDigest` → `syncSlots` over Durable Object storage; leaderboard edit-only | done, `6b342fa` (`dist.5a0cd26`) |
-| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete | done, deployed 2026-12-28 on `b200115` (`dist.71d8b39`), streaming its reels and posting carousels with `uploadFiles` |
+| oa/emoji | `specs/adopt-thrds-toolkit.md` | `syncDigest` → `syncSlots` over Durable Object storage; leaderboard edit-only | done; `^0.2.0` committed (`700da32`), not pushed |
+| slinky | `specs/adopt-thrds-toolkit.md` | receiver + `senderFor` + user-token delete | done, deployed 2026-12-28 on `b200115` (`dist.71d8b39`), streaming its reels and posting carousels with `uploadFiles`; `^0.2.0` committed (`9c1c0f3`), not pushed |
 | oa/applitrack | `specs/adopt-thrds-toolkit.md` | 9 transport copies, receiver (fixes `url_verification` before verify), blocklist via `beforeCall` | not started: no thrds dependency; adopt `^0.2.0` |
-| oa/oa-internal-coordination | `specs/echo-as-author.md` (updated) | derived avatars + optional `syncSlots` over `threadStore` | done, `e880960` (`dist.9073e29`) |
+| oa/oa-internal-coordination | `specs/echo-as-author.md` (updated) | derived avatars + optional `syncSlots` over `threadStore` | done; `^0.2.0` on its `thrds-bump` branch (npm, not pnpm), not yet committed |
