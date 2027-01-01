@@ -65,4 +65,5 @@ pnpm site tail <name> […]  # wrangler tail its Worker (e.g. --format json: eac
 - `src/git.ts`: a gist's raw history from an isomorphic-git clone, shared by the page and the Worker.
 - `src/memfs.ts`: the Worker's in-memory filesystem.
 - `src/buffer.ts`: the `Buffer` polyfill isomorphic-git needs in browsers.
+- `public/`: static files the build copies into `dist/` beside the page (`favicon.svg`: a message and its replies, on one thread).
 - `tests/site-git.test.ts` and `tests/site-worker.test.ts` (at the repo root): run offline against local repos served by `git upload-pack`.

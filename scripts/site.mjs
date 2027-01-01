@@ -16,7 +16,7 @@
 //   node scripts/site.mjs deploy <name>    # build, then `wrangler deploy`
 //   node scripts/site.mjs tail <name> […]  # `wrangler tail` its Worker (extra args pass through, e.g. `--format json`)
 import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
@@ -42,6 +42,7 @@ async function build() {
   });
   const [, { bytes }] = Object.entries(metafile.outputs).find(([f]) => f.endsWith("page.js"));
   await copyFile(resolve(site, "index.html"), resolve(dist, "index.html"));
+  await cp(resolve(site, "public"), dist, { recursive: true });
   console.error(`site/dist/page.js: ${(bytes / 1024).toFixed(0)} KB`);
 }
 
